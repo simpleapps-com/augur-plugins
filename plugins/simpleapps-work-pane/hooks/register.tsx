@@ -17,6 +17,7 @@ import {
   briefProjectIds as provedBriefProjectIds,
   checkRuns,
   checkSucceeded,
+  columnIndex,
   commandChecks,
   commandStep,
   completedIds as provedCompletedIds,
@@ -149,24 +150,39 @@ function feedbackFrom(value: Partial<FeedbackList> | undefined): FeedbackList | 
   return { at: value.at, total: value.total, sites };
 }
 
-/** An augur_list envelope's totalResults (every matching record, across pages): the count. The
-    text result is the API's envelope; structuredContent is a view table whose `total` is its row
-    count, so it is not read. Undefined when the call failed or has no whole count. */
-export function feedbackCount(envelope: unknown): number | undefined {
-  const n = (envelope as { totalResults?: unknown } | undefined)?.totalResults;
+/*
+ * augur_list reaches a mod as the connector's table, not the API's envelope (GH #81): Claude Code
+ * puts `{ site, columns, rows, total, totalResults }` in the text block and passes on no
+ * structuredContent (seen with a probe mod). `rows` are arrays in `columns` order, `total` is the
+ * page's rows, and `totalResults` every match across pages.
+ */
+
+/** An augur_list table's totalResults (every matching record, across pages): the count, not
+    `total` (the page's rows). Undefined when the call failed or has no whole count. */
+export function feedbackCount(table: unknown): number | undefined {
+  const n = (table as { totalResults?: unknown } | undefined)?.totalResults;
   return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
-/** One page of agrInfo.sites.list: its site ids and how many rows it held; undefined when it
-    could not be read. */
-export function sitePage(envelope: unknown): { ids: string[]; rows: number } | undefined {
-  const data = (envelope as { data?: unknown } | undefined)?.data;
-  if (!Array.isArray(data)) return undefined;
-  const ids = data.flatMap((row: unknown) => {
-    const siteId = (row as { siteId?: unknown } | null)?.siteId;
-    return typeof siteId === "string" ? [siteId] : [];
+/** One page of agrInfo.sites.list's table: the site ids from its siteId column (proved
+    `columnIndex`) and how many rows it held. Undefined when it is not a table, or has rows but no
+    siteId column or a row that is not an array; an empty page has no columns at all. */
+export function sitePage(table: unknown): { ids: string[]; rows: number } | undefined {
+  const value = table as { columns?: unknown; rows?: unknown } | undefined;
+  const rows = value?.rows;
+  const columns = value?.columns;
+  if (!Array.isArray(rows) || !Array.isArray(columns)) return undefined;
+  if (rows.length === 0) return { ids: [], rows: 0 };
+  const at = columnIndex(
+    columns.map((name: unknown) => (typeof name === "string" ? name : "")),
+    "siteId",
+  );
+  if (at < 0 || !rows.every((row: unknown) => Array.isArray(row))) return undefined;
+  const ids = (rows as unknown[][]).flatMap((row) => {
+    const siteId = row[at];
+    return typeof siteId === "string" && siteId !== "" ? [siteId] : [];
   });
-  return { ids, rows: data.length };
+  return { ids, rows: rows.length };
 }
 
 /** The sites Sync could not count, in words for its result. */
@@ -700,7 +716,7 @@ const sitesArgs = (offset: number) => ({
 });
 
 /** One feedback list's count on a site: new reports only (reviewCd 704), one row asked for, as
-    the count is the envelope's totalResults. */
+    the count is the table's totalResults. */
 const feedbackArgs = (endpoint: string, siteId: string) => ({
   endpoint,
   siteId,
@@ -713,7 +729,7 @@ async function readSites($: EngineInterface): Promise<{ ids?: string[]; problem?
   for (let offset = 0; ; offset += SITES_LIMIT) {
     const read = await callTool($, "augur_list", sitesArgs(offset), AUGUR_API);
     const page = sitePage(read.value);
-    if (page === undefined) return { problem: `site list: ${read.problem ?? "no rows"}` };
+    if (page === undefined) return { problem: `site list: ${read.problem ?? "not a site table"}` };
     ids.push(...page.ids);
     if (!readsNextPage(page.rows, SITES_LIMIT)) return { ids };
   }

@@ -590,6 +590,15 @@ lemma readsNextPage_ensures(rows: int, limit: int)
 {
 }
 
+function columnIndex(columns: seq<string>, name: string): int
+{
+  var j := paneListEnd(columns, 0, (x: string) => (x != name));
+  if (j < |columns|) then
+    j
+  else
+    -1
+}
+
 function withFeedbackSkipped(result: PaneSync, read: bool, why: string, skipped: int, sites: string): PaneSync
 {
   if !(read) then

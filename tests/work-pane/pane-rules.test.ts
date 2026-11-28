@@ -8,6 +8,7 @@ import {
   CLOSED_TTL_MS,
   checkRuns,
   checkSucceeded,
+  columnIndex,
   commandChecks,
   commandStep,
   countColour,
@@ -379,6 +380,16 @@ test("viewShown, siteFeedback and readsNextPage: the Feedback view and the count
     [1001, 1000],
   ] as const)
     assert.equal(readsNextPage(rows, limit), limit > 0 && rows >= limit);
+});
+
+test("columnIndex: a table's column by name, the first so named, else -1 (GH #81)", () => {
+  assert.equal(columnIndex(["sitesUid", "siteId", "statusCd"], "siteId"), 1);
+  assert.equal(columnIndex(["siteId", "siteId"], "siteId"), 0);
+  assert.equal(columnIndex(["sitesUid", "SiteId", "site_id"], "siteId"), -1);
+  assert.equal(columnIndex([], "siteId"), -1);
+  for (const columns of [[], ["a"], ["a", "b"], ["b", "a", "b"]])
+    for (const name of ["a", "b", "c"])
+      assert.equal(columnIndex(columns, name), columns.indexOf(name));
 });
 
 test("isStriped: every second row, from the second (GH #47)", () => {

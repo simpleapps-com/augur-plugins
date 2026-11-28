@@ -995,6 +995,14 @@ export function readsNextPage(rows: number, limit: number): boolean {
   return limit > 0 && rows >= limit;
 }
 
+/** A table's column by name: the first so named, or -1 when there is none (GH #81: augur_list
+    reaches the pane as the connector's table, its rows arrays in column order). */
+export function columnIndex(columns: string[], name: string): number {
+  //@ verify
+  const j = paneListEnd(columns, 0, (x: string) => x !== name);
+  return j < columns.length ? j : -1;
+}
+
 /** A sync names the feedback it could not read: all of it (`why`), or the sites skipped (the
     shell's words in `sites`). Whether the sync was ok never changes. */
 export function withFeedbackSkipped(
