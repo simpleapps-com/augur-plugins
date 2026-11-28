@@ -18,6 +18,7 @@ import {
   closesBefore,
   compareText,
   extractRefs,
+  feedbackTotal,
   formatList,
   formatScalar,
   holds,
@@ -30,6 +31,7 @@ import {
   movedAway,
   nodeId,
   numberText,
+  openSites,
   parseGithubId,
   parseScalar,
   parseValue,
@@ -109,6 +111,10 @@ test("lists run on 100,000 elements", () => {
   const added = addEdge(edges, "a", `b${N - 1}`, true);
   assert.equal(added.length, N);
   assert.equal(added[N - 1]!.closes, true);
+  // GH #76: a site list of 100,000
+  const sites = Array.from({ length: N }, (_, i) => ({ site: `s${i}`, count: i % 2 }));
+  assert.equal(openSites(sites).length, N / 2);
+  assert.equal(feedbackTotal(sites), N / 2);
 });
 
 test("references and comments are found in 100,000-code-unit texts", () => {

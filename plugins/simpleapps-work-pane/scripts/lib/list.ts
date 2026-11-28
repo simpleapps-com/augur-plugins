@@ -1,14 +1,20 @@
 // Write work/LIST.md and work/list.json: every Basecamp todo assigned to you and every open issue
 // in a watched repo. LIST.md is two tables (Site, BC, Title and Repo, Issue, Title), to pick what
 // to work on (GH #41); list.json is the same list in groups, for the Work pane's List view (GH #47).
-// Both are written from one list, so they never disagree.
-import { writeFileSync } from "node:fs";
+// Both are written from one list, so they never disagree. Both also carry the open feedback
+// reports per site that Sync counted (GH #76), or the last counts when this run was given none.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { FeedbackSite } from "../work-rules.ts";
 import {
+  feedbackOrder,
+  feedbackSource,
+  feedbackTotal,
   isListed,
   issueOrder,
   lower,
+  openSites,
   parseGithubId,
   shortRef,
   siteOf,
@@ -54,10 +60,72 @@ interface ListGroup {
   rows: ListRow[];
 }
 
-/** work/list.json: the list in LIST.md's order, Basecamp todos by site and issues by repo. */
+/** The open feedback reports Sync counted: when, how many, and the sites with any. */
+interface FeedbackList {
+  at: string;
+  total: number;
+  sites: FeedbackSite[];
+}
+
+/** work/list.json: the list in LIST.md's order, Basecamp todos by site and issues by repo, and
+    the feedback counts when any were ever read. */
 interface WorkList {
   basecamp: ListGroup[];
   github: ListGroup[];
+  feedback?: FeedbackList;
+}
+
+/** What `work refresh --feedback` was given: when Sync read the counts, and each site read. */
+export interface FeedbackRead {
+  at: string;
+  sites: FeedbackSite[];
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** The courier file the pane writes (`{at, sites: [{siteId, count}], skipped}`); an entry
+    without a string site id and a whole count is dropped. */
+export function readFeedback(path: string): FeedbackRead {
+  const value = JSON.parse(readFileSync(path, "utf8")) as { at?: unknown; sites?: unknown } | null;
+  const entries = Array.isArray(value?.sites) ? (value.sites as unknown[]) : [];
+  const sites = entries.flatMap((entry) => {
+    const { siteId, count } = (entry ?? {}) as { siteId?: unknown; count?: unknown };
+    return typeof siteId === "string" && isCount(count) ? [{ site: siteId, count }] : [];
+  });
+  return { at: typeof value?.at === "string" ? value.at : "", sites };
+}
+
+/** The feedback counts the last run wrote to work/list.json; undefined when there are none. */
+function lastFeedback(root: string): FeedbackList | undefined {
+  const file = join(root, LIST_JSON);
+  if (!existsSync(file)) return undefined;
+  let feedback: Partial<FeedbackList> | undefined;
+  try {
+    feedback = (JSON.parse(readFileSync(file, "utf8")) as { feedback?: Partial<FeedbackList> })
+      ?.feedback;
+  } catch {
+    return undefined;
+  }
+  if (typeof feedback?.at !== "string" || !isCount(feedback.total)) return undefined;
+  if (!Array.isArray(feedback.sites)) return undefined;
+  const sites = feedback.sites.filter(
+    (site) => typeof site?.site === "string" && isCount(site.count),
+  );
+  return { at: feedback.at, total: feedback.total, sites };
+}
+
+/** The counts to write: the ones read now, as rows (open sites only, most first, then by site
+    id) and their total; else the last ones written; else none (proved `feedbackSource`). */
+function feedbackList(root: string, read: FeedbackRead | undefined): FeedbackList | undefined {
+  const last = lastFeedback(root);
+  const source = feedbackSource(read !== undefined, last !== undefined);
+  if (source === "kept") return last;
+  if (source === "absent" || read === undefined) return undefined;
+  const sites = openSites(read.sites).sort((a, b) =>
+    feedbackOrder(a.count, b.count, a.site, b.site),
+  );
+  return { at: read.at, total: feedbackTotal(sites), sites };
 }
 
 /** Ordered rows in groups: a new group where the key changes (proved `startsGroup`). */
@@ -131,6 +199,22 @@ function table(title: string, header: string, groups: ListGroup[]): string[] {
 
 const count = (groups: ListGroup[]) => groups.reduce((n, group) => n + group.rows.length, 0);
 
+/** LIST.md's feedback part: a heading with the total and the read time, then a row per site
+    with an open report; nothing when no counts were ever read. */
+function feedbackTable(feedback: FeedbackList | undefined): string[] {
+  if (feedback === undefined) return [];
+  const heading = `## Open feedback reports (${feedback.total}), read ${tableCell(feedback.at)}`;
+  if (!feedback.sites.length) return [heading, "", "No open feedback reports.", ""];
+  return [
+    heading,
+    "",
+    "| Site | Open |",
+    "| --- | --- |",
+    ...feedback.sites.map((site) => `| ${tableCell(site.site)} | ${site.count} |`),
+    "",
+  ];
+}
+
 /** LIST.md's text for the list, given today's date (YYYY-MM-DD). */
 function listMarkdown(work: WorkList, today: string): string {
   return [
@@ -140,12 +224,22 @@ function listMarkdown(work: WorkList, today: string): string {
     "",
     ...table("Basecamp todos", "| Site | BC | Title |", work.basecamp),
     ...table("GitHub issues", "| Repo | Issue | Title |", work.github),
+    ...feedbackTable(work.feedback),
   ].join("\n");
 }
 
-/** Write work/LIST.md and work/list.json from one list. */
-export function writeList(root: string, today: string, me: string[], watchRepos: string[]): void {
-  const work = buildGroups(root, me, watchRepos);
+/** Write work/LIST.md and work/list.json from one list; `feedback` is what Sync counted, when
+    it read any this run. */
+export function writeList(
+  root: string,
+  today: string,
+  me: string[],
+  watchRepos: string[],
+  feedback?: FeedbackRead,
+): void {
+  const groups = buildGroups(root, me, watchRepos);
+  const counts = feedbackList(root, feedback);
+  const work: WorkList = counts === undefined ? groups : { ...groups, feedback: counts };
   writeFileSync(join(root, LIST_FILE), listMarkdown(work, today));
   writeFileSync(join(root, LIST_JSON), `${JSON.stringify(work, null, 2)}\n`);
 }

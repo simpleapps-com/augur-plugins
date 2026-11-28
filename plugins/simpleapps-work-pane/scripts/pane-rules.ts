@@ -957,3 +957,61 @@ export function showsGroup(filter: string, key: string, keys: string[]): boolean
   //@ verify
   return filter === "" || filter === key || !keyFrom(keys, filter, 0);
 }
+
+// ---------------------------------------------------------------- feedback counts (GH #76)
+
+/** The pane's three views. */
+export type PaneView = "summary" | "list" | "feedback";
+
+/** The view drawn for the stored one: List, Feedback, and anything else Summary. */
+export function viewShown(stored: string): PaneView {
+  //@ verify
+  if (stored === "list") return "list";
+  return stored === "feedback" ? "feedback" : "summary";
+}
+
+/** One site's count: read only when both feedback lists were. */
+export interface SiteCount {
+  read: boolean;
+  count: number;
+}
+
+/** A site's open reports: agrInt's and agrSite's together, or not read when either list failed. */
+export function siteFeedback(
+  intRead: boolean,
+  intCount: number,
+  siteRead: boolean,
+  siteCount: number,
+): SiteCount {
+  //@ verify
+  if (intRead && siteRead) return { read: true, count: intCount + siteCount };
+  return { read: false, count: 0 };
+}
+
+/** The site list is read a page at a time: a full page means there may be another. */
+export function readsNextPage(rows: number, limit: number): boolean {
+  //@ verify
+  //@ ensures \result <==> (limit > 0 && rows >= limit)
+  return limit > 0 && rows >= limit;
+}
+
+/** A sync names the feedback it could not read: all of it (`why`), or the sites skipped (the
+    shell's words in `sites`). Whether the sync was ok never changes. */
+export function withFeedbackSkipped(
+  result: PaneSync,
+  read: boolean,
+  why: string,
+  skipped: number,
+  sites: string,
+): PaneSync {
+  //@ verify
+  if (!read)
+    return {
+      at: result.at,
+      ok: result.ok,
+      detail: result.detail + "; feedback not read (" + why + ")",
+    };
+  if (skipped > 0)
+    return { at: result.at, ok: result.ok, detail: result.detail + "; feedback: " + sites };
+  return result;
+}

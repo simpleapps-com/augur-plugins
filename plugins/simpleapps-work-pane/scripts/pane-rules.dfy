@@ -29,6 +29,10 @@ datatype McpServer = McpServer(name: string, hasUrl: bool, url: string)
 
 datatype PaneSync = PaneSync(at: int, ok: bool, detail: string)
 
+datatype PaneView = summary | list | feedback
+
+datatype SiteCount = SiteCount(read: bool, count: int)
+
 function countColour(known: bool, open: int, complete: bool): Colour
 {
   if !(known) then
@@ -555,6 +559,46 @@ function keyFrom(keys: seq<string>, key: string, i: nat): bool
 function showsGroup(filter: string, key: string, keys: seq<string>): bool
 {
   (((filter == "") || (filter == key)) || !(keyFrom(keys, filter, 0)))
+}
+
+function viewShown(stored: string): PaneView
+{
+  if (stored == "list") then
+    PaneView.list
+  else
+    if (stored == "feedback") then
+      PaneView.feedback
+    else
+      PaneView.summary
+}
+
+function siteFeedback(intRead: bool, intCount: int, siteRead: bool, siteCount: int): SiteCount
+{
+  if (intRead && siteRead) then
+    SiteCount(true, (intCount + siteCount))
+  else
+    SiteCount(false, 0)
+}
+
+function readsNextPage(rows: int, limit: int): bool
+{
+  ((limit > 0) && (rows >= limit))
+}
+
+lemma readsNextPage_ensures(rows: int, limit: int)
+  ensures (readsNextPage(rows, limit) <==> ((limit > 0) && (rows >= limit)))
+{
+}
+
+function withFeedbackSkipped(result: PaneSync, read: bool, why: string, skipped: int, sites: string): PaneSync
+{
+  if !(read) then
+    PaneSync(result.at, result.ok, (((result.detail + "; feedback not read (") + why) + ")"))
+  else
+    if (skipped > 0) then
+      PaneSync(result.at, result.ok, ((result.detail + "; feedback: ") + sites))
+    else
+      result
 }
 
 const BASECAMP_ORIGIN: string := "https://basecamp.augur-mcp.com"

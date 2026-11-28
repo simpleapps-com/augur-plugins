@@ -8,13 +8,14 @@ import { writeChart } from "./chart.ts";
 import { followGithub } from "./follow.ts";
 import type { Api } from "./github.ts";
 import { syncGithub } from "./github.ts";
+import { readFeedback } from "./list.ts";
 import type { RefreshReport } from "./refresh.ts";
 import { logCheck, readTodoFiles, refreshWork, todoFiles, workStatus } from "./refresh.ts";
 import { writeSummary } from "./summary.ts";
 import { linkWork, validateWork } from "./tree.ts";
 
 const USAGE =
-  "usage: work <refresh [--todos <file|dir>] [--project-todos <file|dir>] [--trigger <name>] [--partial] [--json] | status [--json] | log-check --trigger <name> --outcome ok|failed [--detail <text>] | brief <hub> [--todos <file>] [--summary <file>] | validate | link | sync-gh [hub] | follow [--depth N] | import-bc <file.json>... | chart [all] | summary [--today YYYY-MM-DD]> [--root <dir>]";
+  "usage: work <refresh [--todos <file|dir>] [--project-todos <file|dir>] [--feedback <file>] [--trigger <name>] [--partial] [--json] | status [--json] | log-check --trigger <name> --outcome ok|failed [--detail <text>] | brief <hub> [--todos <file>] [--summary <file>] | validate | link | sync-gh [hub] | follow [--depth N] | import-bc <file.json>... | chart [all] | summary [--today YYYY-MM-DD]> [--root <dir>]";
 
 /** Options that take no value. */
 const FLAGS = new Set(["json", "partial"]);
@@ -161,11 +162,13 @@ function refresh(run: Run): number {
   const todosPath = option(run, "todos");
   const projectTodos = projectTodosFrom(option(run, "project-todos"));
   const trigger = option(run, "trigger");
+  const feedbackPath = option(run, "feedback");
   const report = refreshWork(root, {
     todos: todosPath ? readTodoFiles([todosPath]) : [],
     depth,
     today,
     ...(projectTodos && { projectTodos }),
+    ...(feedbackPath && { feedback: readFeedback(feedbackPath) }),
     ...(api && { api }),
     ...(trigger && { trigger }),
     partial: run.options.partial === true,

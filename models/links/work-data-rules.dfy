@@ -1480,3 +1480,62 @@ lemma SettingsMatchModel(value: string, isSet: bool, minutes: int)
   ensures syncMinutesOf(isSet, minutes) == WorkData.SyncMinutesOf(isSet, minutes)
 {
 }
+
+// ---------------------------------------------------------------- feedback counts (GH76)
+
+function AsFeedbackSites(s: seq<FeedbackSite>): seq<WorkData.FeedbackSite>
+{
+  seq(|s|, k requires 0 <= k < |s| => WorkData.FeedbackSite(s[k].site, s[k].count))
+}
+
+lemma AsFeedbackSitesCons(x: FeedbackSite, rest: seq<FeedbackSite>)
+  ensures AsFeedbackSites([x] + rest) == [WorkData.FeedbackSite(x.site, x.count)] + AsFeedbackSites(rest)
+{
+}
+
+lemma OpenSitesFromMatchesModel(sites: seq<FeedbackSite>, i: nat)
+  ensures AsFeedbackSites(openSitesFrom(sites, i)) == WorkData.OpenSitesFrom(AsFeedbackSites(sites), i)
+  decreases |sites| - i
+{
+  if i < |sites| {
+    OpenSitesFromMatchesModel(sites, i + 1);
+    var rest := openSitesFrom(sites, i + 1);
+    if sites[i].count > 0 {
+      AsFeedbackSitesCons(sites[i], rest);
+    } else {
+      assert [] + rest == rest;
+    }
+  }
+}
+
+lemma OpenSitesMatchesModel(sites: seq<FeedbackSite>)
+  ensures AsFeedbackSites(openSites(sites)) == WorkData.OpenSites(AsFeedbackSites(sites))
+{
+  OpenSitesFromMatchesModel(sites, 0);
+}
+
+lemma FeedbackOrderMatchesModel(countA: int, countB: int, siteA: string, siteB: string)
+  ensures feedbackOrder(countA, countB, siteA, siteB) == WorkData.FeedbackOrder(countA, countB, siteA, siteB)
+{
+  CompareTextMatchesModel(siteA, siteB);
+}
+
+lemma FeedbackTotalFromMatchesModel(sites: seq<FeedbackSite>, i: nat)
+  ensures feedbackTotalFrom(sites, i) == WorkData.FeedbackTotalFrom(AsFeedbackSites(sites), i)
+  decreases |sites| - i
+{
+  if i < |sites| { FeedbackTotalFromMatchesModel(sites, i + 1); }
+}
+
+lemma FeedbackTotalMatchesModel(sites: seq<FeedbackSite>)
+  ensures feedbackTotal(sites) == WorkData.FeedbackTotal(AsFeedbackSites(sites))
+{
+  FeedbackTotalFromMatchesModel(sites, 0);
+}
+
+lemma FeedbackSourceOfMatchesModel(read: bool, hasPrevious: bool)
+  ensures feedbackSource(read, hasPrevious) == FeedbackSource.read <==> WorkData.FeedbackSourceOf(read, hasPrevious) == WorkData.ReadNow
+  ensures feedbackSource(read, hasPrevious) == FeedbackSource.kept <==> WorkData.FeedbackSourceOf(read, hasPrevious) == WorkData.KeptLast
+  ensures feedbackSource(read, hasPrevious) == FeedbackSource.absent <==> WorkData.FeedbackSourceOf(read, hasPrevious) == WorkData.NoFeedback
+{
+}

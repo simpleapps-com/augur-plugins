@@ -648,3 +648,28 @@ lemma IsStripedMatchesModel(index: nat)
   ensures isStriped(index) == WorkPane.IsStriped(index)
 {
 }
+
+// ---------------------------------------------------------------- feedback counts (GH76)
+
+lemma ViewShownMatchesModel(stored: string)
+  ensures viewShown(stored) == PaneView.summary <==> WorkPane.ViewShown(stored) == WorkPane.SummaryView
+  ensures viewShown(stored) == PaneView.list <==> WorkPane.ViewShown(stored) == WorkPane.ListView
+  ensures viewShown(stored) == PaneView.feedback <==> WorkPane.ViewShown(stored) == WorkPane.FeedbackView
+{
+}
+
+lemma SiteFeedbackMatchesModel(intRead: bool, intCount: int, siteRead: bool, siteCount: int)
+  ensures siteFeedback(intRead, intCount, siteRead, siteCount).read == WorkPane.SiteFeedback(intRead, intCount, siteRead, siteCount).read
+  ensures siteFeedback(intRead, intCount, siteRead, siteCount).count == WorkPane.SiteFeedback(intRead, intCount, siteRead, siteCount).count
+{
+}
+
+lemma ReadsNextPageMatchesModel(rows: int, limit: int)
+  ensures readsNextPage(rows, limit) == WorkPane.ReadsNextPage(rows, limit)
+{
+}
+
+lemma WithFeedbackSkippedMatchesModel(r: PaneSync, read: bool, why: string, skipped: int, sites: string)
+  ensures AsSync(withFeedbackSkipped(r, read, why, skipped, sites)) == WorkPane.WithFeedbackSkipped(AsSync(r), read, why, skipped, sites)
+{
+}

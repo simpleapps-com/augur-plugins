@@ -35,6 +35,10 @@ datatype Yaml = Yaml(entries: seq<YamlEntry>, problems: seq<YamlProblem>)
 
 datatype Edge = Edge(from: string, to: string, closes: bool)
 
+datatype FeedbackSite = FeedbackSite(site: string, count: int)
+
+datatype FeedbackSource = read | kept | absent
+
 function isWordUnit(c: int): bool
 {
   (((((c >= 65) && (c <= 90)) || ((c >= 97) && (c <= 122))) || ((c >= 48) && (c <= 57))) || (c == 95))
@@ -1526,6 +1530,35 @@ function isWorkStale(hasCheck: bool, checkMs: int, hasSync: bool, syncMs: int, n
   ((!(hasCheck) && !(hasSync)) || ((now - latestOk(hasCheck, checkMs, hasSync, syncMs)) > ((3 * minutes) * 60000)))
 }
 
+function openSites(sites: seq<FeedbackSite>): seq<FeedbackSite>
+{
+  openSitesFrom(sites, 0)
+}
+
+function feedbackOrder(countA: int, countB: int, siteA: string, siteB: string): int
+{
+  if (countA != countB) then
+    (countB - countA)
+  else
+    compareText(siteA, siteB)
+}
+
+function feedbackTotal(sites: seq<FeedbackSite>): int
+{
+  feedbackTotalFrom(sites, 0)
+}
+
+function feedbackSource(read: bool, hasPrevious: bool): FeedbackSource
+{
+  if read then
+    FeedbackSource.read
+  else
+    if hasPrevious then
+      FeedbackSource.kept
+    else
+      FeedbackSource.absent
+}
+
 function runEnd_fun_spec(s: string, i: nat, ok: (int) -> bool): int
   requires (i <= |s|)
 
@@ -2292,4 +2325,44 @@ by method {
     j := (j + 1);
   }
   return acc;
+}
+
+function openSitesFrom_fun_spec(sites: seq<FeedbackSite>, i: nat): seq<FeedbackSite>
+
+function openSitesFrom(sites: seq<FeedbackSite>, i: nat): seq<FeedbackSite>
+{
+  openSitesFrom_fun_spec(sites, i)
+}
+by method {
+  var acc: seq<FeedbackSite> := [];
+  var j := i;
+  while (j < |sites|)
+    invariant (i <= j)
+    decreases (|sites| - j)
+  {
+    if (sites[j].count > 0) {
+      acc := (acc + [sites[j]]);
+    }
+    j := (j + 1);
+  }
+  return acc;
+}
+
+function feedbackTotalFrom_fun_spec(sites: seq<FeedbackSite>, i: nat): int
+
+function feedbackTotalFrom(sites: seq<FeedbackSite>, i: nat): int
+{
+  feedbackTotalFrom_fun_spec(sites, i)
+}
+by method {
+  var sum := 0;
+  var j := i;
+  while (j < |sites|)
+    invariant (i <= j)
+    decreases (|sites| - j)
+  {
+    sum := (sum + sites[j].count);
+    j := (j + 1);
+  }
+  return sum;
 }

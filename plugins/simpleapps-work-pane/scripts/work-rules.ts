@@ -2120,3 +2120,76 @@ export function isWorkStale(
   if (!hasCheck && !hasSync) return true;
   return now - latestOk(hasCheck, checkMs, hasSync, syncMs) > 3 * minutes * 60000;
 }
+
+// ---------------------------------------------------------------- feedback counts (GH #76)
+
+/** One site's open feedback reports, as Sync counted them. */
+export interface FeedbackSite {
+  site: string;
+  count: number;
+}
+
+/** The sites from `i` on with an open report, in their order. */
+function openSitesFrom(sites: FeedbackSite[], i: number): FeedbackSite[] {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  const acc: FeedbackSite[] = [];
+  let j = i;
+  while (j < sites.length) {
+    //@ invariant i <= j
+    //@ decreases sites.length - j
+    if (sites[j]!.count > 0) acc.push(sites[j]!);
+    j = j + 1;
+  }
+  return acc;
+}
+
+/** LIST.md's and list.json's feedback rows: only the sites with an open report. */
+export function openSites(sites: FeedbackSite[]): FeedbackSite[] {
+  //@ verify
+  return openSitesFrom(sites, 0);
+}
+
+/** Feedback rows: most open reports first, then by site id. */
+export function feedbackOrder(
+  countA: number,
+  countB: number,
+  siteA: string,
+  siteB: string,
+): number {
+  //@ verify
+  return countA !== countB ? countB - countA : compareText(siteA, siteB);
+}
+
+/** The open reports of the sites from `i` on. */
+function feedbackTotalFrom(sites: FeedbackSite[], i: number): number {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  let sum = 0;
+  let j = i;
+  while (j < sites.length) {
+    //@ invariant i <= j
+    //@ decreases sites.length - j
+    sum = sum + sites[j]!.count;
+    j = j + 1;
+  }
+  return sum;
+}
+
+/** Every open report of the given sites. */
+export function feedbackTotal(sites: FeedbackSite[]): number {
+  //@ verify
+  return feedbackTotalFrom(sites, 0);
+}
+
+/** Which counts a refresh writes: the ones it read now, else the last ones kept, else none. */
+export type FeedbackSource = "read" | "kept" | "absent";
+
+/** A refresh given counts writes them; one given none keeps the last ones, never clears them. */
+export function feedbackSource(read: boolean, hasPrevious: boolean): FeedbackSource {
+  //@ verify
+  if (read) return "read";
+  return hasPrevious ? "kept" : "absent";
+}

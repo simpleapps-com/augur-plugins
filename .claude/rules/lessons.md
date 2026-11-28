@@ -27,6 +27,10 @@ Load Skill("rules") and run `/rules lessons` to review, consolidate and promote 
 - When judging whether a site or page belongs in the docs, MUST weigh what it does for a newcomer (an index, a directory, a discovery entry point), not only whether its facts appear elsewhere; a hub that leads to the other endpoints MUST be named, with each step of the path it lays out and what each file it names can do, read from the file itself, not from its one-line label. Anchor: 2026-11-26, augur-api.info was left out of the augur-build README as "covered by augur.build"; the user: "it is an importnat hub for finding the other putlic APIs".
 - A plugin's README MUST NOT document limits or workarounds for tools the team does not use (tmux is one of them). Anchor: 2026-11-25, the simpleapps-worktrees README listed a `claude -w --tmux` limit; the user: "we don't use tmux".
 
+## Verifying
+
+- Before stating what an API or connector returns, MUST read the code that builds the response (augur's `respondList`, the connector's `respond.ts`/`dispatch.ts`), not infer it from one tool result as the client displays it; an MCP tool can return a text result and a separate `structuredContent` view with different fields. Anchor: 2026-11-28, #76, I said the Augur API connector returns only a page count because `augur_list` showed `"total":1` for `limit 1`; the user: "Recheck the augur code, I think total and totalResults are the larger number"; the text result carries the envelope's `totalResults`.
+
 ## Reporting
 
 - A `help` answer MUST fit on one screen: one line on what the skill does, one line per subcommand, and how to ask for more (settings, safeguards); MUST NOT list every setting, safeguard and surface; promoted to the shared Help block every skill ships, and wiki Skill-Authoring. Anchor: 2026-11-26, `/repo help` printed two tables, the repo's settings, the safeguards and a surface list; the user: "that help response was so incredibly long I do not think it was helpful".

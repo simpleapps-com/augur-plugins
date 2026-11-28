@@ -35,6 +35,7 @@ import { writeChart } from "./chart.ts";
 import { followGithub } from "./follow.ts";
 import type { Api } from "./github.ts";
 import { syncGithub } from "./github.ts";
+import type { FeedbackRead } from "./list.ts";
 import { writeSummary } from "./summary.ts";
 import {
   list,
@@ -204,6 +205,7 @@ interface StepContext {
   depth: number;
   today: string;
   api: Api | undefined;
+  feedback: FeedbackRead | undefined;
 }
 
 interface StepResult {
@@ -255,9 +257,9 @@ const STEPS: Record<string, (context: StepContext, report: RefreshReport) => str
     const gone = orphaned.length ? `; no hub for ${orphaned.join(", ")}` : "";
     return `${updated.length ? changed.join(", ") : "no briefs"}${gone}`;
   },
-  summary: ({ root, today }) => {
-    writeSummary(root, today);
-    return "README.md written";
+  summary: ({ root, today, feedback }) => {
+    writeSummary(root, today, feedback);
+    return feedback ? `README.md written; feedback read at ${feedback.at}` : "README.md written";
   },
   chart: ({ root }) => `${writeChart(root, false).nodes} item(s) drawn`,
   validate: ({ root }) => {
@@ -332,6 +334,8 @@ export interface RefreshOptions {
   now?: () => number;
   // The caller could not read Basecamp: GitHub is refreshed, the log line says `partial`
   partial?: boolean;
+  // The open feedback reports per site Sync counted (GH #76); none keeps the last counts
+  feedback?: FeedbackRead;
 }
 
 /**
@@ -348,6 +352,7 @@ export function refreshWork(root: string, options: RefreshOptions): RefreshRepor
     trigger = "manual",
     now = Date.now,
     partial = false,
+    feedback,
   } = options;
   const started = now();
   const report: RefreshReport = { ok: false, locked: false, steps: [], basecamp: [], failed: null };
@@ -364,7 +369,7 @@ export function refreshWork(root: string, options: RefreshOptions): RefreshRepor
     return report;
   }
   try {
-    runSteps({ root, todos, projectTodos, depth, today, api }, report);
+    runSteps({ root, todos, projectTodos, depth, today, api, feedback }, report);
   } finally {
     releaseLock(root);
   }

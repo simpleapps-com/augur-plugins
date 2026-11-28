@@ -18,6 +18,9 @@ import {
   compareText,
   earlierPresent,
   extractRefs,
+  feedbackOrder,
+  feedbackSource,
+  feedbackTotal,
   followKind,
   formatList,
   formatScalar,
@@ -64,6 +67,7 @@ import {
   movedAway,
   nodeId,
   numberText,
+  openSites,
   orUnknown,
   parseGithubId,
   parseScalar,
@@ -864,6 +868,41 @@ test("list decisions", () => {
       ["", ""],
     ] as const)
       assert.equal(startsGroup(first, prev, key), first || prev !== key);
+});
+
+test("feedback decisions: open sites, their order and total, kept when not read (GH #76)", () => {
+  const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  for (let n = 0; n < 2000; n++) {
+    const sites = Array.from({ length: Math.floor(next() * 6) }, () => ({
+      site: draw(["a", "b", "-", "Z"], 3),
+      count: Math.floor(next() * 4) - 1,
+    }));
+    // The oracle: Array.prototype.filter and reduce
+    const open = sites.filter((s) => s.count > 0);
+    assert.deepEqual(openSites(sites), open);
+    assert.equal(
+      feedbackTotal(open),
+      open.reduce((sum, s) => sum + s.count, 0),
+    );
+    assert.equal(
+      feedbackTotal(sites),
+      sites.reduce((sum, s) => sum + s.count, 0),
+    );
+    const [a, b] = [sites[0], sites[1]];
+    if (a && b)
+      assert.equal(
+        Math.sign(feedbackOrder(a.count, b.count, a.site, b.site)),
+        Math.sign(b.count - a.count) || byCode(a.site, b.site),
+      );
+  }
+  assert.ok(feedbackOrder(3, 1, "z", "a") < 0);
+  assert.ok(feedbackOrder(1, 1, "a", "b") < 0);
+  assert.equal(feedbackOrder(1, 1, "a", "a"), 0);
+  // Read now wins; not read keeps the last counts; none before means none
+  assert.equal(feedbackSource(true, true), "read");
+  assert.equal(feedbackSource(true, false), "read");
+  assert.equal(feedbackSource(false, true), "kept");
+  assert.equal(feedbackSource(false, false), "absent");
 });
 
 test("chart decisions", () => {
