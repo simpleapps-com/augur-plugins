@@ -33,16 +33,19 @@ import {
   outcomeOf,
   logsCheck,
   pendingOf,
+  readsNextPage,
   recordsFullSync,
   runsLinkedPass,
   shouldRetry,
   showsGroup,
   showsStale,
+  siteFeedback,
   skipsClosed,
   staleShown,
   startsAutoSync,
   startsPane,
   syncBegins,
+  viewShown,
   waitsForConnector,
 } from "../../plugins/simpleapps-work-pane/scripts/pane-rules.ts";
 
@@ -354,6 +357,28 @@ test("isWebUrl and openerOf: only https:// pages open, with the OS's opener (GH 
   assert.equal(openerOf("Windows_NT"), "explorer");
   assert.equal(openerOf("Linux"), "xdg-open");
   assert.equal(openerOf(""), "xdg-open");
+});
+
+test("viewShown, siteFeedback and readsNextPage: the Feedback view and the count (GH #76)", () => {
+  for (const stored of ["summary", "list", "feedback", "", "List", "other"])
+    assert.equal(
+      viewShown(stored),
+      stored === "list" || stored === "feedback" ? stored : "summary",
+    );
+  for (const intRead of [true, false])
+    for (const siteRead of [true, false])
+      assert.deepEqual(
+        siteFeedback(intRead, 2, siteRead, 3),
+        intRead && siteRead ? { read: true, count: 5 } : { read: false, count: 0 },
+      );
+  for (const [rows, limit] of [
+    [1000, 1000],
+    [999, 1000],
+    [0, 1000],
+    [0, 0],
+    [1001, 1000],
+  ] as const)
+    assert.equal(readsNextPage(rows, limit), limit > 0 && rows >= limit);
 });
 
 test("isStriped: every second row, from the second (GH #47)", () => {

@@ -35,14 +35,20 @@ export type Snapshot = {
 /** One item on the list: its link label (`BC<n>`, `<repo>#<n>`, what ⧉ copies), page, title. */
 export type ListRow = { ref: string; url: string; title: string };
 
-/** work/list.json (GH #47): LIST.md's list in its order, todos by site and issues by repo. */
+/** list.json's feedback counts (GH #76): when Sync read them, the total open, and each site with
+    an open report, most first. */
+export type FeedbackList = { at: string; total: number; sites: { site: string; count: number }[] };
+
+/** work/list.json (GH #47): LIST.md's list in its order, todos by site and issues by repo, and
+    the feedback counts once any were read. */
 export type WorkList = {
   basecamp: { key: string; rows: ListRow[] }[];
   github: { key: string; rows: ListRow[] }[];
+  feedback?: FeedbackList;
 };
 
-/** Which of the pane's two views shows. */
-export type View = "summary" | "list";
+/** Which of the pane's three views shows. */
+export type View = "summary" | "list" | "feedback";
 
 /** A Basecamp todo to fetch with get_todo, with the names get_todo doesn't return. */
 export type Target = { id: number; project_id: number; project_name: string; list: string };

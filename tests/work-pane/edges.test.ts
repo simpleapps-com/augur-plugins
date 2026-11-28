@@ -31,6 +31,7 @@ import {
 } from "../../plugins/simpleapps-work-pane/scripts/lib/frontmatter.ts";
 import type { Api, GitHubRecord } from "../../plugins/simpleapps-work-pane/scripts/lib/github.ts";
 import { ghApi, syncGithub } from "../../plugins/simpleapps-work-pane/scripts/lib/github.ts";
+import { readFeedback } from "../../plugins/simpleapps-work-pane/scripts/lib/list.ts";
 import {
   refreshWork,
   takeLock,
@@ -515,6 +516,109 @@ test("list: with no watch_repos, LIST.md and list.json show Basecamp only (GH #4
     runWork(["validate", "--root", root], root, () => {}),
     0,
   );
+});
+
+test("list: feedback counts, open sites only, most first, kept when not read (GH #76)", () => {
+  const root = tree({ "README.md": INDEX });
+  const listJson = () => JSON.parse(readFileSync(join(root, "list.json"), "utf8"));
+  const listMd = () => readFileSync(join(root, "LIST.md"), "utf8");
+  // None read yet: no feedback section in either file
+  writeSummary(root, TODAY);
+  assert.equal(listJson().feedback, undefined);
+  assert.doesNotMatch(listMd(), /feedback/);
+  // Read: sites with none drop out; most first, then by site id; the total is their sum
+  const at = "2026-11-28T10:00:00.000Z";
+  const sites = [
+    { site: "site-c", count: 1 },
+    { site: "site-a", count: 0 },
+    { site: "site-b", count: 3 },
+    { site: "site-d", count: 1 },
+    { site: "a|b", count: 2 },
+  ];
+  writeSummary(root, TODAY, { at, sites });
+  const counted = {
+    at,
+    total: 7,
+    sites: [
+      { site: "site-b", count: 3 },
+      { site: "a|b", count: 2 },
+      { site: "site-c", count: 1 },
+      { site: "site-d", count: 1 },
+    ],
+  };
+  assert.deepEqual(listJson().feedback, counted);
+  const table = [
+    `## Open feedback reports (7), read ${at}`,
+    "",
+    "| Site | Open |",
+    "| --- | --- |",
+    "| site-b | 3 |",
+    "| a\\|b | 2 |",
+    "| site-c | 1 |",
+    "| site-d | 1 |",
+    "",
+  ].join("\n");
+  assert.ok(listMd().endsWith(table), listMd());
+  // Not read this run: the last counts and their read time are kept, in both files
+  writeSummary(root, TODAY);
+  assert.deepEqual(listJson().feedback, counted);
+  assert.ok(listMd().endsWith(table));
+  // Read with nothing open: a total of 0 and a line saying so
+  writeSummary(root, TODAY, { at, sites: [{ site: "site-a", count: 0 }] });
+  assert.deepEqual(listJson().feedback, { at, total: 0, sites: [] });
+  assert.match(
+    listMd(),
+    /## Open feedback reports \(0\), read .*\n\nNo open feedback reports\.\n$/,
+  );
+  // Last counts that are not in the shape written are not kept; bad site rows are dropped
+  const kept = (feedback: unknown) => {
+    writeFileSync(join(root, "list.json"), JSON.stringify({ basecamp: [], github: [], feedback }));
+    writeSummary(root, TODAY);
+    return listJson().feedback;
+  };
+  assert.equal(kept({ total: 1, sites: [] }), undefined);
+  assert.equal(kept({ at, total: -1, sites: [] }), undefined);
+  assert.equal(kept({ at, total: 1, sites: "x" }), undefined);
+  assert.deepEqual(
+    kept({ at, total: 1, sites: [null, { site: 2, count: 1 }, { site: "x", count: 1 }] }),
+    {
+      at,
+      total: 1,
+      sites: [{ site: "x", count: 1 }],
+    },
+  );
+  writeFileSync(join(root, "list.json"), "not json");
+  writeSummary(root, TODAY);
+  assert.equal(listJson().feedback, undefined);
+  rmSync(join(root, "list.json"));
+  writeSummary(root, TODAY);
+  assert.equal(listJson().feedback, undefined);
+});
+
+test("list: the feedback courier file keeps only whole counts with a site id (GH #76)", () => {
+  const root = tree({ "README.md": INDEX });
+  const file = join(dirname(root), "feedback.json");
+  const read = (value: unknown) => {
+    writeFileSync(file, JSON.stringify(value));
+    return readFeedback(file);
+  };
+  assert.deepEqual(
+    read({
+      at: "2026-11-28T10:00:00.000Z",
+      sites: [
+        { siteId: "site-a", count: 2 },
+        { siteId: "site-b", count: 1.5 },
+        { siteId: "site-c", count: -1 },
+        { siteId: 3, count: 1 },
+        { siteId: "site-d" },
+        null,
+      ],
+      skipped: ["site-e"],
+    }),
+    { at: "2026-11-28T10:00:00.000Z", sites: [{ site: "site-a", count: 2 }] },
+  );
+  assert.deepEqual(read({ at: 1, sites: "x" }), { at: "", sites: [] });
+  assert.deepEqual(read(null), { at: "", sites: [] });
 });
 
 test("cli: problems, no repos, projectless todos, created hubs, no me, and the default date", () => {

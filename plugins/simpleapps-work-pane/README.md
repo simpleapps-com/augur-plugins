@@ -2,14 +2,15 @@
 
 **Claude Code only.** For SimpleApps staff. It does nothing in claude.ai chat or Cowork.
 
-A **Work** pane beside the chat for a `simpleapps-work` project: what you track (your open Basecamp todos and the open issues in your watched repos), what changed since your last Sync, and a **Sync** button that brings the project's `work/` folder up to date.
+A **Work** pane beside the chat for a `simpleapps-work` project: what you track (your open Basecamp todos and the open issues in your watched repos), what changed since your last Sync, the open feedback reports on every site, and a **Sync** button that brings the project's `work/` folder up to date.
 
 ```
-Summary │ List
+Summary │ List │ Feedback
 ────────────────────────────
 Tracking 14
  Basecamp todos 9
  GitHub issues 5
+ Feedback reports 4
 
 Open GitHub issues
 site: 3
@@ -20,16 +21,29 @@ synced 09:41
 checked 10:02
 ```
 
-**List** (the header at the top; the view showing is bold, click the other) shows the work list itself, the same items in the same order as `work/LIST.md`: Basecamp, with a heading per site, then a heading per watched repo. Each row is one line: the id, which opens the item's page in your browser; `⧉`, which copies the id (`BC1234`, `repo#123`); and the title, cut to the pane's width, so a wider pane shows more of it. Click the `Basecamp` heading or a repo's heading to list only its items; click it again for the whole list.
+`Feedback reports` is the number of open feedback reports across every site, as the last Sync counted them; it shows once a Sync has counted them, and is not part of `Tracking`, since feedback is not work assigned to you.
+
+**List** (the header at the top; the view showing is bold, click another) shows the work list itself, the same items in the same order as `work/LIST.md`: Basecamp, with a heading per site, then a heading per watched repo. Each row is one line: the id, which opens the item's page in your browser; `⧉`, which copies the id (`BC1234`, `repo#123`); and the title, cut to the pane's width, so a wider pane shows more of it. Click the `Basecamp` heading or a repo's heading to list only its items; click it again for the whole list.
 
 ```
-Summary │ List
+Summary │ List │ Feedback
 ────────────────────────────
 Basecamp
  acme
 BC1234 ⧉ Fix the cart tot…
 site
 site#12 ⧉ Checkout erro…
+```
+
+**Feedback** shows how many feedback reports are open (new, not yet reviewed) on each site, most first, and when Sync read them. It shows counts only, never a report itself; a site with none open is not listed. A reviewed report drops out of the count on the next Sync.
+
+```
+Summary │ List │ Feedback
+────────────────────────────
+Open feedback reports 4
+site-b: 3
+site-a: 1
+read 2026-11-28 09:41
 ```
 
 Open it with `/work`. `/work sync` syncs, and `/work check` prints one line about the last check, which works without seeing the pane (`claude -p "/work check"`). `/work help` explains the command, in any project. Press `s` in the pane to sync. It checks every `sync_minutes` (5 by default); a check in one session counts for every open session, so each interval is checked once.
@@ -40,6 +54,7 @@ This plugin is a **mod**: TypeScript that runs inside Claude Code with your perm
 
 - A session opened in a `simpleapps-work` project: the pane reads and writes that project's `work/` folder where it is, and keeps the Basecamp records it fetches in the project's `tmp/` folder. It moves nothing.
 - The **simpleapps-work** plugin, with its **SimpleApps Basecamp** connector signed in (`/mcp`). The pane reads your todos through it; it needs no tools allowed, since a mod's own connector calls ask no permission.
+- For the feedback counts, the [**augur-api**](../augur-api/) plugin, with its **Augur API** connector signed in as staff (`augur_info`, `/mcp`). Without it, Sync still syncs Basecamp and GitHub, says feedback was not read, and the pane keeps the last counts.
 - **Node 22.18 or later** on the PATH, which runs the work scripts (TypeScript, no build step).
 - The **GitHub CLI**, signed in (`gh auth login`), for issue counts and syncing issues.
 
@@ -94,6 +109,8 @@ A Sync fetches the Basecamp todos that changed, then runs `work refresh`, which 
 - **GitHub issues** open in a watched repo: Repo, Issue, Title; by repo, then issue number.
 
 `work/list.json` is the same list, written in the same step, in groups by site and repo: the pane's List view reads it, so the two never disagree.
+
+**Feedback counts.** Before `work refresh`, a Sync lists the active sites (`agrInfo.sites.list` as `augur_info`, 1,000 a page), then, one site after another, asks the site's two feedback lists (`agrInt.feedback.list` and `agrSite.feedback.list`) for their new reports (`reviewCd` 704) and adds the two counts. Each count is the list's `totalResults`, which the API documents as the total across all pages ([agr-site OpenAPI](https://agr-site.augur-api.com/openapi.json), `GET /feedback`), so one row is asked for per list. A site where either list cannot be read (no staff account there, say) is skipped, and the Sync result names it: `synced; feedback: 1 site not read (site-c)`. The counts go to `work refresh --feedback tmp/work-feedback.json`, which writes them to `work/LIST.md` (a third table, Site and Open, under a heading with the total and the read time) and `work/list.json` (`feedback`). A Sync that could not read the site list, or has no Augur API connector, keeps the last counts in both files.
 
 Every check the pane runs logs one line to `work/check.log` (`<time> <trigger> ok|failed · <what it saw> · sync started|no sync`). Each line is appended in one atomic write, and line breaks in an error become spaces. Once the log passes 400 lines it is trimmed back to the last 200. Some checks write nothing:
 - a check that is not due, because another session just checked, so a gap in the log means no session was checking;
@@ -189,7 +206,7 @@ Commands: `refresh`, `status`, `log-check` (the pane's), `brief <hub>`, `validat
 
 ## Privacy
 
-The pane reads your Basecamp todos through the SimpleApps Basecamp connector and your GitHub issues through `gh`, and writes them to your project's `work/` and `tmp/` folders on your computer. It sends nothing anywhere else. When you click an id in List, it opens that item's web page (secure https links only) with your system's own opener (`open` on macOS, `xdg-open` on Linux, `explorer` on Windows); it opens nothing else.
+The pane reads your Basecamp todos through the SimpleApps Basecamp connector and your GitHub issues through `gh`, and writes them to your project's `work/` and `tmp/` folders on your computer. Through the Augur API connector it reads only counts: the site ids and how many open feedback reports each has, never a report's text. It sends nothing anywhere else. When you click an id in List, it opens that item's web page (secure https links only) with your system's own opener (`open` on macOS, `xdg-open` on Linux, `explorer` on Windows); it opens nothing else.
 
 ## Develop
 

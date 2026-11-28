@@ -1668,4 +1668,148 @@ module WorkData {
     ensures IsWorkStale(false, 0, true, 0, 35100000, 5)
   {
   }
+
+  // ---------------------------------------------------------------- feedback counts (GH76)
+  // Sync counts each site's open feedback reports (reviewCd 704) and hands them to `work refresh
+  // --feedback`: one count per site read. LIST.md's feedback table and list.json's `feedback` are
+  // the sites with an open report, most first, then by site id; the total is their sum. A refresh
+  // given no counts (feedback not read) keeps the last counts it wrote, with their read time,
+  // rather than clearing them; with none before, there is no feedback section.
+
+  datatype FeedbackSite = FeedbackSite(site: string, count: int)
+
+  // The sites from i on with an open report, in their order.
+  function OpenSitesFrom(sites: seq<FeedbackSite>, i: nat): seq<FeedbackSite>
+    decreases |sites| - i
+  {
+    if i >= |sites| then []
+    else (if sites[i].count > 0 then [sites[i]] else []) + OpenSitesFrom(sites, i + 1)
+  }
+
+  function OpenSites(sites: seq<FeedbackSite>): seq<FeedbackSite> { OpenSitesFrom(sites, 0) }
+
+  // GH76 c-open: a site is listed exactly when it was read with an open report.
+  lemma OpenSitesAreTheOpenOnes(sites: seq<FeedbackSite>, i: nat, x: FeedbackSite)
+    ensures x in OpenSitesFrom(sites, i) <==> x.count > 0 && exists k :: i <= k < |sites| && sites[k] == x
+    decreases |sites| - i
+  {
+    if i < |sites| {
+      OpenSitesAreTheOpenOnes(sites, i + 1, x);
+      if sites[i] == x {}
+    }
+  }
+
+  // Most reports first; sites with as many by site id.
+  function FeedbackOrder(countA: int, countB: int, siteA: string, siteB: string): int
+  {
+    if countA != countB then countB - countA else CompareText(siteA, siteB)
+  }
+
+  // GH76 c-order: a site with more open reports comes first; equal counts go by site id, and
+  // two rows compare equal only when they are the same row.
+  lemma MoreReportsFirst(countA: int, countB: int, siteA: string, siteB: string)
+    ensures countA > countB ==> FeedbackOrder(countA, countB, siteA, siteB) < 0
+    ensures countA == countB ==> FeedbackOrder(countA, countB, siteA, siteB) == CompareText(siteA, siteB)
+    ensures FeedbackOrder(countA, countB, siteA, siteB) == -FeedbackOrder(countB, countA, siteB, siteA)
+    ensures FeedbackOrder(countA, countB, siteA, siteB) == 0 <==> countA == countB && siteA == siteB
+  {
+    CompareAntisymmetric(siteA, siteB);
+  }
+
+  function FeedbackTotalFrom(sites: seq<FeedbackSite>, i: nat): int
+    decreases |sites| - i
+  {
+    if i >= |sites| then 0 else sites[i].count + FeedbackTotalFrom(sites, i + 1)
+  }
+
+  function FeedbackTotal(sites: seq<FeedbackSite>): int { FeedbackTotalFrom(sites, 0) }
+
+  // GH76 c-total: the total of the listed sites counts every open report of every site read,
+  // and is above 0 exactly when some site is listed.
+  lemma TotalCountsEveryOpenReport(sites: seq<FeedbackSite>, i: nat)
+    ensures FeedbackTotalFrom(OpenSitesFrom(sites, i), 0) == PositiveFrom(sites, i)
+    ensures FeedbackTotalFrom(OpenSitesFrom(sites, i), 0) > 0 <==> |OpenSitesFrom(sites, i)| > 0
+    decreases |sites| - i
+  {
+    if i < |sites| {
+      TotalCountsEveryOpenReport(sites, i + 1);
+      TotalOfAppend(if sites[i].count > 0 then [sites[i]] else [], OpenSitesFrom(sites, i + 1));
+    }
+  }
+
+  function PositiveFrom(sites: seq<FeedbackSite>, i: nat): int
+    decreases |sites| - i
+  {
+    if i >= |sites| then 0 else (if sites[i].count > 0 then sites[i].count else 0) + PositiveFrom(sites, i + 1)
+  }
+
+  lemma TotalOfAppend(a: seq<FeedbackSite>, b: seq<FeedbackSite>)
+    ensures FeedbackTotalFrom(a + b, 0) == FeedbackTotalFrom(a, 0) + FeedbackTotalFrom(b, 0)
+    decreases |a|
+  {
+    if |a| > 0 {
+      TotalShift(a + b);
+      TotalShift(a);
+      assert (a + b)[0] == a[0];
+      assert (a + b)[1..] == a[1..] + b;
+      TotalOfAppend(a[1..], b);
+      calc {
+        FeedbackTotalFrom(a + b, 0);
+        a[0].count + FeedbackTotalFrom((a + b)[1..], 0);
+        a[0].count + FeedbackTotalFrom(a[1..] + b, 0);
+        a[0].count + FeedbackTotalFrom(a[1..], 0) + FeedbackTotalFrom(b, 0);
+      }
+    } else {
+      assert a + b == b;
+    }
+  }
+
+  lemma TotalShift(s: seq<FeedbackSite>)
+    requires |s| > 0
+    ensures FeedbackTotalFrom(s, 0) == s[0].count + FeedbackTotalFrom(s[1..], 0)
+  {
+    TotalFromSlice(s, 1);
+  }
+
+  lemma TotalFromSlice(s: seq<FeedbackSite>, i: nat)
+    requires i <= |s|
+    ensures FeedbackTotalFrom(s, i) == FeedbackTotalFrom(s[i..], 0)
+    decreases |s| - i
+  {
+    if i < |s| {
+      TotalFromSlice(s, i + 1);
+      assert s[i..][1..] == s[i + 1..];
+      TotalFromSlice(s[i..], 1);
+    }
+  }
+
+  // Which counts a refresh writes: the ones it was given, else the last ones written, else none.
+  datatype FeedbackSource = ReadNow | KeptLast | NoFeedback
+
+  function FeedbackSourceOf(read: bool, hasPrevious: bool): FeedbackSource
+  {
+    if read then ReadNow else if hasPrevious then KeptLast else NoFeedback
+  }
+
+  // GH76 c-keep: a refresh that was given no counts keeps the last ones, never clears them; one
+  // given counts writes them, whatever was there.
+  lemma UnreadKeepsLastCounts(hasPrevious: bool)
+    ensures hasPrevious ==> FeedbackSourceOf(false, true) == KeptLast
+    ensures FeedbackSourceOf(true, hasPrevious) == ReadNow
+    ensures FeedbackSourceOf(false, false) == NoFeedback
+  {
+  }
+
+  // Refuted: writing only what this refresh was given clears the last counts whenever a Sync could
+  // not read feedback (no connector), so LIST.md and list.json would lose them.
+  function OldFeedbackSourceOf(read: bool, hasPrevious: bool): FeedbackSource
+  {
+    if read then ReadNow else NoFeedback
+  }
+
+  lemma OldClearedTheLastCounts()
+    ensures OldFeedbackSourceOf(false, true) == NoFeedback
+    ensures FeedbackSourceOf(false, true) == KeptLast
+  {
+  }
 }

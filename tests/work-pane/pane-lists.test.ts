@@ -35,6 +35,7 @@ import {
   uniqueTodos,
   withBasecampSkipped,
   withBriefProblem,
+  withFeedbackSkipped,
 } from "../../plugins/simpleapps-work-pane/scripts/pane-rules.ts";
 
 /** A seeded generator (mulberry32), so a failure reproduces. */
@@ -259,4 +260,20 @@ test("syncResultOf, withBasecampSkipped and withBriefProblem", () => {
   );
   assert.deepEqual(withBriefProblem(ok, false, ""), ok);
   assert.deepEqual(withBriefProblem(failed, true, "q"), failed);
+});
+
+test("withFeedbackSkipped names unread feedback and never changes ok (GH #76)", () => {
+  const ok = syncResultOf(true, false, false, "", "", NOW);
+  const failed = syncResultOf(true, true, false, "", "", NOW);
+  for (const r of [ok, failed]) {
+    assert.deepEqual(withFeedbackSkipped(r, false, "no connector", 0, ""), {
+      ...r,
+      detail: `${r.detail}; feedback not read (no connector)`,
+    });
+    assert.deepEqual(withFeedbackSkipped(r, true, "", 2, "2 sites not read (site-a, site-b)"), {
+      ...r,
+      detail: `${r.detail}; feedback: 2 sites not read (site-a, site-b)`,
+    });
+    assert.deepEqual(withFeedbackSkipped(r, true, "", 0, "x"), r);
+  }
 });

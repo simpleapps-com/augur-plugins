@@ -1,7 +1,9 @@
-// Work pane: counts, change detection, and Sync for the project's work/ folder (Summary), and the
-// work list from work/list.json with copyable ids (List, GH #47).
+// Work pane: counts, change detection, and Sync for the project's work/ folder (Summary), the
+// work list from work/list.json with copyable ids (List, GH #47), and the open feedback reports
+// per site (Feedback, GH #76).
 // This mod is the sensor and courier: it watches Basecamp and GitHub for changes and fetches changed
-// Basecamp todos through the SimpleApps Basecamp connector (only a mod can reach it). Everything
+// Basecamp todos through the SimpleApps Basecamp connector (only a mod can reach it), and on Sync
+// counts each site's open feedback reports through the Augur API connector. Everything
 // else, from importing to the chart, is `work refresh` in ../scripts. Every decision about a value,
 // every list this file builds, and each step of the check and sync cycle is a proved rule in
 // ../scripts/pane-rules.ts or work-rules.ts (model: models/WorkPane.dfy, whose "lists" section
@@ -35,11 +37,13 @@ import {
   nextRetries,
   openerOf,
   pendingOf,
+  readsNextPage,
   rememberClosed as provedRememberClosed,
   repoName,
   runsLinkedPass,
   shouldRetry,
   showsGroup,
+  siteFeedback,
   skipClosed as provedSkipClosed,
   staleShown,
   startsAutoSync,
@@ -49,13 +53,16 @@ import {
   tally,
   todosToFetch as provedTodosToFetch,
   uniqueTodos,
+  viewShown,
   waitsForConnector,
   withBasecampSkipped as provedWithBasecampSkipped,
   withBriefProblem as provedWithBriefProblem,
+  withFeedbackSkipped as provedWithFeedbackSkipped,
 } from "../scripts/pane-rules";
 import { compareText, isWorkStale, lower, syncMinutesOf } from "../scripts/work-rules";
 import type {
   Count,
+  FeedbackList,
   Pending,
   RefreshReport,
   Snapshot,
@@ -71,6 +78,18 @@ import type {
 
 /** The marketplace's Basecamp connector, from the simpleapps-work plugin, as /mcp lists it. */
 export const CONNECTOR = "plugin:simpleapps-work:SimpleApps Basecamp";
+/** The Augur API connector, from the augur-api plugin: Sync counts feedback reports through it. */
+export const AUGUR_API = "plugin:augur-api:Augur API";
+type Connector = typeof CONNECTOR | typeof AUGUR_API;
+/** Each connector's name in the pane's words, and how to get it. */
+const CONNECTORS: Record<Connector, { label: string; how: string }> = {
+  [CONNECTOR]: { label: "SimpleApps Basecamp", how: "install simpleapps-work and sign in, /mcp" },
+  [AUGUR_API]: { label: "Augur API", how: "install augur-api and sign in as staff, /mcp" },
+};
+/** Staff sign in as augur_info, whose site list names every site. */
+export const INFO_SITE = "augur_info";
+/** Sites read per page of agrInfo.sites.list (the connector's most per page). */
+const SITES_LIMIT = 1000;
 const PANE = "work";
 const TITLE = "Work";
 const TICK_MS = 60 * 1000;
@@ -90,6 +109,7 @@ export const HELP = [
   "  /work help   this help",
   "In the pane: s syncs. Checks run every sync_minutes (5 by default, set in work/README.md).",
   "Needs the simpleapps-work plugin's SimpleApps Basecamp connector signed in (/mcp), gh signed in, and Node 22.18+.",
+  "Feedback counts need the augur-api plugin's Augur API connector, signed in as staff.",
 ].join("\n");
 const RETRY_MS = 15 * 1000;
 
@@ -104,16 +124,63 @@ const filter = atom({ plugin: "simpleapps-work-pane", key: "filter" } as const, 
 /** The Basecamp heading's filter key: a colon is never in a repo name, so it is no repo's key. */
 export const BASECAMP_KEY = "basecamp:";
 
-/** work/list.json as `work summary` wrote it; undefined when it is missing or not a list. */
+/** work/list.json as `work summary` wrote it; undefined when it is missing or not a list. Its
+    feedback counts are kept only when they have a read time, a total and a list of sites. */
 export function listFrom(json: string): WorkList | undefined {
+  let value: Partial<WorkList> | null;
   try {
-    const value = JSON.parse(json) as Partial<WorkList> | null;
-    return Array.isArray(value?.basecamp) && Array.isArray(value.github)
-      ? (value as WorkList)
-      : undefined;
+    value = JSON.parse(json) as Partial<WorkList> | null;
   } catch {
     return undefined;
   }
+  if (!Array.isArray(value?.basecamp) || !Array.isArray(value.github)) return undefined;
+  const list = { basecamp: value.basecamp, github: value.github };
+  const feedback = feedbackFrom(value.feedback);
+  return feedback === undefined ? list : { ...list, feedback };
+}
+
+/** list.json's feedback counts; undefined when absent or not in the shape `work summary` writes. */
+function feedbackFrom(value: Partial<FeedbackList> | undefined): FeedbackList | undefined {
+  if (typeof value?.at !== "string" || typeof value.total !== "number") return undefined;
+  if (!Array.isArray(value.sites)) return undefined;
+  const sites = value.sites.filter(
+    (site) => typeof site?.site === "string" && typeof site.count === "number",
+  );
+  return { at: value.at, total: value.total, sites };
+}
+
+/** An augur_list envelope's totalResults (every matching record, across pages): the count. The
+    text result is the API's envelope; structuredContent is a view table whose `total` is its row
+    count, so it is not read. Undefined when the call failed or has no whole count. */
+export function feedbackCount(envelope: unknown): number | undefined {
+  const n = (envelope as { totalResults?: unknown } | undefined)?.totalResults;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
+}
+
+/** One page of agrInfo.sites.list: its site ids and how many rows it held; undefined when it
+    could not be read. */
+export function sitePage(envelope: unknown): { ids: string[]; rows: number } | undefined {
+  const data = (envelope as { data?: unknown } | undefined)?.data;
+  if (!Array.isArray(data)) return undefined;
+  const ids = data.flatMap((row: unknown) => {
+    const siteId = (row as { siteId?: unknown } | null)?.siteId;
+    return typeof siteId === "string" ? [siteId] : [];
+  });
+  return { ids, rows: data.length };
+}
+
+/** The sites Sync could not count, in words for its result. */
+export function skippedWords(sites: string[]): string {
+  return `${sites.length} site${sites.length === 1 ? "" : "s"} not read (${sites.join(", ")})`;
+}
+
+/** When the feedback counts were read, as the pane shows it: local date and time. */
+export function readTime(at: string): string {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) return at;
+  const d = new Date(ms);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${day} ${clockTime(ms)}`;
 }
 
 /** The List view's filter keys: Basecamp when it has todos, then each repo (proved `filterKeys`). */
@@ -230,22 +297,31 @@ export function tracked(status: Status): Tracked {
 export const trackedLabel = (t: Tracked) =>
   `tracking ${t.basecamp + t.github} (${t.basecamp} Basecamp, ${t.github} GitHub)`;
 
-/** The pane's Tracking lines as [text, bold]; none before the first check. */
-export function trackedRows(t: Tracked | undefined): [string, boolean][] {
+/** The pane's Tracking lines as [text, bold]; none before the first check. The open feedback
+    reports are one line, when list.json has a count; the headline stays Basecamp and GitHub, as
+    feedback is not work assigned to you. */
+export function trackedRows(t: Tracked | undefined, feedback?: number): [string, boolean][] {
   if (t === undefined) return [];
   return [
     [`Tracking ${t.basecamp + t.github}`, true],
     [` Basecamp todos ${t.basecamp}`, false],
     [` GitHub issues ${t.github}`, false],
+    ...(feedback === undefined
+      ? []
+      : [[` Feedback reports ${feedback}`, false] as [string, boolean]]),
     [" ", false],
   ];
 }
 
-/** Why an MCP call gave no JSON, in a few words for the pane. */
-export function mcpProblem(result: McpToolResult | undefined, failure?: unknown): string {
+/** Why an MCP call gave no JSON, in a few words for the pane; `label` names the connector. */
+export function mcpProblem(
+  result: McpToolResult | undefined,
+  failure?: unknown,
+  label = "SimpleApps Basecamp",
+): string {
   // $.mcp.call reaches only connected tools; a server update needs a reconnect
   if (String(failure).includes("no connected MCP tool"))
-    return `${NOT_LOADED}: reconnect SimpleApps Basecamp in /mcp`;
+    return `${NOT_LOADED}: reconnect ${label} in /mcp`;
   if (result === undefined) return `call failed: ${String(failure ?? "no result").slice(0, 240)}`;
   const block = result.content.find((b) => b.type === "text");
   const text = block !== undefined && "text" in block ? String(block.text) : "";
@@ -455,6 +531,24 @@ export const withBasecampSkipped = (result: SyncResult, problem: string | undefi
 export const withBriefProblem = (result: SyncResult, problem: string | undefined): SyncResult =>
   provedWithBriefProblem(result, problem !== undefined, problem ?? "");
 
+/** What the feedback count gave Sync: the courier file when it read the site list, or why not,
+    and the sites it could not count. */
+export interface FeedbackRun {
+  file?: string;
+  problem?: string;
+  skipped: string[];
+}
+
+/** A sync names the feedback it could not read, all or per site; ok never changes (proved). */
+export const withFeedback = (result: SyncResult, run: FeedbackRun): SyncResult =>
+  provedWithFeedbackSkipped(
+    result,
+    run.file !== undefined,
+    run.problem ?? "",
+    run.skipped.length,
+    skippedWords(run.skipped),
+  );
+
 function clockTime(ms: number): string {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -467,6 +561,7 @@ interface Place {
   cli: string[];
   syncFile: string;
   briefFile: string;
+  feedbackFile: string;
 }
 
 /** This machine's gaps: node, a signed-in gh. Read once a session. */
@@ -493,6 +588,8 @@ async function placeOf($: EngineInterface): Promise<Place> {
     // Courier files for fetched todos: client data, so under tmp/ beside work/, never in the plugin
     syncFile: `${root}/tmp/work-sync.json`,
     briefFile: `${root}/tmp/work-brief-todos.json`,
+    // Counts only, per site: no report's text is fetched (GH #76)
+    feedbackFile: `${root}/tmp/work-feedback.json`,
   };
 }
 
@@ -541,14 +638,25 @@ export function duplicateServers(mcpJsonText: string): string[] {
   );
 }
 
-/** The connector's name for `$.mcp.call`, or the problem connecting it. */
-async function connector($: EngineInterface): Promise<{ server?: string; problem?: string }> {
-  const result = await $.mcp.connect(CONNECTOR).catch((error: unknown) => ({
+/** A connector's name for `$.mcp.call`, or the problem connecting it: the Basecamp one unless
+    another is named. Only the Basecamp one has project servers that can hide it. */
+async function connector(
+  $: EngineInterface,
+  name: Connector = CONNECTOR,
+): Promise<{ server?: string; problem?: string }> {
+  const result = await $.mcp.connect(name).catch((error: unknown) => ({
     isConnected: false as const,
     message: String(error),
   }));
+  if (result.isConnected) {
+    if (name === CONNECTOR) serverGaps = [];
+    return { server: result.server };
+  }
+  if (name !== CONNECTOR) {
+    const { label, how } = CONNECTORS[name];
+    return { problem: `${NOT_LOADED}: connect ${label} (${how}): ${result.message}` };
+  }
   serverGaps = [];
-  if (result.isConnected) return { server: result.server };
   const root = await $.session.root();
   const duplicates = duplicateServers(await $.fs.read(`${root}/.mcp.json`).catch(() => ""));
   if (duplicates.length > 0) {
@@ -563,13 +671,15 @@ async function connector($: EngineInterface): Promise<{ server?: string; problem
   };
 }
 
-/** One connector tool's JSON, or the problem reading it. */
+/** One connector tool's JSON, or the problem reading it: the Basecamp connector's unless another
+    is named. */
 async function callTool(
   $: EngineInterface,
   tool: string,
   args: Record<string, unknown>,
+  name: Connector = CONNECTOR,
 ): Promise<{ value?: unknown; problem?: string }> {
-  const c = await connector($);
+  const c = await connector($, name);
   if (c.server === undefined) return { problem: c.problem ?? NOT_LOADED };
   let failure: unknown;
   const result = await $.mcp.call(c.server, tool, args).catch((error: unknown) => {
@@ -577,7 +687,72 @@ async function callTool(
     return undefined;
   });
   const value = mcpJson(result);
-  return value === undefined ? { problem: mcpProblem(result, failure) } : { value };
+  return value === undefined
+    ? { problem: mcpProblem(result, failure, CONNECTORS[name].label) }
+    : { value };
+}
+
+/** One page of the site list, from `offset` on: active sites (statusCd 704), as augur_info. */
+const sitesArgs = (offset: number) => ({
+  endpoint: "agrInfo.sites.list",
+  siteId: INFO_SITE,
+  query: { statusCd: "704", limit: String(SITES_LIMIT), offset: String(offset) },
+});
+
+/** One feedback list's count on a site: new reports only (reviewCd 704), one row asked for, as
+    the count is the envelope's totalResults. */
+const feedbackArgs = (endpoint: string, siteId: string) => ({
+  endpoint,
+  siteId,
+  query: { reviewCd: "704", limit: "1" },
+});
+
+/** Every active site's id, a page at a time (proved `readsNextPage`); or why the list was not read. */
+async function readSites($: EngineInterface): Promise<{ ids?: string[]; problem?: string }> {
+  const ids: string[] = [];
+  for (let offset = 0; ; offset += SITES_LIMIT) {
+    const read = await callTool($, "augur_list", sitesArgs(offset), AUGUR_API);
+    const page = sitePage(read.value);
+    if (page === undefined) return { problem: `site list: ${read.problem ?? "no rows"}` };
+    ids.push(...page.ids);
+    if (!readsNextPage(page.rows, SITES_LIMIT)) return { ids };
+  }
+}
+
+/**
+ * Count each site's open feedback reports (GH #76), one site after another: agrInt's and
+ * agrSite's lists, together (proved `siteFeedback`). A site either list fails on is skipped and
+ * named. The counts go to `work refresh --feedback` in a courier file; with no connector or no
+ * site list there is no file, and work/ keeps its last counts.
+ */
+async function countFeedback($: EngineInterface): Promise<FeedbackRun> {
+  const sites = await readSites($);
+  if (sites.ids === undefined) return { problem: sites.problem, skipped: [] };
+  const counted: { siteId: string; count: number }[] = [];
+  const skipped: string[] = [];
+  for (const siteId of sites.ids) {
+    const fromInt = await callTool(
+      $,
+      "augur_list",
+      feedbackArgs("agrInt.feedback.list", siteId),
+      AUGUR_API,
+    );
+    const fromSite = await callTool(
+      $,
+      "augur_list",
+      feedbackArgs("agrSite.feedback.list", siteId),
+      AUGUR_API,
+    );
+    const a = feedbackCount(fromInt.value);
+    const b = feedbackCount(fromSite.value);
+    const site = siteFeedback(a !== undefined, a ?? 0, b !== undefined, b ?? 0);
+    if (site.read) counted.push({ siteId, count: site.count });
+    else skipped.push(siteId);
+  }
+  const place = await placeOf($);
+  const at = new Date(await $.clock.now()).toISOString();
+  await $.fs.write(place.feedbackFile, JSON.stringify({ at, sites: counted, skipped }));
+  return { file: place.feedbackFile, skipped };
 }
 
 /** Basecamp todos waiting for a sync: re-diffed only when the fingerprint changed. */
@@ -840,17 +1015,25 @@ export async function sync($: EngineInterface, trigger: string): Promise<SyncRes
         ? todosToFetch(indexTodos(index.value as TodoIndex), status, true)
         : [];
     const briefs = await briefTodoArgs($, status);
+    // The open feedback reports per site; only this first refresh gets them, so the linked pass
+    // keeps what it wrote
+    const feedback = await countFeedback($);
+    const counts = feedback.file === undefined ? [] : ["--feedback", feedback.file];
     // Basecamp unread: GitHub still refreshes, but the run is partial, in sync.log and here
     const partial = basecampRead ? [] : ["--partial"];
-    const first = await importAndRefresh($, targets, trigger, [...briefs.args, ...partial]);
+    const extra = [...briefs.args, ...counts, ...partial];
+    const first = await importAndRefresh($, targets, trigger, extra);
     const report = await syncLinked($, first.report, trigger, at, basecampRead);
     // Partial first: a skipped Basecamp already says why the briefs were not read
-    const result = withBriefProblem(
-      withBasecampSkipped(
-        syncResult(report, at),
-        basecampRead ? undefined : (index.problem ?? "no index"),
+    const result = withFeedback(
+      withBriefProblem(
+        withBasecampSkipped(
+          syncResult(report, at),
+          basecampRead ? undefined : (index.problem ?? "no index"),
+        ),
+        briefs.problem,
       ),
-      briefs.problem,
+      feedback,
     );
     // result.ok is a full sync: synced (proved syncResultOf) with Basecamp read (recordsFullSync)
     if (result.ok) {
@@ -944,8 +1127,12 @@ export const register: Register = (on) => {
     const ui = $.ui.resolve(e);
     const s = await read($, snapshot);
     const shown = await read($, view);
-    const toggle = viewToggle($, ui, shown, e.props.bodyColumns);
-    return shown === "list" ? listView($, ui, s.list, toggle) : summaryView($, ui, s, toggle);
+    // The view drawn is the proved `viewShown` of the stored one: anything unknown is Summary
+    const drawn = viewShown(shown);
+    const toggle = viewToggle($, ui, drawn, e.props.bodyColumns);
+    if (drawn === "list") return listView($, ui, s.list, toggle);
+    if (drawn === "feedback") return feedbackView(ui, s.list?.feedback, toggle);
+    return summaryView($, ui, s, toggle);
   });
 };
 
@@ -953,15 +1140,21 @@ export const register: Register = (on) => {
 type Ui = ReturnType<EngineInterface["ui"]["resolve"]>;
 type Drawn = ReturnType<typeof viewToggle>;
 
-/** `Summary` and `List` at the top of the pane; the one showing is marked. */
+/** Each view's button, in the order the pane's top shows them. */
+const VIEWS: [View, string][] = [
+  ["summary", "Summary"],
+  ["list", "List"],
+  ["feedback", "Feedback"],
+];
+
+/** `Summary`, `List` and `Feedback` at the top of the pane; the one showing is marked. */
 function viewToggle($: EngineInterface, ui: Ui, shown: View, columns: number) {
   const { Box, Text, Button } = ui;
-  // A header: the view showing in bold, the other one to press, then a rule the pane's width
+  // A header: the view showing in bold, the others to press, then a rule the pane's width
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
-        {(["summary", "list"] as const).flatMap((name) => {
-          const label = name === "summary" ? "Summary" : "List";
+        {VIEWS.flatMap(([name, label]) => {
           const tab =
             shown === name ? (
               <Text bold>{label}</Text>
@@ -973,8 +1166,8 @@ function viewToggle($: EngineInterface, ui: Ui, shown: View, columns: number) {
                 onPress={() => void update($, view, () => name)}
               />
             );
-          // A dim line between the two: Summary │ List
-          return name === "list" ? [<Text dimColor>│</Text>, tab] : [tab];
+          // A dim line between each two: Summary │ List │ Feedback
+          return name === "summary" ? [tab] : [<Text dimColor>│</Text>, tab];
         })}
       </Box>
       <Text dimColor wrap="truncate">
@@ -1069,6 +1262,30 @@ async function listView($: EngineInterface, ui: Ui, work: WorkList | undefined, 
   );
 }
 
+/** The Feedback view (GH #76): list.json's open feedback reports per site, most first, and when
+    Sync read them. Counts only: no report is listed. */
+function feedbackView(ui: Ui, feedback: FeedbackList | undefined, toggle: Drawn) {
+  const { Box, Text } = ui;
+  if (feedback === undefined)
+    return (
+      <Box flexDirection="column">
+        {toggle}
+        <Text dimColor>no feedback counts yet: press Sync</Text>
+      </Box>
+    );
+  return (
+    <Box flexDirection="column">
+      {toggle}
+      <Text bold>{`Open feedback reports ${feedback.total}`}</Text>
+      {feedback.sites.length === 0 && <Text dimColor>no open feedback reports</Text>}
+      {feedback.sites.map((site) => (
+        <Text wrap="truncate">{`${site.site}: ${site.count}`}</Text>
+      ))}
+      <Text dimColor>{`read ${readTime(feedback.at)}`}</Text>
+    </Box>
+  );
+}
+
 /** The faint band on every second row of the List view: tuned for a dark theme (a mod cannot
     read which theme is on). */
 const STRIPE = "rgb(40,40,40)";
@@ -1076,6 +1293,9 @@ const STRIPE = "rgb(40,40,40)";
 /** The rows in `groups`. */
 const rowCount = (groups: { rows: ListRow[] }[]) =>
   groups.reduce((n, group) => n + group.rows.length, 0);
+/** list.json's open feedback reports, when a Sync has counted them. */
+const feedbackTotalOf = (s: Snapshot) => s.list?.feedback?.total;
+
 /** The Summary view: what you track, the watched repos' counts, Sync, and the check's state. */
 function summaryView($: EngineInterface, ui: Ui, s: Snapshot, toggle: Drawn) {
   const { Box, Text, Button } = ui;
@@ -1083,7 +1303,7 @@ function summaryView($: EngineInterface, ui: Ui, s: Snapshot, toggle: Drawn) {
   return (
     <Box flexDirection="column">
       {toggle}
-      {trackedRows(s.tracked).map(([line, bold]) => (
+      {trackedRows(s.tracked, feedbackTotalOf(s)).map(([line, bold]) => (
         <Text bold={bold}>{line}</Text>
       ))}
       <Text dimColor>Open GitHub issues</Text>

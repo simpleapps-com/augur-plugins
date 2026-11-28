@@ -3,6 +3,7 @@ import type { MockClock } from "claude-code/testing";
 import { expect, mock, test } from "claude-code/testing";
 
 import {
+  AUGUR_API,
   BASECAMP_KEY,
   CONNECTOR,
   HELP,
@@ -14,6 +15,7 @@ import {
   countColor,
   duplicateServers,
   failedParts,
+  feedbackCount,
   hasChangesOf,
   inWatchedRepo,
   indexTodos,
@@ -28,14 +30,18 @@ import {
   parseCount,
   parseIssueCount,
   pendingLabel,
+  readTime,
   rememberClosed,
+  sitePage,
   skipClosed,
+  skippedWords,
   stdoutJson,
   syncResult,
   todosToFetch,
   tracked,
   trackedRows,
   withBriefProblem,
+  withFeedback,
 } from "../hooks/register";
 import type { Status } from "../types";
 
@@ -301,6 +307,14 @@ interface World {
   listFile: string | undefined;
   /** Every text `$.ui.copy` was asked to copy, with its surface. */
   copies: string[];
+  /** The Augur API connector is connected. */
+  augurConnected: boolean;
+  /** agrInfo.sites.list's site ids; undefined when the list errors. */
+  sites: string[] | undefined;
+  /** Each site's open reports: [agrInt, agrSite]; a missing one answers 401. */
+  feedback: Record<string, [number?, number?]>;
+  /** Every Augur API call, as `<endpoint>@<siteId>`. */
+  augurCalls: string[];
 }
 
 const ran = (exitCode: number, stdout: string): { value: ProcessRunResult } => ({
@@ -314,6 +328,31 @@ const REFRESHED = {
   basecamp: [{ id: "bc-todo-5", project: "22" }],
   steps: [],
 };
+
+interface AugurArgs {
+  endpoint?: string;
+  siteId?: string;
+  query?: { offset?: string };
+}
+
+/** The Augur API connector's augur_list, as the text result: the API's envelope, where `count`
+    is the page's rows and `total` and `totalResults` every match. */
+function augurAnswer(world: World, args: AugurArgs): McpToolResult {
+  world.augurCalls.push(`${args.endpoint}@${args.siteId}`);
+  if (args.endpoint === "agrInfo.sites.list") {
+    if (world.sites === undefined) return result("denied", true);
+    const offset = Number(args.query?.offset ?? 0);
+    const page = world.sites.slice(offset, offset + 1000);
+    const all = world.sites.length;
+    const data = page.map((siteId) => ({ siteId }));
+    return text({ siteId: "augur_info", count: page.length, data, total: all, totalResults: all });
+  }
+  const counts = world.feedback[String(args.siteId)];
+  const n = counts?.[args.endpoint === "agrInt.feedback.list" ? 0 : 1];
+  // A site whose mirror account is missing answers 401: an error result
+  if (n === undefined) return result("401", true);
+  return text({ siteId: args.siteId, count: 1, data: [{}], total: n, totalResults: n });
+}
 
 function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClock } {
   const world = {
@@ -333,6 +372,10 @@ function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClo
     connects: [] as string[],
     listFile: undefined,
     copies: [] as string[],
+    augurConnected: true,
+    sites: ["site-a", "site-b"],
+    feedback: { "site-a": [2, 1], "site-b": [0, 0] } as Record<string, [number?, number?]>,
+    augurCalls: [] as string[],
     ...overrides,
     clock: mock.clock(on, { now: NOW }),
   };
@@ -377,15 +420,17 @@ function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClo
   });
   on("mcp.connect", (_$, e) => {
     world.connects.push(e.server);
+    const up = e.server === AUGUR_API ? world.augurConnected : world.connected;
     return {
       value:
-        world.connected && world.connects.length > world.slowConnects
-          ? { isConnected: true, server: CONNECTOR }
+        up && world.connects.length > world.slowConnects
+          ? { isConnected: true, server: e.server }
           : { isConnected: false, reason: "unlisted", message: "not listed" },
     };
   });
   on("mcp.call", (_$, e) => {
     world.calls.push(e.tool);
+    if (e.server === AUGUR_API) return { value: augurAnswer(world, (e.args ?? {}) as AugurArgs) };
     // Connected, but the tools not callable yet: what a fresh session can see for a moment
     if (world.toolFails > 0) {
       world.toolFails--;
@@ -841,5 +886,189 @@ test("List says when there is no list yet, and when it is empty", async ($, on) 
   await $.command.run(work("check"));
   ui = await $.ui.mount({ ...PANE, surface: "terminal" });
   expect(await ui.find({ type: "Text", text: "nothing on your list" })).toBeDefined();
+  await ui.unmount();
+});
+
+// ---------------------------------------------------------------- feedback counts (GH #76)
+
+const FEEDBACK_AT = new Date(NOW).toISOString();
+const feedbackFile = (world: World) =>
+  JSON.parse(String(world.writes.get("/p/tmp/work-feedback.json"))) as {
+    at: string;
+    sites: { siteId: string; count: number }[];
+    skipped: string[];
+  };
+
+test("feedbackCount reads totalResults from the envelope; sitePage the site ids", async () => {
+  expect(feedbackCount({ count: 1, total: 7, totalResults: 7 })).toBe(7);
+  expect(feedbackCount({ totalResults: 0 })).toBe(0);
+  for (const bad of [
+    undefined,
+    null,
+    {},
+    { totalResults: "3" },
+    { totalResults: -1 },
+    { totalResults: 1.5 },
+  ])
+    expect(feedbackCount(bad)).toBeUndefined();
+  expect(sitePage({ data: [{ siteId: "site-a" }, { siteId: 3 }, null] })).toEqual({
+    ids: ["site-a"],
+    rows: 3,
+  });
+  expect(sitePage({ data: "x" })).toBeUndefined();
+  expect(sitePage(undefined)).toBeUndefined();
+  expect(skippedWords(["site-a"])).toBe("1 site not read (site-a)");
+  expect(skippedWords(["site-a", "site-b"])).toBe("2 sites not read (site-a, site-b)");
+  expect(readTime("not a time")).toBe("not a time");
+  expect(readTime(FEEDBACK_AT)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  expect(mcpProblem(undefined, "no connected MCP tool x", "Augur API")).toBe(
+    "tool not loaded: reconnect Augur API in /mcp",
+  );
+  const ok = syncResult({ ok: true, locked: false, failed: null, basecamp: [] }, NOW);
+  expect(withFeedback(ok, { file: "f", skipped: [] })).toEqual(ok);
+  expect(withFeedback(ok, { problem: "p", skipped: [] }).detail).toBe(
+    "synced; feedback not read (p)",
+  );
+  expect(withFeedback(ok, { file: "f", skipped: ["site-b"] }).detail).toBe(
+    "synced; feedback: 1 site not read (site-b)",
+  );
+  expect(trackedRows({ basecamp: 1, github: 2 }, 4)).toEqual([
+    ["Tracking 3", true],
+    [" Basecamp todos 1", false],
+    [" GitHub issues 2", false],
+    [" Feedback reports 4", false],
+    [" ", false],
+  ]);
+  expect(trackedRows({ basecamp: 1, github: 2 }).length).toBe(4);
+});
+
+test("listFrom keeps list.json's feedback counts only in the shape work summary writes", async () => {
+  const feedback = { at: FEEDBACK_AT, total: 3, sites: [{ site: "site-a", count: 3 }] };
+  expect(listFrom(JSON.stringify({ ...LIST, feedback }))).toEqual({ ...LIST, feedback });
+  expect(
+    listFrom(JSON.stringify({ ...LIST, feedback: { ...feedback, sites: [null, { site: 1 }] } })),
+  ).toEqual({ ...LIST, feedback: { ...feedback, sites: [] } });
+  for (const bad of [
+    { total: 3, sites: [] },
+    { at: "x", sites: [] },
+    { at: "x", total: 3 },
+  ])
+    expect(listFrom(JSON.stringify({ ...LIST, feedback: bad }))).toEqual(LIST);
+});
+
+test("/work sync counts open feedback reports per site, one after another, and hands them to work refresh", async ($, on) => {
+  const world = stubs(on);
+  const answer = await $.command.run(work("sync"));
+  expect(answer.text).toBe("Work sync: synced");
+  // The site list as augur_info, then each site's two lists, in turn
+  expect(world.augurCalls).toEqual([
+    "agrInfo.sites.list@augur_info",
+    "agrInt.feedback.list@site-a",
+    "agrSite.feedback.list@site-a",
+    "agrInt.feedback.list@site-b",
+    "agrSite.feedback.list@site-b",
+  ]);
+  expect(world.connects).toContain(AUGUR_API);
+  // Counts only, every site read: agrInt and agrSite together
+  expect(feedbackFile(world)).toEqual({
+    at: FEEDBACK_AT,
+    sites: [
+      { siteId: "site-a", count: 3 },
+      { siteId: "site-b", count: 0 },
+    ],
+    skipped: [],
+  });
+  // Only the first refresh gets the counts; the linked pass keeps what it wrote
+  const runs = refreshes(world);
+  expect(runs[0]).toContain("--feedback");
+  expect(runs[0]?.[runs[0].indexOf("--feedback") + 1]).toBe("/p/tmp/work-feedback.json");
+  expect(runs.slice(1).some((argv) => argv.includes("--feedback"))).toBe(false);
+});
+
+test("a site whose lists cannot both be read is skipped and named; the sync stays ok", async ($, on) => {
+  const world = stubs(on, { feedback: { "site-a": [2, 1], "site-b": [4] } });
+  const answer = await $.command.run(work("sync"));
+  expect(answer.text).toBe("Work sync: synced; feedback: 1 site not read (site-b)");
+  expect(feedbackFile(world).sites).toEqual([{ siteId: "site-a", count: 3 }]);
+  expect(feedbackFile(world).skipped).toEqual(["site-b"]);
+  expect(world.store.get("lastSyncAt")).toBe(new Date(NOW).toISOString());
+});
+
+test("without the Augur API connector, or its site list, Sync says feedback was not read and keeps the last counts", async ($, on) => {
+  const world = stubs(on, { augurConnected: false });
+  const answer = await $.command.run(work("sync"));
+  expect(answer.text).toMatch(
+    /^Work sync: synced; feedback not read \(site list: tool not loaded: connect Augur API \(install augur-api and sign in as staff, \/mcp\)/,
+  );
+  expect(world.writes.has("/p/tmp/work-feedback.json")).toBe(false);
+  expect(refreshes(world).some((argv) => argv.includes("--feedback"))).toBe(false);
+  // Basecamp and GitHub synced as before
+  expect(world.store.get("lastSyncAt")).toBe(new Date(NOW).toISOString());
+  world.augurConnected = true;
+  world.sites = undefined;
+  expect((await $.command.run(work("sync"))).text).toBe(
+    "Work sync: synced; feedback not read (site list: error: denied)",
+  );
+  expect(world.writes.has("/p/tmp/work-feedback.json")).toBe(false);
+});
+
+test("the site list is read a page of 1,000 at a time until a page is not full", async ($, on) => {
+  const sites = Array.from({ length: 1001 }, (_, i) => `site-${i}`);
+  const feedback = Object.fromEntries(sites.map((site) => [site, [0, 0]])) as World["feedback"];
+  const world = stubs(on, { sites, feedback });
+  expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
+  expect(world.augurCalls.filter((call) => call.startsWith("agrInfo.sites.list")).length).toBe(2);
+  expect(feedbackFile(world).sites.length).toBe(1001);
+});
+
+/** Pressed on a mounted pane to show the Feedback view. */
+const FEEDBACK_VIEW = { key: "feedback" } as const;
+
+test("Feedback shows each site's open reports and when they were read; Summary one total line", async ($, on) => {
+  const feedback = {
+    at: FEEDBACK_AT,
+    total: 4,
+    sites: [
+      { site: "site-b", count: 3 },
+      { site: "site-a", count: 1 },
+    ],
+  };
+  stubs(on, { listFile: JSON.stringify({ ...LIST, feedback }) });
+  await $.command.run(work("check"));
+  for (const surface of ["terminal", "desktop"] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface });
+    // Summary: one line in the Tracking block; the headline stays Basecamp and GitHub
+    expect(await ui.find({ type: "Text", text: " Feedback reports 4" })).toBeDefined();
+    expect(await ui.find({ type: "Text", text: "Tracking 2" })).toBeDefined();
+    await ui.press(FEEDBACK_VIEW);
+    for (const text of [
+      "Open feedback reports 4",
+      "site-b: 3",
+      "site-a: 1",
+      `read ${readTime(FEEDBACK_AT)}`,
+    ])
+      expect(await ui.find({ type: "Text", text })).toBeDefined();
+    expect(await ui.find({ type: "Text", text: "Feedback" })).toBeDefined();
+    for (const text of ["Summary", "List"])
+      expect(await ui.find({ type: "Button", text })).toBeDefined();
+    expect(await ui.findAll({ type: "Text", text: "Tracking 2" })).toEqual([]);
+    await ui.press({ key: "summary" });
+    await ui.unmount();
+  }
+});
+
+test("Feedback says when nothing was read yet, and when nothing is open; Summary then has no feedback line", async ($, on) => {
+  const world = stubs(on, { listFile: JSON.stringify(LIST) });
+  await $.command.run(work("check"));
+  let ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  expect(await ui.findAll({ type: "Text", text: " Feedback reports 0" })).toEqual([]);
+  await ui.press(FEEDBACK_VIEW);
+  expect(await ui.find({ type: "Text", text: "no feedback counts yet: press Sync" })).toBeDefined();
+  await ui.unmount();
+  world.listFile = JSON.stringify({ ...LIST, feedback: { at: FEEDBACK_AT, total: 0, sites: [] } });
+  await $.command.run(work("check"));
+  ui = await $.ui.mount({ ...PANE, surface: "terminal" });
+  expect(await ui.find({ type: "Text", text: "no open feedback reports" })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: "Open feedback reports 0" })).toBeDefined();
   await ui.unmount();
 });

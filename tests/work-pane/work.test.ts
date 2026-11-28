@@ -283,6 +283,26 @@ test("refresh brings work/ up to date from Basecamp and GitHub, and logs the run
   assert.match(again.out, /import-bc: nothing to import/);
 });
 
+test("refresh --feedback writes the counts Sync read to LIST.md and list.json; a refresh without it keeps them (GH #76)", () => {
+  const { root, tmp } = project({ "README.md": INDEX, "hubs/site/README.md": HUB });
+  const file = join(tmp, "work-feedback.json");
+  const at = "2026-11-28T10:00:00.000Z";
+  const sites = [
+    { siteId: "site-a", count: 2 },
+    { siteId: "site-b", count: 0 },
+  ];
+  writeFileSync(file, JSON.stringify({ at, sites, skipped: ["site-c"] }));
+  const r = run(root, ["refresh", "--feedback", file]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, new RegExp(`summary: README.md written; feedback read at ${at}`));
+  const feedback = { at, total: 2, sites: [{ site: "site-a", count: 2 }] };
+  assert.deepEqual(JSON.parse(read(root, "list.json")).feedback, feedback);
+  assert.match(read(root, "LIST.md"), /\| site-a \| 2 \|/);
+  const again = run(root, ["refresh"]);
+  assert.match(again.out, /summary: README.md written$/m);
+  assert.deepEqual(JSON.parse(read(root, "list.json")).feedback, feedback);
+});
+
 test("status reports settings and items; validate, link, chart, summary and follow report", () => {
   const { root } = project({ "README.md": INDEX, "hubs/site/README.md": HUB });
   assert.equal(run(root, ["sync-gh"]).code, 0);

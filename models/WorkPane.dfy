@@ -1233,4 +1233,81 @@ module WorkPane {
   {
     KeyFromMeansIn(keys, filter, 0);
   }
+
+  // ---------------------------------------------------------------- feedback counts (GH76)
+  // Sync also counts each site's open feedback reports through the Augur API connector: the site
+  // list (agrInfo.sites.list, paged), then per site, one after another, agrInt.feedback.list and
+  // agrSite.feedback.list with reviewCd 704, each count the envelope's totalResults. The counts go
+  // to `work refresh --feedback` (WorkData "feedback counts"); the pane draws list.json's.
+  //
+  // The trusted boundary for feedback, in hooks/register.tsx (tests in tests/work.test.ts): the
+  // connector calls, the site pages and the courier file ("/work sync counts open feedback …",
+  // "the site list is read a page …", "without the Augur API connector …"), reading totalResults
+  // and the site rows out of the text result, the words for skipped sites and the read time
+  // ("feedbackCount reads …"), list.json's feedback shape ("listFrom keeps …"), the Summary's one
+  // feedback line and the Feedback view ("Feedback shows …", "Feedback says …").
+
+  // The view drawn for the stored one: Summary, List or Feedback; anything else is Summary.
+  datatype PaneView = SummaryView | ListView | FeedbackView
+
+  function ViewShown(stored: string): PaneView
+  {
+    if stored == "list" then ListView else if stored == "feedback" then FeedbackView else SummaryView
+  }
+
+  // GH76 c-view: each button shows its own view, and a value no button sets shows Summary.
+  lemma EachViewShowsItself(stored: string)
+    ensures ViewShown("summary") == SummaryView
+    ensures ViewShown("list") == ListView
+    ensures ViewShown("feedback") == FeedbackView
+    ensures stored != "list" && stored != "feedback" ==> ViewShown(stored) == SummaryView
+  {
+  }
+
+  // A site's count: read only when both lists were read, and then the two counts together.
+  datatype SiteCount = SiteCount(read: bool, count: int)
+
+  function SiteFeedback(intRead: bool, intCount: int, siteRead: bool, siteCount: int): SiteCount
+  {
+    if intRead && siteRead then SiteCount(true, intCount + siteCount) else SiteCount(false, 0)
+  }
+
+  // GH76 c-skip: a site one of whose lists could not be read is not counted (it is skipped and
+  // named), so a half-read site never shows a count lower than its real one.
+  lemma HalfReadIsSkipped(intCount: int, siteCount: int)
+    ensures !SiteFeedback(true, intCount, false, siteCount).read
+    ensures !SiteFeedback(false, intCount, true, siteCount).read
+    ensures SiteFeedback(true, intCount, true, siteCount) == SiteCount(true, intCount + siteCount)
+  {
+  }
+
+  // The site list is read a page at a time: a full page means there may be more.
+  predicate ReadsNextPage(rows: int, limit: int) { limit > 0 && rows >= limit }
+
+  lemma ShortPageIsTheLast(rows: int, limit: int)
+    ensures rows < limit ==> !ReadsNextPage(rows, limit)
+    ensures limit > 0 ==> ReadsNextPage(limit, limit)
+  {
+  }
+
+  // The Sync result names what feedback could not be read: all of it (no connector, or the site
+  // list unread), or the sites skipped. It never changes whether the sync was ok: feedback is
+  // not work assigned to you, and Basecamp and GitHub synced as before.
+  function WithFeedbackSkipped(r: SyncWords, read: bool, why: string, skipped: int, sites: string): SyncWords
+  {
+    if !read then SyncWords(r.at, r.ok, r.detail + "; feedback not read (" + why + ")")
+    else if skipped > 0 then SyncWords(r.at, r.ok, r.detail + "; feedback: " + sites)
+    else r
+  }
+
+  lemma FeedbackKeepsOk(r: SyncWords, read: bool, why: string, skipped: int, sites: string)
+    ensures WithFeedbackSkipped(r, read, why, skipped, sites).ok == r.ok
+    ensures read && skipped <= 0 ==> WithFeedbackSkipped(r, read, why, skipped, sites) == r
+    ensures !read ==> WithFeedbackSkipped(r, read, why, skipped, sites) != r
+    ensures read && skipped > 0 ==> WithFeedbackSkipped(r, read, why, skipped, sites) != r
+  {
+    var d := WithFeedbackSkipped(r, read, why, skipped, sites).detail;
+    if !read { assert |d| > |r.detail|; }
+    else if skipped > 0 { assert |d| > |r.detail|; }
+  }
 }
