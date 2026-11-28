@@ -1,7 +1,7 @@
 {
   "name": "augur-api",
   "displayName": "Augur API",
-  "description": "Site admins read and manage their site's ERP and e-commerce data through the Augur services, with Claude asking before every change.",
+  "description": "Site admins read and manage their site's ERP and e-commerce data through the Augur services, with Claude asking before every change, and turn a customer's order into a checkout form they review and submit.",
   "version": "2026.11.6",
   "author": {
     "name": "SimpleApps",

@@ -7,7 +7,7 @@ Claude plugins for Augur, from SimpleApps. Add the marketplace once and install 
 | Plugin | For | Install in Claude Code |
 |--------|-----|------------------------|
 | [Augur Intelligence](plugins/augur-intelligence/README.md) | Business users asking plain-language questions about their company's ERP data | `/plugin install augur-intelligence --marketplace simpleapps-com/augur-plugins` |
-| [Augur API](plugins/augur-api/README.md) | Site admins reading and managing their site's ERP and e-commerce data, with Claude asking before every change | `/plugin install augur-api --marketplace simpleapps-com/augur-plugins` |
+| [Augur API](plugins/augur-api/README.md) | Site admins reading and managing their site's ERP and e-commerce data, with Claude asking before every change, and turning a customer's order into a checkout form they submit | `/plugin install augur-api --marketplace simpleapps-com/augur-plugins` |
 | [SimpleApps Work](plugins/simpleapps-work/README.md) | SimpleApps staff working with Basecamp 2 from any Claude surface | `/plugin install simpleapps-work --marketplace simpleapps-com/augur-plugins` |
 | [SimpleApps SEO](plugins/simpleapps-seo/README.md) | The SimpleApps team, and anyone with a Semrush API plan: SEO data for any domain through Semrush, and a site's findings turned into reviewed cleanup tasks | `/plugin install simpleapps-seo --marketplace simpleapps-com/augur-plugins` |
 | [Augur Build](plugins/augur-build/README.md) | Developers, including third parties, building on Augur: wiki, shipping, code checks and proofs | `/plugin install augur-build --marketplace simpleapps-com/augur-plugins` |
