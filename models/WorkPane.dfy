@@ -1237,13 +1237,18 @@ module WorkPane {
   // ---------------------------------------------------------------- feedback counts (GH76)
   // Sync also counts each site's open feedback reports through the Augur API connector: the site
   // list (agrInfo.sites.list, paged), then per site, one after another, agrInt.feedback.list and
-  // agrSite.feedback.list with reviewCd 704, each count the envelope's totalResults. The counts go
+  // agrSite.feedback.list with reviewCd 704, each count the table's totalResults. The counts go
   // to `work refresh --feedback` (WorkData "feedback counts"); the pane draws list.json's.
+  //
+  // GH81: augur_list reaches a mod as the connector's table, not the API's envelope: Claude Code
+  // puts `{site, columns, rows, total, totalResults}` in the text block and passes on no
+  // structuredContent (seen with a probe mod, 2026-11-28). Rows are arrays in column order, so a
+  // site id is the row's cell at the siteId column (ColumnIndex); totalResults counts every match.
   //
   // The trusted boundary for feedback, in hooks/register.tsx (tests in tests/work.test.ts): the
   // connector calls, the site pages and the courier file ("/work sync counts open feedback …",
   // "the site list is read a page …", "without the Augur API connector …"), reading totalResults
-  // and the site rows out of the text result, the words for skipped sites and the read time
+  // and the site rows out of the table, the words for skipped sites and the read time
   // ("feedbackCount reads …"), list.json's feedback shape ("listFrom keeps …"), the Summary's one
   // feedback line and the Feedback view ("Feedback shows …", "Feedback says …").
 
@@ -1288,6 +1293,29 @@ module WorkPane {
     ensures rows < limit ==> !ReadsNextPage(rows, limit)
     ensures limit > 0 ==> ReadsNextPage(limit, limit)
   {
+  }
+
+  // A table's column by name: the first column so named, or -1 when there is none (an empty
+  // list's table has no columns at all).
+  function ColumnIndex(columns: seq<string>, name: string): int
+  {
+    var j := ListEnd(columns, 0, (x: string) => x != name);
+    if j < |columns| then j else -1
+  }
+
+  // GH81 c-column: a site id is read only from a column that is there and is named siteId, so a
+  // table without one reads no ids rather than another column's values.
+  lemma ColumnIndexFindsTheName(columns: seq<string>, name: string)
+    ensures ColumnIndex(columns, name) == -1 <==> name !in columns
+    ensures ColumnIndex(columns, name) != -1 ==>
+      0 <= ColumnIndex(columns, name) < |columns| && columns[ColumnIndex(columns, name)] == name
+    ensures forall k :: 0 <= k < ColumnIndex(columns, name) ==> columns[k] != name
+  {
+    var j := ListEnd(columns, 0, (x: string) => x != name);
+    if name in columns {
+      var k :| 0 <= k < |columns| && columns[k] == name;
+      assert j <= k;
+    }
   }
 
   // The Sync result names what feedback could not be read: all of it (no connector, or the site

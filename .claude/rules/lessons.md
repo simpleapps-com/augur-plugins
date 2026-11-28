@@ -29,7 +29,7 @@ Load Skill("rules") and run `/rules lessons` to review, consolidate and promote 
 
 ## Verifying
 
-- Before stating what an API or connector returns, MUST read the code that builds the response (augur's `respondList`, the connector's `respond.ts`/`dispatch.ts`), not infer it from one tool result as the client displays it; an MCP tool can return a text result and a separate `structuredContent` view with different fields. Anchor: 2026-11-28, #76, I said the Augur API connector returns only a page count because `augur_list` showed `"total":1` for `limit 1`; the user: "Recheck the augur code, I think total and totalResults are the larger number"; the text result carries the envelope's `totalResults`.
+- Before stating what an API or connector returns, MUST read the code that builds the response (augur's `respondList`, the connector's `respond.ts`/`dispatch.ts`), not infer it from one tool result as the client displays it; when code reads it through a client (a mod's `$.mcp.call`), MUST also confirm which part that client hands on, as an MCP tool can return a text result and a separate `structuredContent` table with different fields and Claude Code passes on the table. Anchor: 2026-11-28, #76, I said the Augur API connector returns only a page count because `augur_list` showed `"total":1` for `limit 1`; the user: "Recheck the augur code, I think total and totalResults are the larger number"; #79 then read the text's envelope, but the mod gets the table, and Sync reported `site list: no rows` (#81).
 
 ## Reporting
 

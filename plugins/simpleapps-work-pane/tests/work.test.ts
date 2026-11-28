@@ -335,23 +335,27 @@ interface AugurArgs {
   query?: { offset?: string };
 }
 
-/** The Augur API connector's augur_list, as the text result: the API's envelope, where `count`
-    is the page's rows and `total` and `totalResults` every match. */
+/** The Augur API connector's augur_list as Claude Code hands it to a mod (GH #81): its table in
+    the text block, rows as arrays in column order, `total` the page's rows and `totalResults`
+    every match; an empty list's table has no columns. */
 function augurAnswer(world: World, args: AugurArgs): McpToolResult {
   world.augurCalls.push(`${args.endpoint}@${args.siteId}`);
   if (args.endpoint === "agrInfo.sites.list") {
     if (world.sites === undefined) return result("denied", true);
     const offset = Number(args.query?.offset ?? 0);
     const page = world.sites.slice(offset, offset + 1000);
+    const columns = page.length === 0 ? [] : ["sitesUid", "siteId", "statusCd"];
+    const rows = page.map((siteId, i) => [String(offset + i + 1), siteId, "704"]);
     const all = world.sites.length;
-    const data = page.map((siteId) => ({ siteId }));
-    return text({ siteId: "augur_info", count: page.length, data, total: all, totalResults: all });
+    return text({ site: "augur_info", columns, rows, total: page.length, totalResults: all });
   }
   const counts = world.feedback[String(args.siteId)];
   const n = counts?.[args.endpoint === "agrInt.feedback.list" ? 0 : 1];
   // A site whose mirror account is missing answers 401: an error result
   if (n === undefined) return result("401", true);
-  return text({ siteId: args.siteId, count: 1, data: [{}], total: n, totalResults: n });
+  const columns = n === 0 ? [] : ["feedbackUid", "reviewCd"];
+  const rows = n === 0 ? [] : [["1", "704"]];
+  return text({ site: args.siteId, columns, rows, total: rows.length, totalResults: n });
 }
 
 function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClock } {
@@ -899,24 +903,42 @@ const feedbackFile = (world: World) =>
     skipped: string[];
   };
 
-test("feedbackCount reads totalResults from the envelope; sitePage the site ids", async () => {
-  expect(feedbackCount({ count: 1, total: 7, totalResults: 7 })).toBe(7);
-  expect(feedbackCount({ totalResults: 0 })).toBe(0);
+test("feedbackCount reads the table's totalResults; sitePage the siteId column", async () => {
+  // totalResults is every match, not total (the page's rows)
+  expect(feedbackCount({ columns: ["a"], rows: [["1"]], total: 1, totalResults: 7 })).toBe(7);
+  expect(feedbackCount({ columns: [], rows: [], total: 0, totalResults: 0 })).toBe(0);
   for (const bad of [
     undefined,
     null,
     {},
+    { total: 1 },
     { totalResults: "3" },
     { totalResults: -1 },
     { totalResults: 1.5 },
   ])
     expect(feedbackCount(bad)).toBeUndefined();
-  expect(sitePage({ data: [{ siteId: "site-a" }, { siteId: 3 }, null] })).toEqual({
-    ids: ["site-a"],
-    rows: 3,
+  // The siteId column wherever it is; a cell that is not a site id is left out, the row counted
+  expect(
+    sitePage({
+      columns: ["sitesUid", "siteId"],
+      rows: [["1", "site-a"], ["2", 3], ["3", ""], ["4"]],
+    }),
+  ).toEqual({ ids: ["site-a"], rows: 4 });
+  // An empty page has no columns at all, and is read
+  expect(sitePage({ columns: [], rows: [], total: 0, totalResults: 0 })).toEqual({
+    ids: [],
+    rows: 0,
   });
-  expect(sitePage({ data: "x" })).toBeUndefined();
-  expect(sitePage(undefined)).toBeUndefined();
+  // Rows but no siteId column, a row that is not an array, or the API's envelope: not read
+  for (const bad of [
+    { columns: ["sitesUid", 7], rows: [["1", "site-a"]] },
+    { columns: ["siteId"], rows: [["site-a"], { siteId: "site-b" }] },
+    { columns: ["siteId"], rows: "x" },
+    { rows: [["site-a"]] },
+    { data: [{ siteId: "site-a" }], totalResults: 1 },
+    undefined,
+  ])
+    expect(sitePage(bad)).toBeUndefined();
   expect(skippedWords(["site-a"])).toBe("1 site not read (site-a)");
   expect(skippedWords(["site-a", "site-b"])).toBe("2 sites not read (site-a, site-b)");
   expect(readTime("not a time")).toBe("not a time");

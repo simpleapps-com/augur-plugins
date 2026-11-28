@@ -669,6 +669,15 @@ lemma ReadsNextPageMatchesModel(rows: int, limit: int)
 {
 }
 
+// ---------------------------------------------------------------- augur_list's table (GH81)
+
+lemma ColumnIndexMatchesModel(columns: seq<string>, name: string)
+  ensures columnIndex(columns, name) == WorkPane.ColumnIndex(columns, name)
+{
+  PaneListEndMatchesModel(columns, 0);
+  Text.ListEndExt(columns, columns, 0);
+}
+
 lemma WithFeedbackSkippedMatchesModel(r: PaneSync, read: bool, why: string, skipped: int, sites: string)
   ensures AsSync(withFeedbackSkipped(r, read, why, skipped, sites)) == WorkPane.WithFeedbackSkipped(AsSync(r), read, why, skipped, sites)
 {
