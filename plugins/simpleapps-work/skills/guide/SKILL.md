@@ -65,7 +65,7 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 
 | Plugin | For |
 |--------|-----|
-| `augur-api` | A site's ERP and e-commerce data, read and changed through the Augur API connector (`site-data`) |
+| `augur-api` | A site's ERP and e-commerce data, read and changed through the Augur API connector (`site-data`); a customer's order turned into a checkout form the admin submits (`order-entry`) |
 | `augur-intelligence` | Plain-language, read-only questions about a site's ERP data |
 | `augur-php-lsp` | PHP language server for the Augur monorepo (Claude Code only) |
 | `simpleapps-seo` | `semrush` (any domain's search data), `seo-cleanup` (findings into tasks), `web-vitals` (live page speed) |

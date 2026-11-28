@@ -6,6 +6,8 @@ Read and manage your site's ERP and e-commerce data, such as items, pricing, cus
 
 **Changes are live.** Creating, updating, or deleting a record changes your site's data straight away. Claude tells you exactly what it will change and waits for your yes before each change.
 
+**Orders to checkouts.** Give Claude a customer's order (an email, a PDF, a pasted list) and it fills in a checkout form for you: it finds the customer, ship-to, items and units in your data, lists any line it could not match, and opens the form. Claude cannot submit it; nothing is created until you review the form and submit it, and a submitted checkout goes to your ERP for review before it becomes an order. Your ERP sets the prices. Your site's own rules (how customers name items, default ship-tos and units, what goes in the PO and notes) can go in an instructions file: ask Claude for the order-entry template, fill it in, and keep it in your Claude Project's instructions or upload it with the order.
+
 **Feedback.** When something does not work (an endpoint it cannot find, a wrong result), Claude may offer to send the Augur team a feedback report. It shows you exactly what it will send and sends it only after your yes. A report holds what you asked and what went wrong, never your site's data.
 
 ## Install
