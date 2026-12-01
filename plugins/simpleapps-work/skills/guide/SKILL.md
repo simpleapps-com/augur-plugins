@@ -59,7 +59,7 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 | `basecamp` | Basecamp the team's way, and the Basecamp-to-GitHub flow |
 | `guide` | This tour |
 | `project` | The project folder and its settings; `init` sets one up |
-| `wip` | One piece of work from issue to shipped: `triage`, `investigate`, `implement`, `process` |
+| `wip` | One piece of work from issue to shipped: `triage`, `left`, `investigate`, `implement`, `process` |
 
 **Other plugins**
 
@@ -81,6 +81,7 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 /wip <Basecamp link or #N>  create the WIP and investigate
 /strategize discuss               when the approach is unclear
 /wip implement              do the work against the acceptance criteria
+/wip left                   questions waiting on you, then the work left
 /code quality               every check, every failure fixed
 /code sanity-check          did the work solve the request
 /repo submit                commit, push, open the pull request
