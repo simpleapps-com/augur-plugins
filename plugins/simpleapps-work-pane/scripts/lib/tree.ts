@@ -3,7 +3,15 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { extractRefs, orgOf, refContext, splitSegments } from "../work-rules.ts";
+import {
+  extractRefs,
+  linkTargets,
+  needsUrl,
+  orgOf,
+  refContext,
+  splitSegments,
+  withLinks,
+} from "../work-rules.ts";
 import type { Data, Schema } from "./frontmatter.ts";
 import {
   expectedId,
@@ -21,18 +29,27 @@ const base: Schema = {
 const ITEM_SCHEMA: Schema = {
   ...base,
   type: { required: true, enum: ["item"] },
-  source: { required: true, enum: ["github", "basecamp"] },
-  kind: { required: true, enum: ["issue", "pull", "todo", "message"] },
+  // `augur`: a feedback report Sync read through the Augur API connector (GH #91)
+  source: { required: true, enum: ["github", "basecamp", "augur"] },
+  kind: { required: true, enum: ["issue", "pull", "todo", "message", "feedback"] },
   ref: { required: true },
-  url: { required: true, format: "url" },
+  // Required for every item but a feedback report, which has no page of its own (`checkDoc`)
+  url: { format: "url" },
   hub: { required: true, format: "id" },
   status: { required: true, enum: ["open", "closed"] },
+  // A feedback report's review state: closed items are the reviewed ones
+  review: { enum: ["new", "reviewed"] },
+  // A feedback report's list and site
+  list: { enum: ["agrInt", "agrSite"] },
+  site: { format: "id" },
   author: { required: true },
   assignees: { list: true, format: "text" },
   created: { required: true, format: "when" },
   updated: { required: true, format: "when" },
   closed: { format: "when" },
   due: { format: "when" },
+  // Set by hand: the work this item became; every Sync keeps them and adds them to `related`
+  links: { list: true, format: "id" },
   related: { list: true, format: "id" },
 };
 
@@ -186,6 +203,9 @@ function checkDoc(doc: Doc, root: string, hubs: Map<string, Doc>, seen: Map<stri
   if (prior) doc.errors.push(`duplicate id "${id}" (also ${relative(root, prior.file)})`);
   else if (id) seen.set(id, doc);
   if (doc.data.type === "item") doc.errors.push(...checkItemPlace(doc, root, hubs));
+  // Every item but a feedback report needs a url (proved `needsUrl`, GH #91)
+  if (doc.data.type === "item" && needsUrl(text(doc.data.source)) && doc.data.url === undefined)
+    doc.errors.push(`"url" is required`);
   if (doc.data.type === "brief" && !hubs.has(text(doc.data.hub)))
     doc.errors.push(`"hub" "${text(doc.data.hub)}" does not exist`);
 }
@@ -266,7 +286,9 @@ export interface Graph {
   edges: Edge[];
 }
 
-/** Set each item's `related` from the references in its text; write `graph.json`. */
+/** Set each item's `related` from the references in its text and its hand-set `links` (proved
+    `withLinks`, GH #91); write `graph.json`, whose edges are the text's references and one
+    `mention` per link the text does not give (proved `linkTargets`), so the chart draws them too. */
 export function linkWork(root: string, write = true) {
   const org = workOrg(root);
   const items = listWorkFiles(root)
@@ -277,11 +299,24 @@ export function linkWork(root: string, write = true) {
   const missing = new Set<string>();
   let changed = 0;
   for (const item of items) {
-    const edges = itemEdges(item, org);
+    const fromText = itemEdges(item, org);
+    const derived = [...new Set(fromText.map((edge) => edge.to))];
+    const links = list(item.data.links);
+    const id = text(item.data.id);
+    const edges: Edge[] = [
+      ...fromText,
+      ...linkTargets(derived, links).map((to) => ({
+        from: id,
+        to,
+        kind: "mention" as const,
+        author: null,
+        at: null,
+      })),
+    ];
     graph.nodes.push(nodeOf(item));
     graph.edges.push(...edges);
     for (const edge of edges) if (!known.has(edge.to)) missing.add(edge.to);
-    const related = [...new Set(edges.map((edge) => edge.to))].sort();
+    const related = withLinks(derived, links).sort();
     if (sameList(related, item.data.related)) continue;
     changed++;
     if (write) writeFileSync(item.file, renderItem({ ...item.data, related }, item.body));

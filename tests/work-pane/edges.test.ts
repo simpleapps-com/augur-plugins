@@ -615,10 +615,10 @@ test("list: the feedback courier file keeps only whole counts with a site id (GH
       ],
       skipped: ["site-e"],
     }),
-    { at: "2026-11-28T10:00:00.000Z", sites: [{ site: "site-a", count: 2 }] },
+    { at: "2026-11-28T10:00:00.000Z", sites: [{ site: "site-a", count: 2 }], reports: [] },
   );
-  assert.deepEqual(read({ at: 1, sites: "x" }), { at: "", sites: [] });
-  assert.deepEqual(read(null), { at: "", sites: [] });
+  assert.deepEqual(read({ at: 1, sites: "x" }), { at: "", sites: [], reports: [] });
+  assert.deepEqual(read(null), { at: "", sites: [], reports: [] });
 });
 
 test("cli: problems, no repos, projectless todos, created hubs, no me, and the default date", () => {

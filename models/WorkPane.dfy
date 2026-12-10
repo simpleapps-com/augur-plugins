@@ -1237,20 +1237,23 @@ module WorkPane {
   // ---------------------------------------------------------------- feedback counts (GH76)
   // Sync also counts each site's open feedback reports through the Augur API connector: the site
   // list (agrInfo.sites.list, paged), then per site, one after another, agrInt.feedback.list and
-  // agrSite.feedback.list with reviewCd 704, each count the table's totalResults. The counts go
-  // to `work refresh --feedback` (WorkData "feedback counts"); the pane draws list.json's.
+  // agrSite.feedback.list. Since GH91 each list is read in full and its count is its new reports
+  // among the rows (section "feedback reports"); before, it was the table's totalResults for
+  // reviewCd 704. The counts go to `work refresh --feedback` (WorkData "feedback counts"); the
+  // pane draws list.json's.
   //
   // GH81: augur_list reaches a mod as the connector's table, not the API's envelope: Claude Code
   // puts `{site, columns, rows, total, totalResults}` in the text block and passes on no
   // structuredContent (seen with a probe mod, 2026-11-28). Rows are arrays in column order, so a
-  // site id is the row's cell at the siteId column (ColumnIndex); totalResults counts every match.
+  // site id is the row's cell at the siteId column (ColumnIndex).
   //
   // The trusted boundary for feedback, in hooks/register.tsx (tests in tests/work.test.ts): the
-  // connector calls, the site pages and the courier file ("/work sync counts open feedback …",
-  // "the site list is read a page …", "without the Augur API connector …"), reading totalResults
-  // and the site rows out of the table, the words for skipped sites and the read time
-  // ("feedbackCount reads …"), list.json's feedback shape ("listFrom keeps …"), the Summary's one
-  // feedback line and the Feedback view ("Feedback shows …", "Feedback says …").
+  // connector calls, the site and report pages and the courier file ("/work sync counts open
+  // feedback …", "the site list is read a page …", "a site's feedback list is read a page …",
+  // "without the Augur API connector …"), reading the site and report rows out of the table, the
+  // words for skipped sites and the read time ("reportPage reads …"), list.json's feedback shape
+  // ("listFrom keeps …"), the Summary's one feedback line and the Feedback view ("Feedback shows
+  // …", "Feedback says …").
 
   // The view drawn for the stored one: Summary, List or Feedback; anything else is Summary.
   datatype PaneView = SummaryView | ListView | FeedbackView
@@ -1337,5 +1340,34 @@ module WorkPane {
     var d := WithFeedbackSkipped(r, read, why, skipped, sites).detail;
     if !read { assert |d| > |r.detail|; }
     else if skipped > 0 { assert |d| > |r.detail|; }
+  }
+
+  // ---------------------------------------------------------------- feedback reports (GH91)
+  // Sync reads every report of each list on each site, new and reviewed, a page of 1000 at a time
+  // (ReadsNextPage), and hands them to `work refresh --feedback` beside the counts (WorkData
+  // "feedback items"). A list's open count is then its new reports (reviewCd 704) among the rows
+  // read, in place of the one-row count call; reviewed ones (1185) are never counted.
+  //
+  // Trusted boundary added: reading each report's fields out of the table's rows by ColumnIndex
+  // and a cell as a whole number ("reportPage reads …"), and the courier file's reports ("/work
+  // sync counts open feedback …").
+
+  function OpenReportsFrom(codes: seq<int>, i: nat): int
+    decreases |codes| - i
+  {
+    if i >= |codes| then 0 else (if codes[i] == 704 then 1 else 0) + OpenReportsFrom(codes, i + 1)
+  }
+
+  function OpenReports(codes: seq<int>): int { OpenReportsFrom(codes, 0) }
+
+  // GH91 c-count: the open count is the new reports read, no more than the rows; a reviewed
+  // report adds nothing and a new one adds one.
+  lemma OpenCountIsTheNewReports(codes: seq<int>, i: nat)
+    ensures 0 <= OpenReportsFrom(codes, i) <= (if i <= |codes| then |codes| - i else 0)
+    ensures i < |codes| && codes[i] == 1185 ==> OpenReportsFrom(codes, i) == OpenReportsFrom(codes, i + 1)
+    ensures i < |codes| && codes[i] == 704 ==> OpenReportsFrom(codes, i) == 1 + OpenReportsFrom(codes, i + 1)
+    decreases |codes| - i
+  {
+    if i < |codes| { OpenCountIsTheNewReports(codes, i + 1); }
   }
 }

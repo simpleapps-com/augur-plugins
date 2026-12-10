@@ -25,7 +25,7 @@ import {
 import type { Data } from "./frontmatter.ts";
 import { readYaml, serializeYaml, splitFrontmatter } from "./frontmatter.ts";
 import { repoOf } from "./follow.ts";
-import type { FeedbackRead } from "./list.ts";
+import type { FeedbackCounts } from "./list.ts";
 import { writeList } from "./list.ts";
 import type { Doc } from "./tree.ts";
 import { list, listHubs, listWorkFiles, loadWorkFile, text, workOrg } from "./tree.ts";
@@ -355,7 +355,7 @@ export function buildSummary(root: string, today: string, me: string[], aliases:
 
 /** Replace the README body, keeping its frontmatter text as written (comments included), and
     write the list with the feedback counts Sync read, if any. Returns the `me` list used. */
-export function writeSummary(root: string, today: string, feedback?: FeedbackRead): string[] {
+export function writeSummary(root: string, today: string, feedback?: FeedbackCounts): string[] {
   const file = join(root, "README.md");
   const parts = splitFrontmatter(readFileSync(file, "utf8"));
   const data: Data = parts

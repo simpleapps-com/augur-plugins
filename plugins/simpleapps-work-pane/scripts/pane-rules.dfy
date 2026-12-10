@@ -610,6 +610,11 @@ function withFeedbackSkipped(result: PaneSync, read: bool, why: string, skipped:
       result
 }
 
+function openReports(codes: seq<int>): int
+{
+  openReportsFrom(codes, 0)
+}
+
 const BASECAMP_ORIGIN: string := "https://basecamp.augur-mcp.com"
 
 const WEB_SCHEME: string := "https://"
@@ -1165,4 +1170,30 @@ by method {
     j := (j + 1);
   }
   return acc;
+}
+
+function openReportsFrom_fun_spec(codes: seq<int>, i: nat): int
+  decreases |codes| - i
+{
+  if i >= |codes| then 0 else (if codes[i] == 704 then 1 else 0) + openReportsFrom_fun_spec(codes, i + 1)
+}
+
+function openReportsFrom(codes: seq<int>, i: nat): int
+{
+  openReportsFrom_fun_spec(codes, i)
+}
+by method {
+  var n := 0;
+  var j := i;
+  while (j < |codes|)
+    invariant (i <= j)
+    invariant n + openReportsFrom_fun_spec(codes, j) == openReportsFrom_fun_spec(codes, i)
+    decreases (|codes| - j)
+  {
+    if (codes[j] == 704) {
+      n := (n + 1);
+    }
+    j := (j + 1);
+  }
+  return n;
 }

@@ -3,7 +3,8 @@
 // per site (Feedback, GH #76).
 // This mod is the sensor and courier: it watches Basecamp and GitHub for changes and fetches changed
 // Basecamp todos through the SimpleApps Basecamp connector (only a mod can reach it), and on Sync
-// counts each site's open feedback reports through the Augur API connector. Everything
+// reads each site's feedback reports through the Augur API connector, counting the open ones and
+// handing every one on to become an item (GH #91). Everything
 // else, from importing to the chart, is `work refresh` in ../scripts. Every decision about a value,
 // every list this file builds, and each step of the check and sync cycle is a proved rule in
 // ../scripts/pane-rules.ts or work-rules.ts (model: models/WorkPane.dfy, whose "lists" section
@@ -37,6 +38,7 @@ import {
   nextFilter,
   nextRetries,
   openerOf,
+  openReports,
   pendingOf,
   readsNextPage,
   rememberClosed as provedRememberClosed,
@@ -60,7 +62,13 @@ import {
   withBriefProblem as provedWithBriefProblem,
   withFeedbackSkipped as provedWithFeedbackSkipped,
 } from "../scripts/pane-rules";
-import { compareText, isWorkStale, lower, syncMinutesOf } from "../scripts/work-rules";
+import {
+  compareText,
+  isWorkStale,
+  lower,
+  matchesFormat,
+  syncMinutesOf,
+} from "../scripts/work-rules";
 import type {
   Count,
   FeedbackList,
@@ -91,6 +99,8 @@ const CONNECTORS: Record<Connector, { label: string; how: string }> = {
 export const INFO_SITE = "augur_info";
 /** Sites read per page of agrInfo.sites.list (the connector's most per page). */
 const SITES_LIMIT = 1000;
+/** Feedback reports read per page of a site's feedback list (GH #91). */
+const FEEDBACK_LIMIT = 1000;
 const PANE = "work";
 const TITLE = "Work";
 const TICK_MS = 60 * 1000;
@@ -157,11 +167,66 @@ function feedbackFrom(value: Partial<FeedbackList> | undefined): FeedbackList | 
  * page's rows, and `totalResults` every match across pages.
  */
 
-/** An augur_list table's totalResults (every matching record, across pages): the count, not
-    `total` (the page's rows). Undefined when the call failed or has no whole count. */
-export function feedbackCount(table: unknown): number | undefined {
-  const n = (table as { totalResults?: unknown } | undefined)?.totalResults;
-  return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : undefined;
+/** A feedback report as the courier file carries it (GH #91): the record's fields as the API
+    names them, with the list and site it came from. */
+export interface CourierReport {
+  list: "agrInt" | "agrSite";
+  siteId: string;
+  feedbackUid: number;
+  reviewCd: number;
+  [field: string]: unknown;
+}
+
+/** The text fields of a report the courier carries beside its uid and review code. */
+const REPORT_FIELDS = [
+  "kind",
+  "question",
+  "coordinates",
+  "attempt",
+  "problem",
+  "suggestion",
+  "callerId",
+  "dateCreated",
+  "dateLastModified",
+];
+
+/** A table cell as a whole number: a number that is one, or a string of digits (proved
+    `matchesFormat`); else undefined. The table's cells may come as either. */
+export function wholeNumber(cell: unknown): number | undefined {
+  if (typeof cell === "number") return Number.isInteger(cell) && cell >= 0 ? cell : undefined;
+  return typeof cell === "string" && matchesFormat("digits", cell) ? Number(cell) : undefined;
+}
+
+/** One page of a feedback list's table (GH #91): each row's report, its cells found by column
+    name (proved `columnIndex`), and how many rows it held. Undefined when it is not a table, or
+    has rows but no feedbackUid or reviewCd column, or a row that is not an array; an empty page
+    has no columns at all. A row whose feedbackUid or reviewCd is not a whole number is left out. */
+export function reportPage(
+  table: unknown,
+  list: "agrInt" | "agrSite",
+  siteId: string,
+): { reports: CourierReport[]; rows: number } | undefined {
+  const value = table as { columns?: unknown; rows?: unknown } | undefined;
+  const rows = value?.rows;
+  const columns = value?.columns;
+  if (!Array.isArray(rows) || !Array.isArray(columns)) return undefined;
+  if (rows.length === 0) return { reports: [], rows: 0 };
+  const names = columns.map((name: unknown) => (typeof name === "string" ? name : ""));
+  const uidAt = columnIndex(names, "feedbackUid");
+  const reviewAt = columnIndex(names, "reviewCd");
+  if (uidAt < 0 || reviewAt < 0 || !rows.every((row: unknown) => Array.isArray(row)))
+    return undefined;
+  const reports = (rows as unknown[][]).flatMap((row) => {
+    const feedbackUid = wholeNumber(row[uidAt]);
+    const reviewCd = wholeNumber(row[reviewAt]);
+    if (feedbackUid === undefined || reviewCd === undefined) return [];
+    const fields = REPORT_FIELDS.flatMap((name) => {
+      const at = columnIndex(names, name);
+      return at < 0 || row[at] === null ? [] : [[name, row[at]]];
+    });
+    return [{ ...Object.fromEntries(fields), list, siteId, feedbackUid, reviewCd }];
+  });
+  return { reports, rows: rows.length };
 }
 
 /** One page of agrInfo.sites.list's table: the site ids from its siteId column (proved
@@ -715,13 +780,34 @@ const sitesArgs = (offset: number) => ({
   query: { statusCd: "704", limit: String(SITES_LIMIT), offset: String(offset) },
 });
 
-/** One feedback list's count on a site: new reports only (reviewCd 704), one row asked for, as
-    the count is the table's totalResults. */
-const feedbackArgs = (endpoint: string, siteId: string) => ({
+/** One page of a feedback list on a site, from `offset` on: every report, new and reviewed. */
+const feedbackArgs = (endpoint: string, siteId: string, offset: number) => ({
   endpoint,
   siteId,
-  query: { reviewCd: "704", limit: "1" },
+  query: { limit: String(FEEDBACK_LIMIT), offset: String(offset) },
 });
+
+/** Every report of one feedback list on a site, a page at a time (proved `readsNextPage`); or
+    undefined when a page was not read. */
+async function readReports(
+  $: EngineInterface,
+  list: "agrInt" | "agrSite",
+  siteId: string,
+): Promise<CourierReport[] | undefined> {
+  const reports: CourierReport[] = [];
+  for (let offset = 0; ; offset += FEEDBACK_LIMIT) {
+    const read = await callTool(
+      $,
+      "augur_list",
+      feedbackArgs(`${list}.feedback.list`, siteId, offset),
+      AUGUR_API,
+    );
+    const page = reportPage(read.value, list, siteId);
+    if (page === undefined) return undefined;
+    reports.push(...page.reports);
+    if (!readsNextPage(page.rows, FEEDBACK_LIMIT)) return reports;
+  }
+}
 
 /** Every active site's id, a page at a time (proved `readsNextPage`); or why the list was not read. */
 async function readSites($: EngineInterface): Promise<{ ids?: string[]; problem?: string }> {
@@ -735,39 +821,41 @@ async function readSites($: EngineInterface): Promise<{ ids?: string[]; problem?
   }
 }
 
+/** A list's open count: its new reports among those read (proved `openReports`). */
+const openCount = (reports: CourierReport[]) =>
+  openReports(reports.map((report) => report.reviewCd));
+
 /**
- * Count each site's open feedback reports (GH #76), one site after another: agrInt's and
- * agrSite's lists, together (proved `siteFeedback`). A site either list fails on is skipped and
- * named. The counts go to `work refresh --feedback` in a courier file; with no connector or no
- * site list there is no file, and work/ keeps its last counts.
+ * Read each site's feedback reports, one site after another: agrInt's and agrSite's lists, every
+ * report new and reviewed (GH #91). A site's open count is both lists' new reports together
+ * (proved `siteFeedback`, `openReports`, GH #76); a site either list fails on is skipped and
+ * named, and none of its reports is handed on, so its items stay as they are. The counts and the
+ * reports go to `work refresh --feedback` in a courier file; with no connector or no site list
+ * there is no file, and work/ keeps its last counts and items.
  */
 async function countFeedback($: EngineInterface): Promise<FeedbackRun> {
   const sites = await readSites($);
   if (sites.ids === undefined) return { problem: sites.problem, skipped: [] };
   const counted: { siteId: string; count: number }[] = [];
+  const reports: CourierReport[] = [];
   const skipped: string[] = [];
   for (const siteId of sites.ids) {
-    const fromInt = await callTool(
-      $,
-      "augur_list",
-      feedbackArgs("agrInt.feedback.list", siteId),
-      AUGUR_API,
+    const fromInt = await readReports($, "agrInt", siteId);
+    const fromSite = await readReports($, "agrSite", siteId);
+    const site = siteFeedback(
+      fromInt !== undefined,
+      openCount(fromInt ?? []),
+      fromSite !== undefined,
+      openCount(fromSite ?? []),
     );
-    const fromSite = await callTool(
-      $,
-      "augur_list",
-      feedbackArgs("agrSite.feedback.list", siteId),
-      AUGUR_API,
-    );
-    const a = feedbackCount(fromInt.value);
-    const b = feedbackCount(fromSite.value);
-    const site = siteFeedback(a !== undefined, a ?? 0, b !== undefined, b ?? 0);
-    if (site.read) counted.push({ siteId, count: site.count });
-    else skipped.push(siteId);
+    if (site.read) {
+      counted.push({ siteId, count: site.count });
+      reports.push(...(fromInt ?? []), ...(fromSite ?? []));
+    } else skipped.push(siteId);
   }
   const place = await placeOf($);
   const at = new Date(await $.clock.now()).toISOString();
-  await $.fs.write(place.feedbackFile, JSON.stringify({ at, sites: counted, skipped }));
+  await $.fs.write(place.feedbackFile, JSON.stringify({ at, sites: counted, skipped, reports }));
   return { file: place.feedbackFile, skipped };
 }
 

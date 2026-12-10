@@ -68,10 +68,14 @@ export function issueItem(
   return { data, body: `\n# ${issue.title}\n\n${issue.body ?? ""}\n${discussion}` };
 }
 
-/** Write only when the content changed; keep the `related` the link step computed. */
+/** Write only when the content changed; keep the `related` the link step computed and the
+    `links` set by hand (GH #91). */
 export function writeIfChanged(file: string, data: Record<string, unknown>, body: string): boolean {
   const old = existsSync(file) ? loadWorkFile(file) : null;
-  const rendered = renderItem({ ...data, related: list(old?.data.related) }, body);
+  const rendered = renderItem(
+    { ...data, links: old?.data.links, related: list(old?.data.related) },
+    body,
+  );
   if (old?.text === rendered) return false;
   writeFileSync(file, rendered);
   return true;

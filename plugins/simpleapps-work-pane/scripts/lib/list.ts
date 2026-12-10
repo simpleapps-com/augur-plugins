@@ -22,6 +22,8 @@ import {
   tableCell,
   todoOrder,
 } from "../work-rules.ts";
+import type { FeedbackReport } from "./feedback.ts";
+import { readReports } from "./feedback.ts";
 import type { Data } from "./frontmatter.ts";
 import { repoOf } from "./follow.ts";
 import {
@@ -75,25 +77,37 @@ interface WorkList {
   feedback?: FeedbackList;
 }
 
-/** What `work refresh --feedback` was given: when Sync read the counts, and each site read. */
-export interface FeedbackRead {
+/** The open feedback counts Sync read: when, and each site read in full. */
+export interface FeedbackCounts {
   at: string;
   sites: FeedbackSite[];
+}
+
+/** What `work refresh --feedback` was given: the counts, and every report Sync read on the sites
+    it read in full (GH #91). */
+export interface FeedbackRead extends FeedbackCounts {
+  reports: FeedbackReport[];
 }
 
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
-/** The courier file the pane writes (`{at, sites: [{siteId, count}], skipped}`); an entry
-    without a string site id and a whole count is dropped. */
+/** The courier file the pane writes (`{at, sites: [{siteId, count}], skipped, reports}`); an
+    entry without a string site id and a whole count is dropped, and so is a report `readReports`
+    cannot read. */
 export function readFeedback(path: string): FeedbackRead {
-  const value = JSON.parse(readFileSync(path, "utf8")) as { at?: unknown; sites?: unknown } | null;
+  const value = JSON.parse(readFileSync(path, "utf8")) as {
+    at?: unknown;
+    sites?: unknown;
+    reports?: unknown;
+  } | null;
   const entries = Array.isArray(value?.sites) ? (value.sites as unknown[]) : [];
   const sites = entries.flatMap((entry) => {
     const { siteId, count } = (entry ?? {}) as { siteId?: unknown; count?: unknown };
     return typeof siteId === "string" && isCount(count) ? [{ site: siteId, count }] : [];
   });
-  return { at: typeof value?.at === "string" ? value.at : "", sites };
+  const at = typeof value?.at === "string" ? value.at : "";
+  return { at, sites, reports: readReports(value?.reports) };
 }
 
 /** The feedback counts the last run wrote to work/list.json; undefined when there are none. */
@@ -117,7 +131,7 @@ function lastFeedback(root: string): FeedbackList | undefined {
 
 /** The counts to write: the ones read now, as rows (open sites only, most first, then by site
     id) and their total; else the last ones written; else none (proved `feedbackSource`). */
-function feedbackList(root: string, read: FeedbackRead | undefined): FeedbackList | undefined {
+function feedbackList(root: string, read: FeedbackCounts | undefined): FeedbackList | undefined {
   const last = lastFeedback(root);
   const source = feedbackSource(read !== undefined, last !== undefined);
   if (source === "kept") return last;
@@ -235,7 +249,7 @@ export function writeList(
   today: string,
   me: string[],
   watchRepos: string[],
-  feedback?: FeedbackRead,
+  feedback?: FeedbackCounts,
 ): void {
   const groups = buildGroups(root, me, watchRepos);
   const counts = feedbackList(root, feedback);

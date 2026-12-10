@@ -39,6 +39,8 @@ datatype FeedbackSite = FeedbackSite(site: string, count: int)
 
 datatype FeedbackSource = read | kept | absent
 
+datatype ReportCheck = ok | site | date
+
 function isWordUnit(c: int): bool
 {
   (((((c >= 65) && (c <= 90)) || ((c >= 97) && (c <= 122))) || ((c >= 48) && (c <= 57))) || (c == 95))
@@ -1559,6 +1561,93 @@ function feedbackSource(read: bool, hasPrevious: bool): FeedbackSource
       FeedbackSource.absent
 }
 
+function feedbackPrefix(fromSite: bool, site: string): string
+{
+  (((("fb-" + (if fromSite then "agrsite" else "agrint")) + "-") + site) + "-")
+}
+
+function feedbackId(fromSite: bool, site: string, uid: string): string
+{
+  (feedbackPrefix(fromSite, site) + uid)
+}
+
+function siteHub(siteId: string): string
+{
+  if isIdText(siteId) then
+    siteId
+  else
+    ""
+}
+
+function reviewOf(reviewCd: int): string
+{
+  if (reviewCd == 1185) then
+    "reviewed"
+  else
+    "new"
+}
+
+function feedbackStatus(reviewCd: int): string
+{
+  statusOf((reviewCd == 1185))
+}
+
+function isGoneReport(id: string, prefix: string, read: bool, listed: bool): bool
+{
+  (read && isClosedItem(id, prefix, listed))
+}
+
+function withLinks(derived: seq<string>, links: seq<string>): seq<string>
+{
+  withLinksFrom(derived, links, 0)
+}
+
+function linkTargets(derived: seq<string>, links: seq<string>): seq<string>
+{
+  linkTargetsFrom(derived, [], links, 0)
+}
+
+function isDateTime(s: string): bool
+{
+  ((((((((|s| == 19) && isDayPart(s)) && hasAt(s, 10, " ")) && digitsAt(s, 11, 2)) && hasAt(s, 13, ":")) && digitsAt(s, 14, 2)) && hasAt(s, 16, ":")) && digitsAt(s, 17, 2))
+}
+
+function whenOf(s: string): string
+{
+  if isDateTime(s) then
+    ((s[0..10] + "T") + s[11..|s|])
+  else
+    s
+}
+
+function reportCheck(siteId: string, created: string, updated: string): ReportCheck
+{
+  if (siteHub(siteId) == "") then
+    ReportCheck.site
+  else
+    if (isWhenText(whenOf(created)) && ((updated == "") || isWhenText(whenOf(updated)))) then
+      ReportCheck.ok
+    else
+      ReportCheck.date
+}
+
+function needsUrl(source: string): bool
+{
+  (source != "augur")
+}
+
+function feedbackTitle(kind: string, question: string): string
+{
+  var t := trimText(oneLine(question));
+  if (|t| > 0) then
+    t
+  else
+    if (|kind| > 0) then
+      kind
+    else
+      "feedback report"
+}
+
 function runEnd_fun_spec(s: string, i: nat, ok: (int) -> bool): int
   requires (i <= |s|)
 
@@ -2365,4 +2454,53 @@ by method {
     j := (j + 1);
   }
   return sum;
+}
+
+function withLinksFrom_fun_spec(acc: seq<string>, links: seq<string>, i: nat): seq<string>
+
+function withLinksFrom(acc: seq<string>, links: seq<string>, i: nat): seq<string>
+{
+  withLinksFrom_fun_spec(acc, links, i)
+}
+by method {
+  var out := acc;
+  var j := i;
+  while (j < |links|)
+    invariant (i <= j)
+    decreases (|links| - j)
+  {
+    var i_t32 := holds(out, links[j]);
+    if !(i_t32) {
+      out := (out + [links[j]]);
+    }
+    j := (j + 1);
+  }
+  return out;
+}
+
+function linkTargetsFrom_fun_spec(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat): seq<string>
+
+function linkTargetsFrom(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat): seq<string>
+{
+  linkTargetsFrom_fun_spec(derived, acc, links, i)
+}
+by method {
+  var out := acc;
+  var j := i;
+  while (j < |links|)
+    invariant (i <= j)
+    decreases (|links| - j)
+  {
+    var i_t33 := holds(derived, links[j]);
+    var i_branch2 := !(i_t33);
+    if i_branch2 {
+      var i_t34 := holds(out, links[j]);
+      i_branch2 := !(i_t34);
+    }
+    if i_branch2 {
+      out := (out + [links[j]]);
+    }
+    j := (j + 1);
+  }
+  return out;
 }
