@@ -682,3 +682,18 @@ lemma WithFeedbackSkippedMatchesModel(r: PaneSync, read: bool, why: string, skip
   ensures AsSync(withFeedbackSkipped(r, read, why, skipped, sites)) == WorkPane.WithFeedbackSkipped(AsSync(r), read, why, skipped, sites)
 {
 }
+
+// ---------------------------------------------------------------- feedback reports (GH91)
+
+lemma OpenReportsFromMatchesModel(codes: seq<int>, i: nat)
+  ensures openReportsFrom(codes, i) == WorkPane.OpenReportsFrom(codes, i)
+  decreases |codes| - i
+{
+  if i < |codes| { OpenReportsFromMatchesModel(codes, i + 1); }
+}
+
+lemma OpenReportsMatchesModel(codes: seq<int>)
+  ensures openReports(codes) == WorkPane.OpenReports(codes)
+{
+  OpenReportsFromMatchesModel(codes, 0);
+}

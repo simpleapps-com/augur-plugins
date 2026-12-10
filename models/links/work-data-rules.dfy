@@ -1539,3 +1539,110 @@ lemma FeedbackSourceOfMatchesModel(read: bool, hasPrevious: bool)
   ensures feedbackSource(read, hasPrevious) == FeedbackSource.absent <==> WorkData.FeedbackSourceOf(read, hasPrevious) == WorkData.NoFeedback
 {
 }
+
+// ---------------------------------------------------------------- feedback items (GH91)
+
+lemma FeedbackPrefixMatchesModel(fromSite: bool, site: string)
+  ensures feedbackPrefix(fromSite, site) == WorkData.FeedbackPrefix(fromSite, site)
+{
+}
+
+lemma FeedbackIdMatchesModel(fromSite: bool, site: string, uid: string)
+  ensures feedbackId(fromSite, site, uid) == WorkData.FeedbackId(fromSite, site, uid)
+{
+}
+
+lemma SiteHubMatchesModel(siteId: string)
+  ensures siteHub(siteId) == WorkData.SiteHub(siteId)
+{
+  IsIdTextMatchesModel(siteId);
+}
+
+lemma ReportCheckMatchesModel(siteId: string, created: string, updated: string)
+  ensures reportCheck(siteId, created, updated) == ReportCheck.ok <==> WorkData.ReportCheckOf(siteId, created, updated) == WorkData.ReportOk
+  ensures reportCheck(siteId, created, updated) == ReportCheck.site <==> WorkData.ReportCheckOf(siteId, created, updated) == WorkData.BadSite
+  ensures reportCheck(siteId, created, updated) == ReportCheck.date <==> WorkData.ReportCheckOf(siteId, created, updated) == WorkData.BadDate
+{
+  SiteHubMatchesModel(siteId);
+  WhenOfMatchesModel(created);
+  WhenOfMatchesModel(updated);
+  IsWhenTextMatchesModel(whenOf(created));
+  IsWhenTextMatchesModel(whenOf(updated));
+}
+
+lemma NeedsUrlMatchesModel(source: string)
+  ensures needsUrl(source) == WorkData.NeedsUrl(source)
+{
+}
+
+lemma ReviewOfMatchesModel(reviewCd: int)
+  ensures reviewOf(reviewCd) == WorkData.ReviewOf(reviewCd)
+{
+}
+
+lemma FeedbackStatusMatchesModel(reviewCd: int)
+  ensures feedbackStatus(reviewCd) == WorkData.FeedbackStatus(reviewCd)
+{
+}
+
+lemma IsGoneReportMatchesModel(id: string, prefix: string, read: bool, listed: bool)
+  ensures isGoneReport(id, prefix, read, listed) == WorkData.IsGoneReport(id, prefix, read, listed)
+{
+  IsClosedItemMatchesModel(id, prefix, listed);
+}
+
+lemma WithLinksFromMatchesModel(acc: seq<string>, links: seq<string>, i: nat)
+  ensures withLinksFrom(acc, links, i) == WorkData.WithLinksFrom(acc, links, i)
+  decreases |links| - i
+{
+  if i < |links| {
+    HoldsMatchesModel(acc, links[i]);
+    WithLinksFromMatchesModel(if links[i] in acc then acc else acc + [links[i]], links, i + 1);
+  }
+}
+
+lemma WithLinksMatchesModel(derived: seq<string>, links: seq<string>)
+  ensures withLinks(derived, links) == WorkData.WithLinks(derived, links)
+{
+  WithLinksFromMatchesModel(derived, links, 0);
+}
+
+lemma LinkTargetsFromMatchesModel(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat)
+  ensures linkTargetsFrom(derived, acc, links, i) == WorkData.LinkTargetsFrom(derived, acc, links, i)
+  decreases |links| - i
+{
+  if i < |links| {
+    HoldsMatchesModel(derived, links[i]);
+    HoldsMatchesModel(acc, links[i]);
+    var next := if links[i] in derived || links[i] in acc then acc else acc + [links[i]];
+    LinkTargetsFromMatchesModel(derived, next, links, i + 1);
+  }
+}
+
+lemma LinkTargetsMatchesModel(derived: seq<string>, links: seq<string>)
+  ensures linkTargets(derived, links) == WorkData.LinkTargets(derived, links)
+{
+  LinkTargetsFromMatchesModel(derived, [], links, 0);
+}
+
+lemma IsDateTimeMatchesModel(s: string)
+  ensures isDateTime(s) == WorkData.IsDateTime(s)
+{
+  DayPartMatchesModel(s);
+  DigitsAtMatchesModel(s, 11, 2);
+  DigitsAtMatchesModel(s, 14, 2);
+  DigitsAtMatchesModel(s, 17, 2);
+}
+
+lemma WhenOfMatchesModel(s: string)
+  ensures whenOf(s) == WorkData.WhenOf(s)
+{
+  IsDateTimeMatchesModel(s);
+}
+
+lemma FeedbackTitleMatchesModel(kind: string, question: string)
+  ensures feedbackTitle(kind, question) == WorkData.FeedbackTitle(kind, question)
+{
+  OneLineMatchesModel(question);
+  TrimMatchesModel(oneLine(question));
+}

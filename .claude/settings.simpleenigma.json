@@ -20,7 +20,6 @@
       "Bash(pwd:*)",
       "Bash(readlink:*)",
       "Bash(rg:*)",
-      "Bash(sed:*)",
       "Bash(wc:*)",
       "Bash(which:*)",
       "mcp__plugin_simpleapps_augur-api__*"
@@ -28,6 +27,7 @@
     "deny": [
       "Bash(cd:*)",
       "Bash(kill:*)",
+      "Bash(sed:*)",
       "Bash(pkill:*)"
     ],
     "ask": []

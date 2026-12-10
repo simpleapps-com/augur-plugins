@@ -2193,3 +2193,135 @@ export function feedbackSource(read: boolean, hasPrevious: boolean): FeedbackSou
   if (read) return "read";
   return hasPrevious ? "kept" : "absent";
 }
+
+// ---------------------------------------------------------------- feedback items (GH #91)
+
+/** Every item id of one feedback list on one site starts with this: `fb-<agrint|agrsite>-<site>-`. */
+export function feedbackPrefix(fromSite: boolean, site: string): string {
+  //@ verify
+  return "fb-" + (fromSite ? "agrsite" : "agrint") + "-" + site + "-";
+}
+
+/** A feedback report's item id: its list, its site and its feedbackUid. */
+export function feedbackId(fromSite: boolean, site: string, uid: string): string {
+  //@ verify
+  return feedbackPrefix(fromSite, site) + uid;
+}
+
+/** A report's hub: named for its site id, the link between everything; "" (no hub, the report is
+    skipped) when the site id is not an id. */
+export function siteHub(siteId: string): string {
+  //@ verify
+  return isIdText(siteId) ? siteId : "";
+}
+
+/** A report's review state: `reviewed` for reviewCd 1185, `new` for anything else. */
+export function reviewOf(reviewCd: number): string {
+  //@ verify
+  return reviewCd === 1185 ? "reviewed" : "new";
+}
+
+/** A report's item status: closed once reviewed, open while new. */
+export function feedbackStatus(reviewCd: number): string {
+  //@ verify
+  return statusOf(reviewCd === 1185);
+}
+
+/** A report's item to remove: its site was read in full and no longer lists it. */
+export function isGoneReport(id: string, prefix: string, read: boolean, listed: boolean): boolean {
+  //@ verify
+  return read && isClosedItem(id, prefix, listed);
+}
+
+/** `acc`, then each link from `i` on that it does not hold yet. */
+function withLinksFrom(acc: string[], links: string[], i: number): string[] {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  const out: string[] = [...acc];
+  let j = i;
+  while (j < links.length) {
+    //@ invariant i <= j
+    //@ decreases links.length - j
+    if (!holds(out, links[j]!)) out.push(links[j]!);
+    j = j + 1;
+  }
+  return out;
+}
+
+/** An item's `related`: what its text references, then each link set by hand not already there. */
+export function withLinks(derived: string[], links: string[]): string[] {
+  //@ verify
+  return withLinksFrom(derived, links, 0);
+}
+
+/** `acc`, then each link from `i` on that neither `derived` nor `acc` holds yet. */
+function linkTargetsFrom(derived: string[], acc: string[], links: string[], i: number): string[] {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  const out: string[] = [...acc];
+  let j = i;
+  while (j < links.length) {
+    //@ invariant i <= j
+    //@ decreases links.length - j
+    if (!holds(derived, links[j]!) && !holds(out, links[j]!)) out.push(links[j]!);
+    j = j + 1;
+  }
+  return out;
+}
+
+/** The graph's edges for an item's hand-set links: each link its text does not already give
+    (`derived`), once, in order (GH #91). */
+export function linkTargets(derived: string[], links: string[]): string[] {
+  //@ verify
+  return linkTargetsFrom(derived, [], links, 0);
+}
+
+/** The API's mysql-datetime: `^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`. */
+export function isDateTime(s: string): boolean {
+  //@ verify
+  return (
+    s.length === 19 &&
+    isDayPart(s) &&
+    hasAt(s, 10, " ") &&
+    digitsAt(s, 11, 2) &&
+    hasAt(s, 13, ":") &&
+    digitsAt(s, 14, 2) &&
+    hasAt(s, 16, ":") &&
+    digitsAt(s, 17, 2)
+  );
+}
+
+/** An item's time from the API's: the space as `T`; anything else as it is, for validate to judge. */
+export function whenOf(s: string): string {
+  //@ verify
+  return isDateTime(s) ? s.slice(0, 10) + "T" + s.slice(11, s.length) : s;
+}
+
+/** Whether a report becomes an item: `ok`, or why it is skipped and named. */
+export type ReportCheck = "ok" | "site" | "date";
+
+/** A report becomes an item only when `work validate` would accept it: its site id names a hub,
+    its created time is a time, and its updated time is one or is missing. One bad record never
+    fails the whole Sync. */
+export function reportCheck(siteId: string, created: string, updated: string): ReportCheck {
+  //@ verify
+  if (siteHub(siteId) === "") return "site";
+  return isWhenText(whenOf(created)) && (updated === "" || isWhenText(whenOf(updated)))
+    ? "ok"
+    : "date";
+}
+
+/** An item needs a url unless it is a feedback report, which has no page of its own. */
+export function needsUrl(source: string): boolean {
+  //@ verify
+  return source !== "augur";
+}
+
+/** A report's title: its question on one line, trimmed; else its kind; else "feedback report". */
+export function feedbackTitle(kind: string, question: string): string {
+  //@ verify
+  const t = trimText(oneLine(question));
+  return t.length > 0 ? t : kind.length > 0 ? kind : "feedback report";
+}

@@ -32,6 +32,7 @@ import { importBasecamp, readTodos } from "./basecamp.ts";
 import type { ProjectTodo } from "./brief.ts";
 import { briefProjects, refreshBriefs } from "./brief.ts";
 import { writeChart } from "./chart.ts";
+import { importFeedback } from "./feedback.ts";
 import { followGithub } from "./follow.ts";
 import type { Api } from "./github.ts";
 import { syncGithub } from "./github.ts";
@@ -232,6 +233,16 @@ const STEPS: Record<string, (context: StepContext, report: RefreshReport) => str
     const r = importBasecamp(root, todos);
     return `${r.written} written, ${r.removed} closed removed`;
   },
+  // The feedback reports Sync read (GH #91); a refresh given none leaves the items as they are
+  "import-fb": ({ root, feedback }) => {
+    if (!feedback) return "not read";
+    const read = feedback.sites.map((site) => site.site);
+    const r = importFeedback(root, feedback.reports, read);
+    const created = r.hubsCreated.length ? `; hubs created: ${r.hubsCreated.join(", ")}` : "";
+    const bad = r.badSites.length ? `; skipped, not a site id: ${r.badSites.join(", ")}` : "";
+    const dates = r.badDates.length ? `; skipped, bad date: ${r.badDates.join(", ")}` : "";
+    return `${r.written} written, ${r.removed} gone removed${created}${bad}${dates}`;
+  },
   "sync-gh": ({ root, api }) => {
     const results = syncGithub(root, undefined, api);
     return `${total(results, "written")} written, ${total(results, "removed")} closed removed`;
@@ -334,13 +345,14 @@ export interface RefreshOptions {
   now?: () => number;
   // The caller could not read Basecamp: GitHub is refreshed, the log line says `partial`
   partial?: boolean;
-  // The open feedback reports per site Sync counted (GH #76); none keeps the last counts
+  // The open feedback reports per site Sync counted (GH #76) and every report it read (GH #91);
+  // none keeps the last counts and the items as they are
   feedback?: FeedbackRead;
 }
 
 /**
- * Bring work/ up to date: import the given Basecamp todos, then sync-gh, follow, tidy, brief,
- * summary, chart, validate. Stops at the first failing step; one run at a time; one log line per run.
+ * Bring work/ up to date: import the given Basecamp todos and feedback reports, then sync-gh,
+ * follow, tidy, brief, summary, chart, validate. Stops at the first failing step; one run at a time; one log line per run.
  */
 export function refreshWork(root: string, options: RefreshOptions): RefreshReport {
   const {

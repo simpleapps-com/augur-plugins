@@ -1812,4 +1812,360 @@ module WorkData {
     ensures FeedbackSourceOf(false, true) == KeptLast
   {
   }
+
+  // ---------------------------------------------------------------- feedback items (GH91)
+  // Each feedback report Sync reads becomes an item in the hub whose `sites` lists its site, with
+  // id `fb-<agrint|agrsite>-<site>-<feedbackUid>`. It is open while new (reviewCd 704) and closed
+  // once reviewed (1185), and kept either way, so the work it became stays linked. A site read in
+  // full drops the items of reports it no longer lists; a site not read keeps its items. `links`,
+  // set by hand, survive every Sync: the link step adds them to what the item's text references.
+
+  function FeedbackListName(fromSite: bool): string { if fromSite then "agrsite" else "agrint" }
+
+  // Every item id of one list on one site starts with this.
+  function FeedbackPrefix(fromSite: bool, site: string): string
+  {
+    "fb-" + FeedbackListName(fromSite) + "-" + site + "-"
+  }
+
+  function FeedbackId(fromSite: bool, site: string, uid: string): string
+  {
+    FeedbackPrefix(fromSite, site) + uid
+  }
+
+  // GH91 c-one: one item per report. A report's id (its list, site and uid, the uid digits as
+  // the API's integer feedbackUid) names no other report's item, even when a site id holds `-`.
+  lemma OneItemPerReport(f1: bool, s1: string, u1: string, f2: bool, s2: string, u2: string)
+    requires AllDigits(u1) && AllDigits(u2)
+    requires FeedbackId(f1, s1, u1) == FeedbackId(f2, s2, u2)
+    ensures f1 == f2 && s1 == s2 && u1 == u2
+  {
+    var a := FeedbackId(f1, s1, u1);
+    var head := "fb-" + FeedbackListName(f1) + "-";
+    var head2 := "fb-" + FeedbackListName(f2) + "-";
+    assert a == head + (s1 + "-" + u1);
+    assert a == head2 + (s2 + "-" + u2);
+    assert a[6] == head[6] == (if f1 then 's' else 'i');
+    assert a[6] == head2[6] == (if f2 then 's' else 'i');
+    assert head == head2;
+    assert s1 + "-" + u1 == a[|head|..];
+    assert s2 + "-" + u2 == a[|head|..];
+    SplitAtLastDash(s1, u1, s2, u2);
+  }
+
+  // The digits after the last `-` are the uid, and the text before it the site.
+  lemma SplitAtLastDash(s1: string, u1: string, s2: string, u2: string)
+    requires AllDigits(u1) && AllDigits(u2)
+    requires s1 + "-" + u1 == s2 + "-" + u2
+    ensures s1 == s2 && u1 == u2
+  {
+    var r := s1 + "-" + u1;
+    if |u1| < |u2| {
+      assert r[|s1|] == '-';
+      assert r[|s1|] == u2[|s1| - |s2| - 1];
+      assert Digit(u2[|s1| - |s2| - 1] as int);
+    } else if |u2| < |u1| {
+      assert r[|s2|] == '-';
+      assert r[|s2|] == u1[|s2| - |s1| - 1];
+      assert Digit(u1[|s2| - |s1| - 1] as int);
+    } else {
+      assert s1 == r[..|s1|] == s2;
+      assert u1 == r[|s1| + 1..] == u2;
+    }
+  }
+
+  // GH91 c-valid: the id of a report on a site whose id is an id is itself an id, so `work
+  // validate` accepts the item.
+  lemma FeedbackIdIsAnId(fromSite: bool, site: string, uid: string)
+    requires IsId(site) && AllDigits(uid) && |uid| > 0
+    ensures IsId(FeedbackId(fromSite, site, uid))
+  {
+    var id := FeedbackId(fromSite, site, uid);
+    var n := |FeedbackPrefix(fromSite, site)|;
+    var h := |"fb-" + FeedbackListName(fromSite) + "-"|;
+    forall k | 1 <= k < |id| ensures IdChar(id[k] as int)
+    {
+      if k < h {
+      } else if k < h + |site| {
+        assert id[k] == site[k - h];
+      } else if k < n {
+      } else {
+        assert id[k] == uid[k - n];
+      }
+    }
+  }
+
+  // A report's hub is named for its site id (the owner, 2026-12-10: "the siteId is the link
+  // between everything"): `hubs/<siteId>/`, created when missing. A site id that is not an id gives
+  // no hub, and its reports are skipped, so a Sync never writes a hub `work validate` rejects.
+  function SiteHub(siteId: string): string { if IsId(siteId) then siteId else "" }
+
+  // GH91 c-hub: a report's hub is its own site id, or none; never another site's hub.
+  lemma HubIsTheSiteId(siteId: string)
+    ensures SiteHub(siteId) == siteId || SiteHub(siteId) == ""
+    ensures IsId(siteId) ==> SiteHub(siteId) == siteId
+    ensures !IsId(siteId) ==> SiteHub(siteId) == ""
+    ensures SiteHub(siteId) != "" ==> IsId(SiteHub(siteId))
+  {
+  }
+
+  // Refuted: the first hub whose `sites` listed the site (`listing`). No hub in work/ set
+  // `sites`, so every report had no hub and nothing was written.
+  function OldSiteHub(listing: seq<string>, siteId: string): string
+  {
+    if |listing| > 0 then listing[0] else ""
+  }
+
+  lemma OldSiteHubFoundNone()
+    ensures OldSiteHub([], "site-a") == ""
+    ensures SiteHub("site-a") == "site-a"
+  {
+  }
+
+  // Review state: reviewed for 1185, new for anything else (704, or a code not yet known), so a
+  // report is never hidden by a code this model does not name.
+  function ReviewOf(reviewCd: int): string { if reviewCd == 1185 then "reviewed" else "new" }
+
+  function FeedbackStatus(reviewCd: int): string { StatusOf(reviewCd == 1185) }
+
+  // GH91 c-reviewed: a reviewed report's item is closed and says reviewed; a new one is open.
+  lemma ReviewedIsClosed(reviewCd: int)
+    ensures FeedbackStatus(1185) == "closed" && ReviewOf(1185) == "reviewed"
+    ensures FeedbackStatus(704) == "open" && ReviewOf(704) == "new"
+    ensures FeedbackStatus(reviewCd) == "closed" <==> ReviewOf(reviewCd) == "reviewed"
+  {
+  }
+
+  // A report's item is gone when its site was read in full and no longer lists it.
+  predicate IsGoneReport(id: string, prefix: string, read: bool, listed: bool)
+  {
+    read && IsClosedItem(id, prefix, listed)
+  }
+
+  // GH91 c-keep: a site not read keeps every item, and a report still listed keeps its item.
+  lemma UnreadOrListedStays(id: string, prefix: string, read: bool, listed: bool)
+    ensures !IsGoneReport(id, prefix, false, listed)
+    ensures !IsGoneReport(id, prefix, read, true)
+  {
+  }
+
+  // GH91 c-own: a site's pass removes only its own list's reports: never an item of another
+  // site or list (a site whose id starts with this one's included).
+  lemma OnlyThisSitesReports(f: bool, site: string, f2: bool, other: string, uid: string, read: bool, listed: bool)
+    requires AllDigits(uid)
+    requires f != f2 || site != other
+    ensures !IsGoneReport(FeedbackId(f2, other, uid), FeedbackPrefix(f, site), read, listed)
+  {
+    var id := FeedbackId(f2, other, uid);
+    var p := FeedbackPrefix(f, site);
+    if IsGoneReport(id, p, read, listed) {
+      assert id == p + id[|p|..];
+      assert id == FeedbackId(f, site, id[|p|..]);
+      OneItemPerReport(f, site, id[|p|..], f2, other, uid);
+    }
+  }
+
+  // An item's `related`: what its text references (derived), then each hand-set link not
+  // already there, in order.
+  function WithLinksFrom(acc: seq<string>, links: seq<string>, i: nat): seq<string>
+    decreases |links| - i
+  {
+    if i >= |links| then acc
+    else WithLinksFrom(if links[i] in acc then acc else acc + [links[i]], links, i + 1)
+  }
+
+  function WithLinks(derived: seq<string>, links: seq<string>): seq<string>
+  {
+    WithLinksFrom(derived, links, 0)
+  }
+
+  predicate DistinctLinks(s: seq<string>) { forall a, b :: 0 <= a < b < |s| ==> s[a] != s[b] }
+
+  // GH91 c-links: every hand-set link and every derived reference is in `related`, nothing else
+  // is, and none is there twice.
+  lemma LinksSurvive(acc: seq<string>, links: seq<string>, i: nat, x: string)
+    ensures x in acc ==> x in WithLinksFrom(acc, links, i)
+    ensures (exists k :: i <= k < |links| && links[k] == x) ==> x in WithLinksFrom(acc, links, i)
+    ensures x in WithLinksFrom(acc, links, i) ==> x in acc || x in links
+    ensures DistinctLinks(acc) ==> DistinctLinks(WithLinksFrom(acc, links, i))
+    decreases |links| - i
+  {
+    if i < |links| {
+      var next := if links[i] in acc then acc else acc + [links[i]];
+      LinksSurvive(next, links, i + 1, x);
+      if DistinctLinks(acc) && links[i] !in acc {
+        assert DistinctLinks(next);
+      }
+    }
+  }
+
+  // Refuted: the link step set `related` from the text alone, so a link set by hand was gone
+  // after the next Sync.
+  function OldRelated(derived: seq<string>, links: seq<string>): seq<string> { derived }
+
+  lemma OldLinkStepDroppedHandLinks()
+    ensures "bc-todo-1" !in OldRelated([], ["bc-todo-1"])
+    ensures "bc-todo-1" in WithLinks([], ["bc-todo-1"])
+  {
+    LinksSurvive([], ["bc-todo-1"], 0, "bc-todo-1");
+  }
+
+  // The graph's edges for an item's hand-set links: each link its text does not already give
+  // (derived), once, in order. graph.json and the chart draw them beside the text's edges, so a
+  // report connects to the todo and the issue it became.
+  function LinkTargetsFrom(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat): seq<string>
+    decreases |links| - i
+  {
+    if i >= |links| then acc
+    else LinkTargetsFrom(derived, if links[i] in derived || links[i] in acc then acc else acc + [links[i]], links, i + 1)
+  }
+
+  function LinkTargets(derived: seq<string>, links: seq<string>): seq<string>
+  {
+    LinkTargetsFrom(derived, [], links, 0)
+  }
+
+  // GH91 c-edges: the link edges are exactly the hand-set links the text does not give, none
+  // twice.
+  lemma LinkTargetsAreTheNewLinks(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat, x: string)
+    ensures x in LinkTargetsFrom(derived, acc, links, i) <==>
+      x in acc || (x !in derived && exists k :: i <= k < |links| && links[k] == x)
+    ensures DistinctLinks(acc) ==> DistinctLinks(LinkTargetsFrom(derived, acc, links, i))
+    decreases |links| - i
+  {
+    if i < |links| {
+      var next := if links[i] in derived || links[i] in acc then acc else acc + [links[i]];
+      LinkTargetsAreTheNewLinks(derived, next, links, i + 1, x);
+      if DistinctLinks(acc) && links[i] !in acc { assert DistinctLinks(acc + [links[i]]); }
+      if x !in derived && x == links[i] { assert x in next; }
+      if x in next && x !in acc { assert x == links[i]; }
+    }
+  }
+
+  // GH91 c-same: `related` is the text's references, then exactly the link edges' targets, so
+  // the digest and the graph name the same links.
+  lemma RelatedIsDerivedThenLinkTargets(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat)
+    ensures WithLinksFrom(derived + acc, links, i) == derived + LinkTargetsFrom(derived, acc, links, i)
+    decreases |links| - i
+  {
+    if i < |links| {
+      var x := links[i];
+      var next := if x in derived || x in acc then acc else acc + [x];
+      assert (x in derived + acc) == (x in derived || x in acc);
+      assert (if x in derived + acc then derived + acc else derived + acc + [x]) == derived + next;
+      RelatedIsDerivedThenLinkTargets(derived, next, links, i + 1);
+    }
+  }
+
+  // Refuted: the graph's edges came from the text alone, so a link set by hand drew nothing.
+  function OldLinkEdges(derived: seq<string>, links: seq<string>): seq<string> { [] }
+
+  lemma OldGraphDroppedHandLinks()
+    ensures "bc-todo-1" !in OldLinkEdges([], ["bc-todo-1"])
+    ensures "bc-todo-1" in LinkTargets([], ["bc-todo-1"])
+  {
+    LinkTargetsAreTheNewLinks([], [], ["bc-todo-1"], 0, "bc-todo-1");
+  }
+
+  // `^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`: the API's mysql-datetime (dateCreated).
+  predicate IsDateTime(s: string)
+  {
+    |s| == 19 && DayPart(s) && At(s, 10, " ") && DigitsAt(s, 11, 2) && At(s, 13, ":") &&
+    DigitsAt(s, 14, 2) && At(s, 16, ":") && DigitsAt(s, 17, 2)
+  }
+
+  // An item's time from the API's: the space as `T`; anything else as it is, for validate to judge.
+  function WhenOf(s: string): string
+  {
+    if IsDateTime(s) then s[..10] + "T" + s[11..] else s
+  }
+
+  lemma DigitsAtSame(s: string, w: string, i: nat, n: nat)
+    requires i + n <= |s| && |s| == |w|
+    requires forall k :: i <= k < i + n ==> s[k] == w[k]
+    ensures DigitsAt(s, i, n) == DigitsAt(w, i, n)
+    decreases n
+  {
+    if n > 0 { DigitsAtSame(s, w, i + 1, n - 1); }
+  }
+
+  // GH91 c-when: a report's dates are valid item times, and a valid time is left alone.
+  lemma DateTimeIsAWhen(s: string)
+    ensures IsDateTime(s) ==> IsWhen(WhenOf(s))
+    ensures IsWhen(s) ==> WhenOf(s) == s
+  {
+    if IsDateTime(s) {
+      var w := WhenOf(s);
+      assert |w| == 19;
+      assert forall k :: 0 <= k < 19 && k != 10 ==> s[k] == w[k];
+      DigitsAtSame(s, w, 0, 4);
+      DigitsAtSame(s, w, 5, 2);
+      DigitsAtSame(s, w, 8, 2);
+      DigitsAtSame(s, w, 11, 2);
+      DigitsAtSame(s, w, 14, 2);
+      DigitsAtSame(s, w, 17, 2);
+      assert w[4..5] == s[4..5] && w[7..8] == s[7..8] && w[13..14] == s[13..14] && w[16..17] == s[16..17];
+      assert w[10..11] == "T";
+      assert AfterSeconds(w, 16) == 19;
+    }
+    if IsWhen(s) && IsDateTime(s) {
+      assert s[10..11] == " ";
+    }
+  }
+
+  // A report's title: its question on one line, trimmed; else its kind; else "feedback report".
+  function FeedbackTitle(kind: string, question: string): string
+  {
+    var t := Trim(OneLineFrom(question, 0));
+    if |t| > 0 then t else if |kind| > 0 then kind else "feedback report"
+  }
+
+  // GH91 c-title: a report's item always has a title, so `work validate` never fails on one.
+  lemma FeedbackTitleIsNeverEmpty(kind: string, question: string)
+    ensures |FeedbackTitle(kind, question)| > 0
+  {
+  }
+
+  // Whether a report can become an item `work validate` accepts: its site id names a hub, its
+  // created time is a time, and its updated time is one or is missing (then created is used).
+  // Any other report is skipped and named, so one bad record never fails the whole Sync.
+  datatype ReportCheck = ReportOk | BadSite | BadDate
+
+  function ReportCheckOf(siteId: string, created: string, updated: string): ReportCheck
+  {
+    if SiteHub(siteId) == "" then BadSite
+    else if IsWhen(WhenOf(created)) && (updated == "" || IsWhen(WhenOf(updated))) then ReportOk
+    else BadDate
+  }
+
+  // GH91 c-skip: a report written as an item has a valid hub, created and updated time.
+  lemma WrittenReportIsValid(siteId: string, created: string, updated: string)
+    requires ReportCheckOf(siteId, created, updated) == ReportOk
+    ensures IsId(SiteHub(siteId)) && SiteHub(siteId) == siteId
+    ensures IsWhen(WhenOf(created))
+    ensures IsWhen(if updated == "" then WhenOf(created) else WhenOf(updated))
+  {
+    HubIsTheSiteId(siteId);
+  }
+
+  // Refuted: every report with a hub was written, so an empty dateCreated made an item with no
+  // created time, `work validate` failed, and so did the whole Sync.
+  function OldReportCheckOf(siteId: string, created: string, updated: string): ReportCheck
+  {
+    if SiteHub(siteId) == "" then BadSite else ReportOk
+  }
+
+  lemma OldWroteABadDate()
+    ensures OldReportCheckOf("site-a", "", "") == ReportOk && !IsWhen(WhenOf(""))
+    ensures ReportCheckOf("site-a", "", "") == BadDate
+  {
+  }
+
+  // An item needs a url unless it is a feedback report, which has no page of its own.
+  predicate NeedsUrl(source: string) { source != "augur" }
+
+  lemma OnlyReportsGoWithoutAUrl()
+    ensures NeedsUrl("github") && NeedsUrl("basecamp") && !NeedsUrl("augur")
+  {
+  }
 }

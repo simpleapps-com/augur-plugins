@@ -15,7 +15,6 @@ import {
   countColor,
   duplicateServers,
   failedParts,
-  feedbackCount,
   hasChangesOf,
   inWatchedRepo,
   indexTodos,
@@ -32,6 +31,7 @@ import {
   pendingLabel,
   readTime,
   rememberClosed,
+  reportPage,
   sitePage,
   skipClosed,
   skippedWords,
@@ -40,6 +40,7 @@ import {
   todosToFetch,
   tracked,
   trackedRows,
+  wholeNumber,
   withBriefProblem,
   withFeedback,
 } from "../hooks/register";
@@ -353,9 +354,24 @@ function augurAnswer(world: World, args: AugurArgs): McpToolResult {
   const n = counts?.[args.endpoint === "agrInt.feedback.list" ? 0 : 1];
   // A site whose mirror account is missing answers 401: an error result
   if (n === undefined) return result("401", true);
-  const columns = n === 0 ? [] : ["feedbackUid", "reviewCd"];
-  const rows = n === 0 ? [] : [["1", "704"]];
-  return text({ site: args.siteId, columns, rows, total: rows.length, totalResults: n });
+  // Every report, new and reviewed (GH #91): n new ones, then one reviewed, a page of 1,000 at a
+  // time, its cells strings as the site list's are
+  const all =
+    n === 0
+      ? []
+      : [
+          ...Array.from({ length: n }, (_, i) => [
+            String(i + 1),
+            "704",
+            "missing_data",
+            `q${i + 1}`,
+          ]),
+          [String(n + 1), "1185", "wrong_result", "done"],
+        ];
+  const offset = Number(args.query?.offset ?? 0);
+  const rows = all.slice(offset, offset + 1000);
+  const columns = rows.length === 0 ? [] : ["feedbackUid", "reviewCd", "kind", "question"];
+  return text({ site: args.siteId, columns, rows, total: rows.length, totalResults: all.length });
 }
 
 function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClock } {
@@ -901,22 +917,59 @@ const feedbackFile = (world: World) =>
     at: string;
     sites: { siteId: string; count: number }[];
     skipped: string[];
+    reports: Record<string, unknown>[];
   };
 
-test("feedbackCount reads the table's totalResults; sitePage the siteId column", async () => {
-  // totalResults is every match, not total (the page's rows)
-  expect(feedbackCount({ columns: ["a"], rows: [["1"]], total: 1, totalResults: 7 })).toBe(7);
-  expect(feedbackCount({ columns: [], rows: [], total: 0, totalResults: 0 })).toBe(0);
+test("reportPage reads each report by column name (GH #91); sitePage the siteId column", async () => {
+  // Cells found by name wherever they are; uid and review code as numbers from either form;
+  // a missing or null field is left out; a row without a whole uid or review code is left out
+  expect(
+    reportPage(
+      {
+        columns: ["question", "reviewCd", "feedbackUid", "suggestion", 9],
+        rows: [
+          ["why?", "704", 12, null, "x"],
+          ["ok", 1185, "13", "s", "x"],
+          ["bad uid", 704, "1a"],
+          ["bad review", -1, 14],
+          ["float", 704, 1.5],
+        ],
+      },
+      "agrSite",
+      "site-a",
+    ),
+  ).toEqual({
+    reports: [
+      { question: "why?", list: "agrSite", siteId: "site-a", feedbackUid: 12, reviewCd: 704 },
+      {
+        question: "ok",
+        suggestion: "s",
+        list: "agrSite",
+        siteId: "site-a",
+        feedbackUid: 13,
+        reviewCd: 1185,
+      },
+    ],
+    rows: 5,
+  });
+  // An empty page has no columns at all, and is read
+  expect(reportPage({ columns: [], rows: [] }, "agrInt", "site-a")).toEqual({
+    reports: [],
+    rows: 0,
+  });
+  // Rows but no feedbackUid or reviewCd column, a row that is not an array, or not a table
   for (const bad of [
+    { columns: ["reviewCd"], rows: [["704"]] },
+    { columns: ["feedbackUid"], rows: [["1"]] },
+    { columns: ["feedbackUid", "reviewCd"], rows: [["1", "704"], { feedbackUid: 2 }] },
+    { columns: "x", rows: [] },
+    { data: [], totalResults: 0 },
     undefined,
-    null,
-    {},
-    { total: 1 },
-    { totalResults: "3" },
-    { totalResults: -1 },
-    { totalResults: 1.5 },
   ])
-    expect(feedbackCount(bad)).toBeUndefined();
+    expect(reportPage(bad, "agrInt", "site-a")).toBeUndefined();
+  expect(wholeNumber(7)).toBe(7);
+  expect(wholeNumber("07")).toBe(7);
+  for (const bad of [-1, 1.5, "", "1a", null, undefined]) expect(wholeNumber(bad)).toBeUndefined();
   // The siteId column wherever it is; a cell that is not a site id is left out, the row counted
   expect(
     sitePage({
@@ -991,7 +1044,16 @@ test("/work sync counts open feedback reports per site, one after another, and h
     "agrSite.feedback.list@site-b",
   ]);
   expect(world.connects).toContain(AUGUR_API);
-  // Counts only, every site read: agrInt and agrSite together
+  // Every site read: the open count is agrInt's and agrSite's new reports together, and every
+  // report, new and reviewed, is handed on (GH #91)
+  const report = (list: string, uid: number, reviewCd: number, kind: string, question: string) => ({
+    kind,
+    question,
+    list,
+    siteId: "site-a",
+    feedbackUid: uid,
+    reviewCd,
+  });
   expect(feedbackFile(world)).toEqual({
     at: FEEDBACK_AT,
     sites: [
@@ -999,6 +1061,13 @@ test("/work sync counts open feedback reports per site, one after another, and h
       { siteId: "site-b", count: 0 },
     ],
     skipped: [],
+    reports: [
+      report("agrInt", 1, 704, "missing_data", "q1"),
+      report("agrInt", 2, 704, "missing_data", "q2"),
+      report("agrInt", 3, 1185, "wrong_result", "done"),
+      report("agrSite", 1, 704, "missing_data", "q1"),
+      report("agrSite", 2, 1185, "wrong_result", "done"),
+    ],
   });
   // Only the first refresh gets the counts; the linked pass keeps what it wrote
   const runs = refreshes(world);
@@ -1013,6 +1082,8 @@ test("a site whose lists cannot both be read is skipped and named; the sync stay
   expect(answer.text).toBe("Work sync: synced; feedback: 1 site not read (site-b)");
   expect(feedbackFile(world).sites).toEqual([{ siteId: "site-a", count: 3 }]);
   expect(feedbackFile(world).skipped).toEqual(["site-b"]);
+  // None of a skipped site's reports is handed on, so its items stay as they are (GH #91)
+  expect(feedbackFile(world).reports.some((r) => r.siteId === "site-b")).toBe(false);
   expect(world.store.get("lastSyncAt")).toBe(new Date(NOW).toISOString());
 });
 
@@ -1041,6 +1112,20 @@ test("the site list is read a page of 1,000 at a time until a page is not full",
   expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
   expect(world.augurCalls.filter((call) => call.startsWith("agrInfo.sites.list")).length).toBe(2);
   expect(feedbackFile(world).sites.length).toBe(1001);
+});
+
+test("a site's feedback list is read a page of 1,000 at a time until a page is not full (GH #91)", async ($, on) => {
+  // 1,000 new reports and one reviewed: two pages of agrInt's list, one of agrSite's
+  const world = stubs(on, { sites: ["site-a"], feedback: { "site-a": [1000, 0] } });
+  expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
+  expect(world.augurCalls).toEqual([
+    "agrInfo.sites.list@augur_info",
+    "agrInt.feedback.list@site-a",
+    "agrInt.feedback.list@site-a",
+    "agrSite.feedback.list@site-a",
+  ]);
+  expect(feedbackFile(world).sites).toEqual([{ siteId: "site-a", count: 1000 }]);
+  expect(feedbackFile(world).reports.length).toBe(1001);
 });
 
 /** Pressed on a mounted pane to show the Feedback view. */

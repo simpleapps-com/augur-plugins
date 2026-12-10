@@ -1023,3 +1023,27 @@ export function withFeedbackSkipped(
     return { at: result.at, ok: result.ok, detail: result.detail + "; feedback: " + sites };
   return result;
 }
+
+// ---------------------------------------------------------------- feedback reports (GH #91)
+
+/** The new reports (reviewCd 704) among the review codes from `i` on. */
+function openReportsFrom(codes: number[], i: number): number {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  let n = 0;
+  let j = i;
+  while (j < codes.length) {
+    //@ invariant i <= j
+    //@ decreases codes.length - j
+    if (codes[j]! === 704) n = n + 1;
+    j = j + 1;
+  }
+  return n;
+}
+
+/** A list's open count: its new reports among every report read; reviewed ones never count. */
+export function openReports(codes: number[]): number {
+  //@ verify
+  return openReportsFrom(codes, 0);
+}

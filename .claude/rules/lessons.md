@@ -6,6 +6,14 @@ Self-learned behavioral rules earned from real failures in this project — alwa
 
 Load Skill("rules") and run `/rules lessons` to review, consolidate and promote lessons.
 
+## Versions
+
+- Feature or fix work MUST NOT bump a plugin's version in its `plugin.json`; `/repo publish` bumps it in its own `chore(release)` commit. Anchor: 2026-12-10, #91 `/wip implement` set the work pane to `2026.12.1` in the feature change; `/repo submit` found that #82's fix left `plugin.json` alone and #83's release bumped it.
+
+## Shell
+
+- MUST read a file with the Read tool and change it with Edit or Write, never `sed` in any form, even where `bash-simplicity.md` allows it; a `grep` MUST be one plain literal pattern, with no `\|` alternation chains, `-E` groups or escaped backticks: to find several things in one file, Read the file. Anchor: 2026-12-10, #91, a four-expression `sed -i` renaming a Dafny predicate (the user: "sed is denied"), then a `grep` with eight `\|` alternatives and escaped backticks to find lines in a WIP (the user: "if you keep doing crazy commadn liek that I'm goign to deniy grep too").
+
 ## Asking
 
 - MUST NOT use the AskUserQuestion dialog (multiple-choice "survey" questions); ask in plain text as the last line of the reply, inside the TL;DR, with a recommendation, then stop. Anchor: 2026-11-23, shown the dialog, the user said "NEVER GIVE ME THESE SURVERY ASK ME QUETIONS".
@@ -30,6 +38,8 @@ Load Skill("rules") and run `/rules lessons` to review, consolidate and promote 
 ## Verifying
 
 - Before stating what an API or connector returns, MUST read the code that builds the response (augur's `respondList`, the connector's `respond.ts`/`dispatch.ts`), not infer it from one tool result as the client displays it; when code reads it through a client (a mod's `$.mcp.call`), MUST also confirm which part that client hands on, as an MCP tool can return a text result and a separate `structuredContent` table with different fields and Claude Code passes on the table. Anchor: 2026-11-28, #76, I said the Augur API connector returns only a page count because `augur_list` showed `"total":1` for `limit 1`; the user: "Recheck the augur code, I think total and totalResults are the larger number"; #79 then read the text's envelope, but the mod gets the table, and Sync reported `site list: no rows` (#81).
+
+- Before designing a lookup over the project's own data (a field that maps one record to another), MUST check that the live data carries that field, and MUST key a site's data by its `siteId`, the link between Basecamp, GitHub and the API. Anchor: 2026-12-10, #91 filed feedback items under "the hub whose `sites` lists the site", but no hub in `work/` set `sites`, so nothing would have been written; the user: "the hub should be named for the siteId ... the siteId is the link between everything".
 
 ## Reporting
 
