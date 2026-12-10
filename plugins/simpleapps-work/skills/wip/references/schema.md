@@ -7,6 +7,7 @@
 - [Status lifecycle](#status-lifecycle)
 - [Sections](#sections)
 - [Acceptance criteria](#acceptance-criteria)
+- [Goal](#goal)
 - [Attachments](#attachments)
 - [What never goes in a WIP](#what-never-goes-in-a-wip)
 
@@ -63,13 +64,14 @@ open ──┬─▶ in-progress ──▶ shipped ──▶ kept wip-retention 
 
 ## Sections
 
-In this order; a section with nothing in it may be left out, except Acceptance criteria.
+In this order; a section with nothing in it may be left out, except Acceptance criteria and Goal.
 
 ```
 # <GH #N | BC #id | title>: <title>
 ## Source            links, cross-references (the GitHub issue a Basecamp item tracks, or the reverse)
 ## Problem           the request, in full
 ## Acceptance criteria
+## Goal              the /goal command built from the criteria (below)
 ## Attachments       one entry per attachment (below)
 ## Comments          each comment: author, date, text
 ## Research          investigate
@@ -84,11 +86,33 @@ Each criterion is a `- [ ]` line, written before the work so the work can be che
 
 - **Observable:** an outcome someone can check ("the contact page shows 555-1234"), not a task ("update the phone").
 - **Sourced:** ends `_(source: body)_`, `_(source: title)_` or `_(source: comment <author> <date>)_`, or `_(inferred)_` for what the request clearly implies. Inferred means implied, not gold-plating.
+- **Provable in a conversation:** met by something Claude can show in its output (a command's output, a test result, a page fetched, a file excerpt, a diff), so the [Goal](#goal) check can judge it. One that only a person can judge (a client's sign-off, a look-and-feel call) is still written, with `_(manual)_` after its source tag, and is left out of the Goal.
 - **Proportional:** a one-line request gets one criterion.
 - **Permanent:** MUST NOT be reworded, deleted, or unticked once written. A criterion that turns out wrong, impossible or out of scope stays, with the reason under Analysis > Risks.
 - **Ownership:** creating writes the explicit ones from the source; `investigate` adds inferred ones; `implement` ticks only what it can point to in the diff, and copies each unticked one to Implementation > Open questions with the reason.
 
 An unticked box is a visible omission; ticking one that was not earned is a false statement the user will read. A WIP from an issue or Basecamp item MUST have the section; a freeform WIP SHOULD, from the user's stated goal.
+
+## Goal
+
+The Goal section holds a ready-to-run Claude Code [`/goal`](https://code.claude.com/docs/en/goal.md) command built from the acceptance criteria, so the WIP can be handed to the goal loop at any time by pasting it. A WIP with Acceptance criteria MUST have a Goal section that matches them: every write that adds, ticks or marks a criterion rewrites the Goal in the same write. It is derived, never edited by hand.
+
+The goal page sets the limits this format meets: a condition is "up to 4,000 characters"; after each turn a small model checks it against the conversation and "doesn't run commands or read files independently"; and no turn, time or cost cap is built in, so the condition carries its own.
+
+Format, one fenced `text` block:
+
+```text
+/goal Every criterion below, from wip/<file>, is met: each shown in this conversation by evidence (a command's output, a test result, a page fetched, or the diff that meets it) and ticked in wip/<file> by /wip implement. Stop early when a criterion needs the user's decision, once it is recorded under Implementation > Open questions, or after 20 turns.
+1. <unticked criterion, word for word, without its source tag>
+2. <...>
+```
+
+- **Only the unticked criteria that are not `_(manual)_`**, in file order, word for word, without the `_(source: ...)_`, `_(inferred)_` or `_(manual)_` tag. Ticked ones are left out: the check reads only the current conversation, so evidence from an earlier session cannot prove them.
+- **`<file>`** is the WIP's path relative to the project folder (`wip/GH42-fix-cart.md`, or under `wip-dir`).
+- **At most 4,000 characters**, from `/goal` to the end of the last criterion. When the criteria do not fit, list as many as fit, in order, and add a line below the block: `<N> more criteria join the goal once these are ticked.`
+- **Manual criteria** that are unticked go in a line below the block: `Checked by a person, not the goal: <criterion>; <criterion>.`
+- **Nothing left for the goal** (every criterion ticked or manual): the block is replaced with `No goal: every criterion is ticked or checked by a person.`
+- `/goal` runs in Claude Code only; in chat the section is still written, as text to paste later.
 
 ## Attachments
 

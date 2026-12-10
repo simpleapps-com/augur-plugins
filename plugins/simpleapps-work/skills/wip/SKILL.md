@@ -54,7 +54,7 @@ The first word decides:
 - **`only`** right after a reference, and nothing else after it, stops after creating the WIP. Anywhere else it is just a word.
 - **Anything else** (a pull request URL, plain text) is a freeform WIP, once the user confirms the title.
 
-Every WIP file MUST follow [references/schema.md](references/schema.md): the frontmatter, the acceptance-criteria rules, and the attachment rules.
+Every WIP file MUST follow [references/schema.md](references/schema.md): the frontmatter, the acceptance-criteria rules, the Goal (a ready-to-run `/goal` command kept in step with the criteria), and the attachment rules.
 
 ## Settings
 
@@ -90,7 +90,7 @@ Anything else, including any `gh` write such as a label or a comment, is shown t
 | `triage`, `left` | Nothing | n/a |
 | reference, bare, `investigate` | WIP files in `<wip-dir>` | Yes |
 | `implement` | Code in `<repo>`, and its WIP | Yes |
-| `process` | WIP frontmatter; deleting WIPs that are shipped or abandoned, `disposition: delete`, and past `wip-retention` | Yes |
+| `process` | WIP frontmatter and a missing Goal section; deleting WIPs that are shipped or abandoned, `disposition: delete`, and past `wip-retention` | Yes |
 | `process` | A wiki promotion (and deleting the promoted WIP); any other delete | No: the user's yes, each one |
 | any | A Basecamp comment or post | No: the user's yes, each one; never automatic |
 

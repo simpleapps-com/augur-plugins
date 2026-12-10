@@ -12,7 +12,7 @@ Reconcile every WIP with GitHub and Basecamp, retire the old ones, and offer wha
 ## Steps
 
 1. **Enumerate** the WIPs in `<wip-dir>` (`ls <wip-dir>`): `*.md` directly in it. None: say so and stop.
-2. **Migrate** a `*.md` without frontmatter that reads like a WIP (a `GH`/`BC` name, or Source and Problem sections): infer `issue` from the name or Source, `status` from any prose status line (`WIP` → `in-progress`, `Implemented`/`Shipped` → `shipped`, `Closed` → `abandoned`), `created` and `last_reviewed` as today, the rest empty. Write the block above the existing content and report it as migrated. Anything else without frontmatter is not a WIP: leave it and report it.
+2. **Migrate** a `*.md` without frontmatter that reads like a WIP (a `GH`/`BC` name, or Source and Problem sections): infer `issue` from the name or Source, `status` from any prose status line (`WIP` → `in-progress`, `Implemented`/`Shipped` → `shipped`, `Closed` → `abandoned`), `created` and `last_reviewed` as today, the rest empty. Write the block above the existing content and report it as migrated. Anything else without frontmatter is not a WIP: leave it and report it. An `open` or `in-progress` WIP with Acceptance criteria and no Goal section gets one ([schema.md](schema.md#goal)); report it as migrated.
 3. **Reconcile.**
    - Each `open` or `in-progress` WIP: run the matching rule below. Found shipped: set `status: shipped`, `shipped_at` and `pr`.
    - Each `shipped` or `abandoned` WIP with no `shipped_at` (migrated, or set by hand): run the matching rule for the date; nothing found: set today and say so.
