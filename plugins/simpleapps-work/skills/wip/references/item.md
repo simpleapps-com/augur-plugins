@@ -12,13 +12,14 @@ For `/wip` with a reference, `/wip` alone, and `/wip` with other text.
    - GitHub: `gh issue view <N> --repo <owner>/<repo> --json title,body,comments,labels,assignees,state`.
    - Basecamp: the connector's tool for the item's type, with every comment, the assignee and every attachment the connector can return. If it has no tool for the item's type or for attachments, record each attachment's name and link and say it could not be read.
    - Note links to the other system in the body and comments (a GitHub issue in a Basecamp todo, or the reverse) as cross-references.
-3. **No WIP yet: create.** Write `<wip-dir>/<name>.md` per [schema.md](schema.md): frontmatter (`status: open`, today's dates), Source, Problem, the explicit Acceptance criteria from the source, every attachment summarised, the comments. Write the explicit criteria before reading any code, so the code cannot shape them.
+3. **No WIP yet: create.** Write `<wip-dir>/<name>.md` per [schema.md](schema.md): frontmatter (`status: open`, today's dates), Source, Problem, the explicit Acceptance criteria from the source, the Goal built from them, every attachment summarised, the comments. Write the explicit criteria before reading any code, so the code cannot shape them.
    - **With `only`**, or in chat: stop after step 5 and report. In chat nothing is written: show the WIP text and the file name to save it as.
    - **Otherwise**, after step 5, carry straight on into [investigate.md](investigate.md) for this WIP.
 4. **A WIP exists: refresh.** Compare the fetched item with the file:
    - frontmatter: a closed issue whose WIP is still `open` or `in-progress` is left for `process` to mark; report it;
    - Problem: update it when the source body changed;
    - Acceptance criteria: append a `- [ ]` for each explicit ask in a new comment or edited body not already covered; MUST NOT change existing ones;
+   - Goal: rewrite it from the criteria per [schema.md](schema.md#goal), and add it if the WIP has none;
    - Attachments: download and summarise each one whose id is new;
    - Comments: append new ones (by author and date); never duplicate or remove;
    - cross-references: add new ones;
