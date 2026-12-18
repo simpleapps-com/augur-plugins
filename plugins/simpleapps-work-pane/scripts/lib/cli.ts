@@ -2,6 +2,8 @@
 // shell. Usage: wiki Work-Pane.
 import { readFileSync } from "node:fs";
 
+import { decimalValue } from "../work-rules.ts";
+
 import { importBasecamp, readTodos } from "./basecamp.ts";
 import { briefPath, readProjectTodos, writeBrief } from "./brief.ts";
 import { writeChart } from "./chart.ts";
@@ -73,7 +75,7 @@ const describeBasecamp = (todo: { id: string; project: string | null }) =>
   todo.project ? `${todo.id} (project ${todo.project})` : todo.id;
 
 function follow({ root, depth, write, api }: Run): number {
-  if (!Number.isInteger(depth) || depth < 1) {
+  if (depth < 1) {
     write(USAGE);
     return 2;
   }
@@ -259,7 +261,8 @@ export function runWork(
     options,
     arg: positional[1],
     files: positional.slice(1),
-    depth: Number(options.depth ?? 2),
+    // Proved decimalValue: only a whole number written as String(n) writes it; anything else -1
+    depth: decimalValue(String(options.depth ?? "2")),
     today: typeof day === "string" ? day : (today ?? new Date().toLocaleDateString("en-CA")),
     write,
     api,

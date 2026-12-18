@@ -4,48 +4,22 @@
 // to it in `models/links/worktree-rules.dfy`; `scripts/worktree.ts` gathers the facts (files, git)
 // and acts on what these decide. Ported from augur-skills GH #77 (`hooks/worktree.mjs`).
 
-include "Text.dfy"
-
 module Worktrees {
-  import Text
+  import Scans = AugurFormal.Scans
+  import F = AugurFormal.Foundation
+  import U = AugurFormal.Utils
+  import PN = AugurFormal.PathNames
+  import Du = AugurFormal.Durations
 
-  // ---------------------------------------------------------------- text helpers
-
-  // `s` starts with `p`.
-  predicate HasPrefix(s: string, p: string)
-  {
-    |p| <= |s| && s[..|p|] == p
-  }
+  // `s` starts with `p` (JavaScript's `startsWith`) is augur-formal's `Utils.StartsWithAt` at 0.
 
   // ---------------------------------------------------------------- names
 
-  // `[A-Za-z0-9]` and `[A-Za-z0-9._-]`, as UTF-16 code units.
-  predicate NameStart(c: int) { 65 <= c <= 90 || 97 <= c <= 122 || 48 <= c <= 57 }
-  predicate NameChar(c: int) { NameStart(c) || c == 46 || c == 95 || c == 45 }
-
-  // Two dots at k and k + 1.
-  predicate DotPairAt(s: string, k: int)
-  {
-    0 <= k && k + 1 < |s| && s[k] == '.' && s[k + 1] == '.'
-  }
-
-  // A worktree name Claude Code passes (WorktreeCreate `name`), safe as one folder name:
-  // `^[A-Za-z0-9][A-Za-z0-9._-]*$`, and no "..".
-  predicate ValidName(s: string)
-  {
-    |s| > 0 && NameStart(s[0] as int) &&
-    (forall k :: 1 <= k < |s| ==> NameChar(s[k] as int)) &&
-    !(exists k :: 0 <= k < |s| && DotPairAt(s, k))
-  }
-
-  // A valid name is one folder under the worktrees folder: no separator, and never "." or "..",
-  // so `<worktrees>/<name>` cannot climb out (Claude Code also refuses a path with `.` or `..`).
-  lemma ValidNameIsOneFolder(s: string)
-    requires ValidName(s)
-    ensures forall k :: 0 <= k < |s| ==> s[k] != '/' && s[k] != '\\'
-    ensures s[0] != '.' && s != "." && s != ".."
-  {
-  }
+  // A worktree name Claude Code passes (WorktreeCreate `name`) must be safe as one folder name:
+  // augur-formal's `PathNames.IsFolderName`, `^[A-Za-z0-9][A-Za-z0-9._-]*$` with no "..". Such a
+  // name is one folder under the worktrees folder, no separator and never "." or ".."
+  // (`FolderNameIsOneFolder`), so `<worktrees>/<name>` cannot climb out (Claude Code also refuses a
+  // path with `.` or `..`).
 
   // The SubagentStop folder Claude Code was seen to use (2.1.322, not documented): `agent-<id>`.
   function AgentFolder(agentId: string): string { "agent-" + agentId }
@@ -54,7 +28,7 @@ module Worktrees {
   // cannot point it outside the worktrees folder.
   predicate SubagentLooks(agentId: string)
   {
-    agentId != "" && ValidName(AgentFolder(agentId))
+    agentId != "" && PN.IsFolderName(AgentFolder(agentId))
   }
 
   // ---------------------------------------------------------------- layout
@@ -96,7 +70,7 @@ module Worktrees {
   // The first settings file (local project, shared project, user) that sets a valid value wins.
   function ModeOf(values: seq<string>): Base
   {
-    var k := Text.ListEnd(values, 0, (v: string) => !ModeValue(v));
+    var k := Scans.ListEnd(values, 0, (v: string) => !ModeValue(v));
     if k < |values| && values[k] == "head" then FromHead else FromRemote
   }
 
@@ -118,7 +92,7 @@ module Worktrees {
   // "fresh" with no remote default falls back to HEAD, and says so.
   predicate WarnsNoRemote(mode: Base, remote: string) { mode == FromRemote && remote == "" }
 
-  const DayMs: int := 86400000
+  const DayMs: int := Du.ToMillis(Du.Days(1)).ms
 
   // Fetch the remote default first, unless the repo fetched in the last day.
   predicate NeedsFetch(mode: Base, remote: string, fetchHeadExit: int, ageKnown: bool, ageMs: int)
@@ -129,7 +103,7 @@ module Worktrees {
   // The branch `git fetch origin <branch>` names: the ref without `origin/`.
   function FetchBranch(base: string): string
   {
-    if HasPrefix(base, "origin/") then base[7..] else base
+    if U.StartsWithAt(base, "origin/", 0) then base[7..] else base
   }
 
   lemma HeadModeStartsAtHead(remote: string)
@@ -236,14 +210,14 @@ module Worktrees {
   // Dependencies are installed so git hooks run, except in subagent worktrees (kept fast).
   predicate InstallsDeps(name: string, hasLock: bool)
   {
-    hasLock && !HasPrefix(name, "agent-")
+    hasLock && !U.StartsWithAt(name, "agent-", 0)
   }
 
   // After an install, re-point the shared git hooks at the main checkout when it uses lefthook
   // (any of its config files) and has its own `node_modules`.
   predicate RestoresHooks(configs: seq<bool>, hasNodeModules: bool)
   {
-    Text.ListEnd(configs, 0, (b: bool) => !b) < |configs| && hasNodeModules
+    Scans.ListEnd(configs, 0, (b: bool) => !b) < |configs| && hasNodeModules
   }
 
   // ---------------------------------------------------------------- what a worktree holds
@@ -316,7 +290,7 @@ module Worktrees {
   // `cwd` is the worktree at `path` or inside it.
   predicate Inside(cwd: string, path: string, sep: string)
   {
-    cwd == path || HasPrefix(cwd, path + sep)
+    cwd == path || U.StartsWithAt(cwd, path + sep, 0)
   }
 
   // A worktree session end may look at: recorded for this session, and not where the session is.
@@ -340,7 +314,7 @@ module Worktrees {
     decreases |lines| - i
   {
     if i >= |lines| then []
-    else (if HasPrefix(lines[i], "worktree ") then [lines[i][9..]] else []) + ListedFrom(lines, i + 1)
+    else (if U.StartsWithAt(lines[i], "worktree ", 0) then [lines[i][9..]] else []) + ListedFrom(lines, i + 1)
   }
 
   // The linked worktrees: every listed one but the first, the main checkout.
@@ -421,7 +395,7 @@ module Worktrees {
 
   // SubagentStop removes only its own valid folder.
   lemma SubagentRemovesOnlyItsFolder(agentId: string, present: bool, f: Facts)
-    ensures SubagentVerdict(agentId, present, f) == Remove ==> agentId != "" && present && ValidName(AgentFolder(agentId)) && Clean(f)
+    ensures SubagentVerdict(agentId, present, f) == Remove ==> agentId != "" && present && PN.IsFolderName(AgentFolder(agentId)) && Clean(f)
   {
     NoWorkIsClean(f);
   }
@@ -436,7 +410,7 @@ module Worktrees {
     ensures OldSubagentLooks("x/../../repo") && !SubagentLooks("x/../../repo")
   {
     assert AgentFolder("x/../../repo")[7] == '/';
-    assert !NameChar(AgentFolder("x/../../repo")[7] as int);
+    assert !PN.FolderNameCode(AgentFolder("x/../../repo")[7] as int);
   }
 
   // It read `symbolic-ref`'s missing exit code (a killed or timed-out run) as 1, "detached".

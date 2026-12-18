@@ -10,6 +10,7 @@ import {
   chartTitle,
   htmlText,
   nodeId,
+  sortTexts,
 } from "../work-rules.ts";
 import type { Graph, Node } from "./tree.ts";
 import { CHART_FILE, linkWork, listHubs, text } from "./tree.ts";
@@ -36,7 +37,7 @@ export function toMermaid(graph: Graph, hubTitles: Map<string, string>, all: boo
   const linked = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
   const nodes = graph.nodes.filter((node) => all || linked.has(node.id));
   const lines = ["flowchart LR"];
-  for (const hub of [...new Set(nodes.map((node) => node.hub))].sort()) {
+  for (const hub of sortTexts([...new Set(nodes.map((node) => node.hub))])) {
     lines.push(`  subgraph ${nodeId(`hub_${hub}`)}["${chartLabel(hubTitles.get(hub) ?? hub)}"]`);
     for (const node of nodes.filter((n) => n.hub === hub))
       lines.push(`    ${nodeId(node.id)}["${label(node)}"]:::${node.source}`);

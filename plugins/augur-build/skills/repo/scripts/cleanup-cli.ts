@@ -1,10 +1,12 @@
 // The logic of `cleanup-plan.ts`: read the facts the skill gathered, as JSON, and answer with the
 // proved decisions from cleanup-rules.ts. It runs nothing; the skill runs the git commands.
 import {
-  type BranchStep,
+  type BranchReason,
+  branchReason,
   branchStep,
   endsOn,
   fastForwards,
+  isRefName,
   staysOnBranch,
   switchesToDefault,
 } from "./cleanup-rules.ts";
@@ -41,9 +43,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** A branch name or commit: non-empty, and never read as an option. */
+/** A branch name or commit: non-empty, and never read as an option (proved isRefName). */
 function isName(v: unknown): v is string {
-  return typeof v === "string" && v !== "" && !v.startsWith("-");
+  return typeof v === "string" && isRefName(v);
 }
 
 function isFacts(v: unknown): v is BranchFacts {
@@ -90,14 +92,14 @@ function fail(message: string): Result {
   return { code: 2, output: JSON.stringify({ error: message }) };
 }
 
-function reasonFor(step: BranchStep, b: BranchFacts, input: Branches): string {
-  if (step === "force-delete") return "its tip is a merged PR's head commit";
-  if (step === "safe-delete") return "git lists it as merged";
-  if (input.dirty) return "uncommitted changes: nothing is deleted";
-  if (b.name === input.default || b.name === input.current)
-    return "the default or checked-out branch";
-  return "it holds work no merge contains";
-}
+/** The words for each proved reason (cleanup-rules.ts `branchReason`). */
+const REASON_WORDS: Record<BranchReason, string> = {
+  "merged-head": "its tip is a merged PR's head commit",
+  "listed-merged": "git lists it as merged",
+  dirty: "uncommitted changes: nothing is deleted",
+  "default-or-checked-out": "the default or checked-out branch",
+  unmerged: "it holds work no merge contains",
+};
 
 function planMove(m: Move): Result {
   const plan = {
@@ -111,7 +113,7 @@ function planMove(m: Move): Result {
 
 function planBranches(input: Branches): Result {
   const branches = input.branches.map((b) => {
-    const step = branchStep(
+    const facts = [
       input.dirty,
       b.name,
       b.tip,
@@ -119,8 +121,12 @@ function planBranches(input: Branches): Result {
       b.listedMerged,
       input.default,
       input.current,
-    );
-    return { name: b.name, step, reason: reasonFor(step, b, input) };
+    ] as const;
+    return {
+      name: b.name,
+      step: branchStep(...facts),
+      reason: REASON_WORDS[branchReason(...facts)],
+    };
   });
   return { code: 0, output: JSON.stringify({ branches }) };
 }

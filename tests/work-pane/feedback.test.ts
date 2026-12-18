@@ -168,12 +168,13 @@ test("isDateTime and whenOf: the API's mysql-datetime as an item time, against t
         : valid.slice(0, at) + pick(next, "09 -:T", next() < 0.5 ? 1 : 0) + valid.slice(at + 1);
     if (DATE_TIME.test(s)) matched++;
     if (isDateTime(s) !== DATE_TIME.test(s)) wrong.push(s);
-    const expected = DATE_TIME.test(s) ? s.replace(" ", "T") : s;
+    const expected = DATE_TIME.test(s) ? `${s.replace(" ", "T")}Z` : s;
     if (whenOf(s) !== expected) wrong.push(s);
   }
   assert.deepEqual(wrong, []);
   assert.ok(matched > 100);
-  assert.equal(whenOf(valid), "2025-07-30T15:50:49");
+  // The API's times are UTC, so the item's time says so: every machine reads the same moment
+  assert.equal(whenOf(valid), "2025-07-30T15:50:49Z");
   assert.ok(isWhenText(whenOf(valid)));
   assert.equal(whenOf("2025-07-30T15:50:49Z"), "2025-07-30T15:50:49Z");
 });
@@ -375,8 +376,8 @@ test("refresh writes one item per report in the hub named for its site id, open 
   assert.equal(open.data.source, "augur");
   assert.equal(open.data.kind, "feedback");
   assert.equal(open.data.ref, "agrInt:site-a/feedback/1");
-  assert.equal(open.data.created, "2025-07-30T15:50:49");
-  assert.equal(open.data.updated, "2025-07-30T15:50:49");
+  assert.equal(open.data.created, "2025-07-30T15:50:49Z");
+  assert.equal(open.data.updated, "2025-07-30T15:50:49Z");
   assert.equal(open.data.author, "42");
   assert.match(open.body, /Kind: missing_data\nList: agrInt on site-a\nReview: new/);
   assert.match(open.body, /## Coordinates\n\norders\.list\n/);
@@ -385,7 +386,7 @@ test("refresh writes one item per report in the hub named for its site id, open 
   assert.equal(reviewed.data.status, "closed");
   assert.equal(reviewed.data.review, "reviewed");
   assert.equal(reviewed.data.title, "feedback report");
-  assert.equal(reviewed.data.updated, "2025-08-01T09:00:00");
+  assert.equal(reviewed.data.updated, "2025-08-01T09:00:00Z");
   assert.match(reviewed.body, /Kind: unknown/);
   // c6: work validate passes with open and reviewed feedback items
   assert.deepEqual(validateWork(root).problems, []);

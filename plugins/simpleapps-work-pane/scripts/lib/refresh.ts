@@ -18,14 +18,16 @@ import {
   isAutoHub,
   isEmptyHub,
   isLockStale,
-  isOkLogLine,
+  lastOkMs,
+  sortTexts,
+  syncLogWord,
   isVisibleName,
   isWorkStale,
   logOverflows,
+  minutesSetting,
   oneLine,
   orgOf,
   projectOfRef,
-  syncMinutesOf,
 } from "../work-rules.ts";
 import type { Todo } from "./basecamp.ts";
 import { importBasecamp, readTodos } from "./basecamp.ts";
@@ -96,14 +98,11 @@ const lastLogLine = (root: string, name = LOG): string | null => readLog(root, n
 /** A log line's time, to the second. */
 const stamp = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 
-/** When the last ok line in a log was written; undefined when there is none. */
+/** When the last ok line in a log was written, read from the stamp `stamp` writes (proved
+    lastOkMs); undefined when there is none. */
 function lastOkAt(lines: string[]): number | undefined {
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = String(lines[i]);
-    const at = Date.parse(line.slice(0, line.indexOf(" ")));
-    if (isOkLogLine(line) && !Number.isNaN(at)) return at;
-  }
-  return undefined;
+  const at = lastOkMs(lines);
+  return at < 0 ? undefined : at;
 }
 
 /** Record one check the pane ran in work/check.log: `<time> <trigger> ok|failed · <detail>`. */
@@ -124,7 +123,6 @@ export function logCheck(
 /** The person's settings from work/README.md frontmatter, with defaults. */
 function readSettings(root: string) {
   const data = readIndex(root);
-  const minutes = text(data.sync_minutes);
   return {
     org: orgOf(text(data.org)),
     me: list(data.me),
@@ -132,7 +130,8 @@ function readSettings(root: string) {
     watch_repos: [...new Set(list(data.watch_repos))],
     // On unless turned off: the pane keeps work/ current without anyone pressing Sync
     auto_sync: autoSyncOf(text(data.auto_sync)),
-    sync_minutes: syncMinutesOf(minutes !== "", Number(minutes)),
+    // A valid 1 to 60 as written, else 5: " 5", "1e1" or "90" is not read as minutes
+    sync_minutes: minutesSetting(text(data.sync_minutes)),
   };
 }
 
@@ -291,12 +290,6 @@ function runSteps(context: StepContext, report: RefreshReport): void {
   }
 }
 
-/** `ok`, `partial` (Basecamp was not read, GH #35: not a success, so work/ can still go stale), or `failed`. */
-function logWord(report: RefreshReport, partial: boolean): string {
-  if (report.failed) return "failed";
-  return partial ? "partial" : "ok";
-}
-
 function logLine(
   report: RefreshReport,
   trigger: string,
@@ -309,7 +302,10 @@ function logLine(
   const outcome = report.failed
     ? `FAILED at ${report.failed.step}: ${report.failed.detail}`
     : report.steps.map((s) => `${s.step}: ${s.detail}`).join(" · ");
-  return `${when} ${trigger} ${logWord(report, partial)} ${seconds}s · ${outcome}`;
+  // `ok`, `partial` (Basecamp was not read, GH #35: not a success, so work/ can still go stale),
+  // or `failed` (proved syncLogWord)
+  const word = syncLogWord(report.failed !== null, partial);
+  return `${when} ${trigger} ${word} ${seconds}s · ${outcome}`;
 }
 
 /** The index a fresh install starts with; the person adds `me` and the rest later. */
@@ -394,10 +390,9 @@ export function refreshWork(root: string, options: RefreshOptions): RefreshRepor
 export function todoFiles(paths: string[]): string[] {
   return paths.flatMap((path) =>
     statSync(path).isDirectory()
-      ? readdirSync(path)
-          .filter((name) => name.endsWith(".json"))
-          .sort()
-          .map((name) => join(path, name))
+      ? sortTexts(readdirSync(path).filter((name) => name.endsWith(".json"))).map((name) =>
+          join(path, name),
+        )
       : [path],
   );
 }

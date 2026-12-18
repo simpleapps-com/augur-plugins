@@ -34,13 +34,15 @@ import {
   isStriped,
   isWebUrl,
   linkedTargets as provedLinkedTargets,
+  listComplete,
   logsCheck,
   nextFilter,
+  nextOffset,
   nextRetries,
   openerOf,
   openReports,
   pendingOf,
-  readsNextPage,
+  readsOn,
   rememberClosed as provedRememberClosed,
   repoName,
   runsLinkedPass,
@@ -64,10 +66,17 @@ import {
 } from "../scripts/pane-rules";
 import {
   compareText,
+  dateTimeMs,
+  decimalValue,
+  namesToolNotLoaded,
   isWorkStale,
   lower,
   matchesFormat,
+  numberText,
+  positiveValue,
   syncMinutesOf,
+  todoNumberOf,
+  trimText,
 } from "../scripts/work-rules";
 import type {
   Count,
@@ -97,10 +106,9 @@ const CONNECTORS: Record<Connector, { label: string; how: string }> = {
 };
 /** Staff sign in as augur_info, whose site list names every site. */
 export const INFO_SITE = "augur_info";
-/** Sites read per page of agrInfo.sites.list (the connector's most per page). */
-const SITES_LIMIT = 1000;
-/** Feedback reports read per page of a site's feedback list (GH #91). */
-const FEEDBACK_LIMIT = 1000;
+/** Rows asked for per call of a paged list, the site list's and each feedback list's (the
+    connector's most per call; model WorkPane.ListPageSize). */
+const LIST_PAGE_SIZE = 1000;
 const PANE = "work";
 const TITLE = "Work";
 const TICK_MS = 60 * 1000;
@@ -191,10 +199,14 @@ const REPORT_FIELDS = [
 ];
 
 /** A table cell as a whole number: a number that is one, or a string of digits (proved
-    `matchesFormat`); else undefined. The table's cells may come as either. */
+    `matchesFormat`) read with leading zeros dropped (proved `numberText`, `decimalValue`); else
+    undefined, past 15 significant digits among them, where `Number` would round. The table's
+    cells may come as either. */
 export function wholeNumber(cell: unknown): number | undefined {
   if (typeof cell === "number") return Number.isInteger(cell) && cell >= 0 ? cell : undefined;
-  return typeof cell === "string" && matchesFormat("digits", cell) ? Number(cell) : undefined;
+  if (typeof cell !== "string" || !matchesFormat("digits", cell)) return undefined;
+  const n = decimalValue(numberText(cell));
+  return n >= 0 ? n : undefined;
 }
 
 /** One page of a feedback list's table (GH #91): each row's report, its cells found by column
@@ -255,10 +267,11 @@ export function skippedWords(sites: string[]): string {
   return `${sites.length} site${sites.length === 1 ? "" : "s"} not read (${sites.join(", ")})`;
 }
 
-/** When the feedback counts were read, as the pane shows it: local date and time. */
+/** When the feedback counts were read, as the pane shows it: local date and time. The time is
+    the `toISOString` Sync wrote, read by the proved `dateTimeMs`; any other text shows as it is. */
 export function readTime(at: string): string {
-  const ms = Date.parse(at);
-  if (Number.isNaN(ms)) return at;
+  const ms = dateTimeMs(at);
+  if (ms < 0) return at;
   const d = new Date(ms);
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return `${day} ${clockTime(ms)}`;
@@ -289,19 +302,20 @@ export function mcpJson(result: McpToolResult | undefined): unknown {
 export const parseCount = (result: McpToolResult | undefined): Count | undefined =>
   countFrom(mcpJson(result));
 
-/** count_my_todos' JSON as a Count; undefined when it has no open count. */
+/** count_my_todos' JSON as a Count; undefined when it has no open count. Complete only when the
+    tool says so: a missing `complete` is a partial count ("0+"), never a full one. */
 export function countFrom(json: unknown): Count | undefined {
   const value = json as Partial<Count> | undefined;
   if (typeof value?.open !== "number") return undefined;
-  const count: Count = { open: value.open, complete: value.complete !== false };
+  const count: Count = { open: value.open, complete: value.complete === true };
   return typeof value.fingerprint === "string"
     ? { ...count, fingerprint: value.fingerprint }
     : count;
 }
 
 /** `+` marks a lower bound (the tool stopped at its page cap), `?` an unknown count. */
-export function label(count: Count | undefined): string {
-  return count === undefined ? "?" : `${count.open}${countMark(count.complete)}`;
+export function label(count: Count | null | undefined): string {
+  return count === undefined || count === null ? "?" : `${count.open}${countMark(count.complete)}`;
 }
 
 /** Green when nothing is open, red over 10; a partial count ("0+") is not nothing. */
@@ -322,10 +336,11 @@ export function stdoutJson(out: unknown): unknown {
   }
 }
 
-/** The number gh printed; undefined when it failed or printed none. */
+/** The count gh printed (its line, trimmed, as `String(n)` writes it; 0 is a count); undefined
+    when it failed or printed anything else ("12abc", "", an error). */
 export function parseIssueCount(out: unknown): number | undefined {
-  const n = Number.parseInt((out as { stdout?: string } | undefined)?.stdout ?? "", 10);
-  return Number.isNaN(n) ? undefined : n;
+  const n = decimalValue(trimText((out as { stdout?: string } | undefined)?.stdout ?? ""));
+  return n >= 0 ? n : undefined;
 }
 
 const qualify = (repo: string, org: string) => (hasOwner(repo) ? repo : `${org}/${repo}`);
@@ -411,29 +426,39 @@ export function mcpProblem(
   return `not JSON (${text.length} chars): ${text.slice(0, 60)}`;
 }
 
-/** What the pane says about changes waiting. */
-export function pendingLabel(p: Pending | undefined): string {
-  const state = pendingOf(
+/** The proved rule's arguments: each count known (a number) or not (null, a read that failed). */
+const pendingArgs = (p: Pending | undefined) =>
+  [
     p !== undefined,
     p?.neverSynced ?? false,
+    typeof p?.basecamp === "number",
     p?.basecamp ?? 0,
+    typeof p?.github === "number",
     p?.github ?? 0,
-  );
+  ] as const;
+
+/** What the pane says about changes waiting. A count that could not be read is named unknown. */
+export function pendingLabel(p: Pending | undefined): string {
+  const state = pendingOf(...pendingArgs(p));
   if (state === "not-checked") return "not checked yet";
   if (state === "never-synced") return "never synced";
   if (state === "up-to-date") return "up to date";
+  const unknown = [p?.basecamp === null && "Basecamp", p?.github === null && "GitHub"].filter(
+    Boolean,
+  );
+  const unknownWords = unknown.length ? `${unknown.join(" · ")} changes unknown` : "";
+  if (state === "unknown") return unknownWords;
   const parts = [p?.basecamp && `${p.basecamp} Basecamp`, p?.github && `${p.github} GitHub`].filter(
     Boolean,
   );
-  return `${parts.join(" · ")} changed`;
+  return [`${parts.join(" · ")} changed`, unknownWords].filter(Boolean).join(" · ");
 }
 
-export const hasChangesOf = (p: Pending | undefined) =>
-  hasChanges(p !== undefined, p?.neverSynced ?? false, p?.basecamp ?? 0, p?.github ?? 0);
+export const hasChangesOf = (p: Pending | undefined) => hasChanges(...pendingArgs(p));
 
 /** One line describing a check, for `/work check` (and for anyone verifying the pane without seeing it). */
 export function checkSummary(
-  count: Count | undefined,
+  count: Count | null | undefined,
   pending: Pending,
   issues: Record<string, number | null>,
   failed: string[],
@@ -486,10 +511,11 @@ const asPaneTarget = (t: Target): PaneTarget => ({
   projectName: t.project_name,
   list: t.list,
 });
-/** A time as the rules take it: known and its milliseconds, or unknown. */
+/** A Basecamp time as the rules take it: known and its milliseconds, or unknown. Read as RFC 3339
+    with its offset (proved dateTimeMs); an unknown time counts as edited, so a todo is fetched. */
 function parsedTime(text: string | undefined): { known: boolean; ms: number } {
-  const ms = Date.parse(text ?? "");
-  return Number.isNaN(ms) ? { known: false, ms: 0 } : { known: true, ms };
+  const ms = dateTimeMs(text ?? "");
+  return ms < 0 ? { known: false, ms: 0 } : { known: true, ms };
 }
 
 /** Every todo in list_my_todo_index, once each, with the project and list names get_todo lacks. */
@@ -510,40 +536,45 @@ export function indexTodos(index: TodoIndex): IndexTodo[] {
   return uniqueTodos(flat);
 }
 
-const todoNumber = (id: string) => Number(id.replace(/^bc-todo-/, ""));
-
 /**
  * Basecamp todos to fetch. Yours that are new or edited since work/ last saw them, and local ones
  * that left your list (closed or reassigned). With `linked`, also every other local todo, the ones
  * `follow` pulled in, since only a Sync re-reads those.
  */
 export function todosToFetch(remote: IndexTodo[], status: Status, linked: boolean): Target[] {
-  // A malformed id (`bc-todo-x`) parses to NaN: skipped here, since the rules compare ids with
-  // `===` and get_todo could not fetch it anyway
+  // An id that is not `bc-todo-<n>` (`bc-todo-x`, `bc-todo-`, `bc-todo-0x1f`) is skipped here
+  // (proved todoNumberOf): get_todo could not fetch it anyway
   const local = status.items
     .filter((item) => item.source === "basecamp" && item.kind === "todo")
-    .filter((item) => Number.isFinite(todoNumber(item.id)))
+    .filter((item) => todoNumberOf(item.id) >= 1)
     .map((item) => {
       const updated = parsedTime(item.updated);
       return {
-        num: todoNumber(item.id),
+        num: todoNumberOf(item.id),
         updatedKnown: updated.known,
         updatedMs: updated.ms,
-        hasProject: item.project !== null,
-        projectId: Number(item.project),
+        ...projectOf(item.project),
         mine: item.mine,
       };
     });
   return provedTodosToFetch(remote, local, linked).map(asTarget);
 }
 
+/** A todo's Basecamp project: a project id is always a positive whole number (proved
+    positiveValue), so null or any other text is no project. */
+const projectOf = (project: string | null) => {
+  const projectId = positiveValue(project ?? "");
+  return { hasProject: projectId >= 1, projectId };
+};
+
 /** Linked todos `follow` found that aren't in work/ yet; those without a known project are skipped. */
 export function linkedTargets(report: RefreshReport | undefined): Target[] {
-  const found = (report?.basecamp ?? []).map((todo) => ({
-    num: todoNumber(todo.id),
-    hasProject: todo.project !== null,
-    projectId: Number(todo.project),
-  }));
+  const found = (report?.basecamp ?? [])
+    .filter((todo) => todoNumberOf(todo.id) >= 1)
+    .map((todo) => ({
+      num: todoNumberOf(todo.id),
+      ...projectOf(todo.project),
+    }));
   return provedLinkedTargets(found).map(asTarget);
 }
 
@@ -558,9 +589,12 @@ export function completedIds(records: unknown[]): number[] {
   );
 }
 
-/** `$.store`'s record of closed linked todos, as the rules' list. */
+/** `$.store`'s record of closed linked todos, as the rules' list; a key that is not a positive id
+    (proved positiveValue) is no todo, and is dropped. */
 const closedList = (closed: Record<string, number>) =>
-  Object.entries(closed).map(([id, at]) => ({ id: Number(id), at }));
+  Object.entries(closed)
+    .map(([id, at]) => ({ id: positiveValue(id), at }))
+    .filter((c) => c.id >= 1);
 
 /** Linked todos seen completed within 7 days are not fetched again; a reopen shows within a week. */
 export function skipClosed(
@@ -584,7 +618,10 @@ export function rememberClosed(
 
 /** Every Basecamp project a site brief covers, once each. */
 export function briefProjectIds(status: Status | undefined): number[] {
-  return provedBriefProjectIds((status?.briefs ?? []).flatMap((b) => b.projects.map(Number)));
+  // A project that is not a positive id reads as -1, which the proved rule leaves out
+  return provedBriefProjectIds(
+    (status?.briefs ?? []).flatMap((b) => b.projects.map(positiveValue)),
+  );
 }
 
 /** Whether a timer tick should check: another session may have checked within the interval. */
@@ -777,48 +814,75 @@ async function callTool(
 const sitesArgs = (offset: number) => ({
   endpoint: "agrInfo.sites.list",
   siteId: INFO_SITE,
-  query: { statusCd: "704", limit: String(SITES_LIMIT), offset: String(offset) },
+  query: { statusCd: "704", limit: String(LIST_PAGE_SIZE), offset: String(offset) },
 });
 
 /** One page of a feedback list on a site, from `offset` on: every report, new and reviewed. */
 const feedbackArgs = (endpoint: string, siteId: string, offset: number) => ({
   endpoint,
   siteId,
-  query: { limit: String(FEEDBACK_LIMIT), offset: String(offset) },
+  query: { limit: String(LIST_PAGE_SIZE), offset: String(offset) },
 });
 
-/** Every report of one feedback list on a site, a page at a time (proved `readsNextPage`); or
-    undefined when a page was not read. */
+/**
+ * Every item of a paged augur_list route, as augur-formal's UtilsPages reads one (model WorkPane
+ * "paged lists"): a page at a time, on while a page held rows and the cap allows (proved
+ * `readsOn`), the next offset past the rows that page held (proved `nextOffset`). A read that
+ * ended on the cap may be missing rows, so it is not read (proved `listComplete`), like a failed
+ * call; `problem` says which.
+ */
+async function readPages<T>(
+  $: EngineInterface,
+  args: (offset: number) => Record<string, unknown>,
+  pageOf: (table: unknown) => { items: T[]; rows: number } | undefined,
+  notTable: string,
+): Promise<{ items?: T[]; problem?: string }> {
+  const items: T[] = [];
+  let offset = 0;
+  for (let pagesRead = 1; ; pagesRead++) {
+    const read = await callTool($, "augur_list", args(offset), AUGUR_API);
+    const page = pageOf(read.value);
+    if (page === undefined) return { problem: read.problem ?? notTable };
+    items.push(...page.items);
+    if (!readsOn(page.rows, pagesRead)) {
+      return listComplete(page.rows, pagesRead)
+        ? { items }
+        : { problem: `more than ${pagesRead} pages; stopped at the cap` };
+    }
+    offset = nextOffset(offset, page.rows);
+  }
+}
+
+/** Every report of one feedback list on a site; or undefined when the list was not read. */
 async function readReports(
   $: EngineInterface,
   list: "agrInt" | "agrSite",
   siteId: string,
 ): Promise<CourierReport[] | undefined> {
-  const reports: CourierReport[] = [];
-  for (let offset = 0; ; offset += FEEDBACK_LIMIT) {
-    const read = await callTool(
-      $,
-      "augur_list",
-      feedbackArgs(`${list}.feedback.list`, siteId, offset),
-      AUGUR_API,
-    );
-    const page = reportPage(read.value, list, siteId);
-    if (page === undefined) return undefined;
-    reports.push(...page.reports);
-    if (!readsNextPage(page.rows, FEEDBACK_LIMIT)) return reports;
-  }
+  const read = await readPages(
+    $,
+    (offset) => feedbackArgs(`${list}.feedback.list`, siteId, offset),
+    (table) => {
+      const page = reportPage(table, list, siteId);
+      return page && { items: page.reports, rows: page.rows };
+    },
+    "not a feedback table",
+  );
+  return read.items;
 }
 
-/** Every active site's id, a page at a time (proved `readsNextPage`); or why the list was not read. */
+/** Every active site's id; or why the list was not read. */
 async function readSites($: EngineInterface): Promise<{ ids?: string[]; problem?: string }> {
-  const ids: string[] = [];
-  for (let offset = 0; ; offset += SITES_LIMIT) {
-    const read = await callTool($, "augur_list", sitesArgs(offset), AUGUR_API);
-    const page = sitePage(read.value);
-    if (page === undefined) return { problem: `site list: ${read.problem ?? "not a site table"}` };
-    ids.push(...page.ids);
-    if (!readsNextPage(page.rows, SITES_LIMIT)) return { ids };
-  }
+  const read = await readPages(
+    $,
+    sitesArgs,
+    (table) => {
+      const page = sitePage(table);
+      return page && { items: page.ids, rows: page.rows };
+    },
+    "not a site table",
+  );
+  return read.items === undefined ? { problem: `site list: ${read.problem}` } : { ids: read.items };
 }
 
 /** A list's open count: its new reports among those read (proved `openReports`). */
@@ -859,16 +923,17 @@ async function countFeedback($: EngineInterface): Promise<FeedbackRun> {
   return { file: place.feedbackFile, skipped };
 }
 
-/** Basecamp todos waiting for a sync: re-diffed only when the fingerprint changed. */
+/** Basecamp todos waiting for a sync: re-diffed only when the fingerprint changed; null (unknown,
+    never 0) when the index could not be read. */
 async function basecampPending(
   $: EngineInterface,
   count: Count | undefined,
   status: Status,
-): Promise<{ pending: number; problem?: string }> {
+): Promise<{ pending: number | null; problem?: string }> {
   if (count?.fingerprint !== undefined && count.fingerprint === diffedFingerprint)
     return { pending: diffedPending };
   const index = await callTool($, "list_my_todo_index", {});
-  if (index.value === undefined) return { pending: 0, problem: index.problem ?? "no index" };
+  if (index.value === undefined) return { pending: null, problem: index.problem ?? "no index" };
   const read = index.value as TodoIndex;
   diffedPending = todosToFetch(indexTodos(read), status, false).length;
   diffedFingerprint = read.fingerprint;
@@ -938,6 +1003,21 @@ async function readCount($: EngineInterface, status: Status) {
   return { count, countProblem, pending: pending.pending, listProblem: pending.problem };
 }
 
+/** What changed, each count known or null: a failed search is unknown, never "0 changed"; with no
+    repos to watch, 0 is the true count. */
+export function pendingFrom(
+  basecamp: number | null,
+  repos: number,
+  changed: number | null | undefined,
+  lastSync: string | undefined,
+): Pending {
+  return {
+    basecamp,
+    github: repos === 0 ? 0 : (changed ?? null),
+    neverSynced: lastSync === undefined,
+  };
+}
+
 /** Check: counts, what changed, and (with auto_sync) a Sync when something did. */
 export async function check(
   $: EngineInterface,
@@ -968,11 +1048,7 @@ export async function check(
       ? Promise.resolve(null)
       : ghCount($, changedSinceArgv(status.watch_repos, status.org, lastSync)),
   ]);
-  const pending: Pending = {
-    basecamp: basecamp.pending,
-    github: changed ?? 0,
-    neverSynced: lastSync === undefined,
-  };
+  const pending = pendingFrom(basecamp.pending, status.watch_repos.length, changed, lastSync);
   // null, not undefined: $.state keeps only JSON values, and a dropped key would hide the repo
   // Alphabetical, so each repo keeps its line; the count colours flag the busy ones
   const issues = Object.fromEntries(
@@ -996,7 +1072,7 @@ export async function check(
   const needs = [...setup, ...serverGaps];
   lastSummary = checkSummary(basecamp.count, pending, issues, [...setup, ...failed], totals);
   // The connector still connecting (session start, or just reconnected): check again soon
-  const notLoaded = failed.some((part) => part.includes(NOT_LOADED));
+  const notLoaded = failed.some(namesToolNotLoaded);
   const willRetry = shouldRetry(notLoaded, retries);
   if (willRetry) $.clock.after(RETRY_MS, () => void check($, "retry"));
   retries = nextRetries(notLoaded, retries);
@@ -1016,7 +1092,8 @@ export async function check(
   );
   await update($, snapshot, (s) => ({
     ...s,
-    count: basecamp.count ?? s.count,
+    // A failed read is unknown (shown "?"), never the last count
+    count: basecamp.count ?? null,
     issues,
     tracked: totals,
     pending,
@@ -1194,9 +1271,9 @@ async function command($: EngineInterface, args: string): Promise<{ text?: strin
   if (step === "sync") return { text: `Work sync: ${(await sync($, "command")).detail}` };
   // `/work check` answers in one line, so it first gives a fresh `claude -p` run's connector time
   const connected = step === "check" ? await waitForConnector($) : true;
-  if (commandChecks(openingRan, lastSummary.includes(NOT_LOADED))) await check($, "open");
+  if (commandChecks(openingRan, namesToolNotLoaded(lastSummary))) await check($, "open");
   // Connected but its tools not callable yet ("no connected MCP tool"): look again, a few times
-  const toolsPending = () => step === "check" && connected && lastSummary.includes(NOT_LOADED);
+  const toolsPending = () => step === "check" && connected && namesToolNotLoaded(lastSummary);
   for (let tries = 0; waitsForConnector(toolsPending(), tries); tries++) {
     await $.clock.sleep(2000);
     await check($, "open");
@@ -1209,7 +1286,7 @@ async function command($: EngineInterface, args: string): Promise<{ text?: strin
 async function waitForConnector($: EngineInterface): Promise<boolean> {
   for (let tries = 0; ; tries++) {
     const c = await connector($);
-    if (!waitsForConnector(c.server === undefined && (c.problem ?? "").includes(NOT_LOADED), tries))
+    if (!waitsForConnector(c.server === undefined && namesToolNotLoaded(c.problem ?? ""), tries))
       return c.server !== undefined;
     await $.clock.sleep(2000);
   }

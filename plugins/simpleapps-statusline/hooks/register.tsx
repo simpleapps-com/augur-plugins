@@ -5,7 +5,16 @@
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
 
-import { usageCommand } from "../scripts/usage-rules";
+import {
+  ghRepoOf,
+  isEpochSeconds,
+  isFresh,
+  levelOf,
+  meterFill,
+  pruneOf,
+  resetForm,
+  usageCommand,
+} from "../scripts/usage-rules";
 import type { Limit, Reading, UsageSnapshot } from "../types";
 
 const COMMAND = "plan-usage";
@@ -72,30 +81,31 @@ export function limitName(kind: string): string {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** When a limit resets: the time today, else the weekday, else the date. */
+/** When a limit resets: the time today, else the weekday, else the date (proved isEpochSeconds
+    and resetForm; the local date is read here). */
 export function resetLabel(resetsAt: string | undefined, now: number): string {
   if (resetsAt === undefined) return "";
   const asNumber = Number(resetsAt);
   // Seconds or milliseconds since the epoch, or an ISO date
   const ms = Number.isNaN(asNumber)
     ? Date.parse(resetsAt)
-    : asNumber < 1e12
+    : isEpochSeconds(asNumber)
       ? asNumber * 1000
       : asNumber;
   if (Number.isNaN(ms)) return "";
   const d = new Date(ms);
-  const days = (ms - now) / 86_400_000;
-  if (days < 1 && d.getDate() === new Date(now).getDate())
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (days < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
+  const form = resetForm(ms, now, d.getDate() === new Date(now).getDate());
+  if (form === "time") return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (form === "weekday") return d.toLocaleDateString("en-US", { weekday: "short" });
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-/** Red at 90% and over, yellow at 75%. */
+/** Red at 90% and over, yellow at 75% (proved levelOf). */
 export function percentColor(percent: number | undefined) {
   if (percent === undefined) return undefined;
-  if (percent >= 90) return "red";
-  return percent >= 75 ? "yellow" : undefined;
+  const level = levelOf(percent);
+  if (level === "high") return "red";
+  return level === "warn" ? "yellow" : undefined;
 }
 
 const pct = (p: number | undefined) => (p === undefined ? "?" : `${Math.round(p)}%`);
@@ -193,10 +203,9 @@ export function versionLabel(raw: unknown): string | undefined {
 
 const WIDTH = 10;
 
-/** A meter's filled and empty cell counts; 0–100%, a sliver shows for any use. */
+/** A meter's filled and empty cell counts; 0–100%, a sliver shows for any use (proved meterFill). */
 export function meter(percent: number): [number, number] {
-  const filled =
-    percent <= 0 ? 0 : Math.max(1, Math.min(WIDTH, Math.round((percent / 100) * WIDTH)));
+  const filled = meterFill(percent);
   return [filled, WIDTH - filled];
 }
 
@@ -238,10 +247,10 @@ export function accountLabel(out: unknown): string | undefined {
   }
 }
 
-/** A GitHub remote URL (ssh or https) as `owner/name`; undefined for any other host. */
+/** A GitHub remote URL (ssh or https) as `owner/name`; undefined for any other host (proved
+    ghRepoOf). */
 export function ghRepo(url: string | undefined): string | undefined {
-  const m = /github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url ?? "");
-  return m ? `${m[1]}/${m[2]}` : undefined;
+  return ghRepoOf(url ?? "") || undefined;
 }
 
 /** The open issue and PR counts from the GraphQL answer; undefined when it failed. */
@@ -277,8 +286,7 @@ export function whereLabel(r: Reading): string {
 const USER_TTL_MS = 2 * 60 * 60 * 1000;
 const ACCOUNT_TTL_MS = 10 * 60 * 1000;
 const COUNTS_TTL_MS = 5 * 60 * 1000;
-// A repo's cached counts are dropped once unused this long
-const COUNTS_KEEP_MS = 24 * 60 * 60 * 1000;
+// A repo's cached counts are dropped once unused for a day (proved pruneOf)
 // Network calls (gh, claude) give up after this, so a dead network cannot hold up session start
 // for $.process.run's 30 s default
 const NETWORK = { timeoutMs: 5000 } as const;
@@ -290,7 +298,7 @@ const COUNTS_QUERY =
 async function ghLogin($: EngineInterface, now: number): Promise<string | undefined> {
   const cached = (await $.store.get("ghUser").catch(() => undefined)) as
     { login: string; at: number } | undefined;
-  if (cached && now - cached.at < USER_TTL_MS) return cached.login;
+  if (cached && isFresh(now, cached.at, USER_TTL_MS)) return cached.login;
   const login = firstLine(
     await $.process.run(["gh", "api", "user", "--jq", ".login"], NETWORK).catch(() => undefined),
   );
@@ -303,7 +311,7 @@ async function ghLogin($: EngineInterface, now: number): Promise<string | undefi
 async function claudeAccount($: EngineInterface, now: number): Promise<string | undefined> {
   const cached = (await $.store.get("claudeAccount").catch(() => undefined)) as
     { label: string; at: number } | undefined;
-  if (cached && now - cached.at < ACCOUNT_TTL_MS) return cached.label;
+  if (cached && isFresh(now, cached.at, ACCOUNT_TTL_MS)) return cached.label;
   const label = accountLabel(
     await $.process.run(["claude", "auth", "status", "--json"], NETWORK).catch(() => undefined),
   );
@@ -318,13 +326,14 @@ type Counts = { repo: string; issues: number; prs: number; at: number };
 // must not overwrite each other's counts
 const COUNTS_PREFIX = "ghCounts:";
 
-/** Drop counts for repos unused for a day, and the old single `ghCounts` key. */
+/** Drop counts for repos unused for a day, and the old single `ghCounts` key; any other key is
+    not the mod's and is never touched (proved pruneOf). */
 async function pruneCounts($: EngineInterface, now: number) {
   const keys = (await $.store.keys().catch(() => [])) as string[];
   for (const key of keys) {
-    if (key !== "ghCounts" && !key.startsWith(COUNTS_PREFIX)) continue;
+    if (pruneOf(key, true, now, now) === "skip") continue;
     const entry = (await $.store.get(key).catch(() => undefined)) as Counts | undefined;
-    if (key === "ghCounts" || !entry || now - entry.at > COUNTS_KEEP_MS)
+    if (pruneOf(key, entry !== undefined, now, entry?.at ?? now) === "delete")
       await $.store.delete(key).catch(() => undefined);
   }
 }
@@ -342,7 +351,7 @@ async function repoCounts($: EngineInterface, gitDir: string | undefined, now: n
   if (repo === undefined) return undefined;
   const key = `${COUNTS_PREFIX}${repo}`;
   const same = (await $.store.get(key).catch(() => undefined)) as Counts | undefined;
-  if (same && now - same.at < COUNTS_TTL_MS) return same;
+  if (same && isFresh(now, same.at, COUNTS_TTL_MS)) return same;
   const [owner, name] = repo.split("/");
   const counts = countsOf(
     await $.process

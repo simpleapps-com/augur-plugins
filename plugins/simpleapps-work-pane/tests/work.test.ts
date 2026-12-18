@@ -28,6 +28,7 @@ import {
   mcpProblem,
   parseCount,
   parseIssueCount,
+  pendingFrom,
   pendingLabel,
   readTime,
   rememberClosed,
@@ -156,7 +157,14 @@ test("labels, colours and parsing", async () => {
     fingerprint: "f",
   });
   expect(parseCount(text({ open: "x" }))).toBeUndefined();
+  // Complete only when the tool says so: a missing `complete` is a partial count, never a full one
+  expect(parseCount(text({ open: 0 }))).toEqual({ open: 0, complete: false });
+  expect(label(null)).toBe("?");
   expect(parseIssueCount({ stdout: "7\n" })).toBe(7);
+  // 0 is a count; anything String(n) would not print is no count at all
+  expect(parseIssueCount({ stdout: "0\n" })).toBe(0);
+  for (const stdout of ["12abc", "", "0x10", "1e3", "-1", "error: rate limited"])
+    expect(parseIssueCount({ stdout })).toBeUndefined();
   expect(parseIssueCount(undefined)).toBeUndefined();
   expect(stdoutJson({ stdout: '{"ok":true}' })).toEqual({ ok: true });
   expect(stdoutJson(undefined)).toBeUndefined();
@@ -189,12 +197,15 @@ test("change detection: edited, new and departed todos, linked ones, closed ones
   expect(todosToFetch(remote, STATUS, false).map((t) => t.id)).toEqual([13]);
   // On a Sync every departed local todo is read again
   expect(todosToFetch(remote, STATUS, true).map((t) => t.id)).toEqual([13, 12]);
-  // A malformed local id parses to NaN and is skipped, never fetched as departed
-  const malformed = {
-    ...STATUS,
-    items: [{ ...STATUS.items[0], id: "bc-todo-x" } as Status["items"][number]],
-  };
-  expect(todosToFetch([], malformed, true)).toEqual([]);
+  // A local id that is not bc-todo-<n> is skipped, never fetched as departed
+  for (const id of ["bc-todo-x", "bc-todo-", "bc-todo-0x1f", "bc-todo-0"]) {
+    const malformed = {
+      ...STATUS,
+      items: [{ ...STATUS.items[0], id } as Status["items"][number]],
+    };
+    expect(todosToFetch([], malformed, true)).toEqual([]);
+  }
+  // A project id is a positive whole number: null, "0", "0x16" or "22a" is no project
   expect(
     linkedTargets({
       ok: true,
@@ -203,6 +214,10 @@ test("change detection: edited, new and departed todos, linked ones, closed ones
       basecamp: [
         { id: "bc-todo-5", project: "22" },
         { id: "bc-todo-6", project: null },
+        { id: "bc-todo-7", project: "0" },
+        { id: "bc-todo-8", project: "0x16" },
+        { id: "bc-todo-9", project: "22a" },
+        { id: "bc-todo-", project: "22" },
       ],
     }),
   ).toEqual([{ id: 5, project_id: 22, project_name: "", list: "" }]);
@@ -224,7 +239,12 @@ test("change detection: edited, new and departed todos, linked ones, closed ones
     "2": NOW - DAY,
     "3": NOW,
   });
+  // A remembered key that is not a positive id is no todo, and is dropped
+  expect(rememberClosed({ x: NOW, "0": NOW, "2": NOW }, [], NOW)).toEqual({ "2": NOW });
   expect(briefProjectIds(STATUS)).toEqual([22]);
+  expect(
+    briefProjectIds({ ...STATUS, briefs: [{ hub: "h", projects: ["22", "0", "x", "1e3", "7"] }] }),
+  ).toEqual([22, 7]);
   expect(briefProjectIds(undefined)).toEqual([]);
 });
 
@@ -236,8 +256,35 @@ test("pending, due, results and the check line", async () => {
     "2 Basecamp · 1 GitHub changed",
   );
   expect(pendingLabel({ basecamp: 0, github: 4, neverSynced: false })).toBe("4 GitHub changed");
+  // A count that could not be read is unknown: never "up to date", never a reason to sync
+  expect(pendingLabel({ basecamp: null, github: 0, neverSynced: false })).toBe(
+    "Basecamp changes unknown",
+  );
+  expect(pendingLabel({ basecamp: 0, github: null, neverSynced: false })).toBe(
+    "GitHub changes unknown",
+  );
+  expect(pendingLabel({ basecamp: null, github: null, neverSynced: false })).toBe(
+    "Basecamp · GitHub changes unknown",
+  );
+  expect(pendingLabel({ basecamp: 2, github: null, neverSynced: false })).toBe(
+    "2 Basecamp changed · GitHub changes unknown",
+  );
   expect(hasChangesOf(undefined)).toBe(false);
   expect(hasChangesOf({ basecamp: 1, github: 0, neverSynced: false })).toBe(true);
+  expect(hasChangesOf({ basecamp: null, github: null, neverSynced: false })).toBe(false);
+  expect(hasChangesOf({ basecamp: null, github: 2, neverSynced: false })).toBe(true);
+  // A failed search is null, not 0; with no repos to watch, 0 is the true count
+  expect(pendingFrom(3, 2, undefined, "2026")).toEqual({
+    basecamp: 3,
+    github: null,
+    neverSynced: false,
+  });
+  expect(pendingFrom(null, 0, undefined, undefined)).toEqual({
+    basecamp: null,
+    github: 0,
+    neverSynced: true,
+  });
+  expect(pendingFrom(0, 1, 4, "2026").github).toBe(4);
   expect(isDueTick(undefined, NOW, 5)).toBe(true);
   expect(isDueTick(NOW - 60_000, NOW, 5)).toBe(false);
   expect(syncResult(undefined, NOW).detail).toBe("work refresh did not run");
@@ -316,6 +363,10 @@ interface World {
   feedback: Record<string, [number?, number?]>;
   /** Every Augur API call, as `<endpoint>@<siteId>`. */
   augurCalls: string[];
+  /** The list routes' own most rows per call, below or above the limit asked for. */
+  augurMax: number;
+  /** The list routes that ignore `offset` and answer the first page every time. */
+  ignoresOffset: string[];
 }
 
 const ran = (exitCode: number, stdout: string): { value: ProcessRunResult } => ({
@@ -333,7 +384,15 @@ const REFRESHED = {
 interface AugurArgs {
   endpoint?: string;
   siteId?: string;
-  query?: { offset?: string };
+  query?: { offset?: string; limit?: string };
+}
+
+/** A list route's page: from `offset` (or 0, when the route ignores it), at most the limit asked
+    for and the route's own ceiling. */
+function routePage<T>(world: World, all: T[], args: AugurArgs): T[] {
+  const ignores = world.ignoresOffset.includes(String(args.endpoint));
+  const offset = ignores ? 0 : Number(args.query?.offset ?? 0);
+  return all.slice(offset, offset + Math.min(Number(args.query?.limit ?? 10), world.augurMax));
 }
 
 /** The Augur API connector's augur_list as Claude Code hands it to a mod (GH #81): its table in
@@ -343,10 +402,9 @@ function augurAnswer(world: World, args: AugurArgs): McpToolResult {
   world.augurCalls.push(`${args.endpoint}@${args.siteId}`);
   if (args.endpoint === "agrInfo.sites.list") {
     if (world.sites === undefined) return result("denied", true);
-    const offset = Number(args.query?.offset ?? 0);
-    const page = world.sites.slice(offset, offset + 1000);
+    const page = routePage(world, world.sites, args);
     const columns = page.length === 0 ? [] : ["sitesUid", "siteId", "statusCd"];
-    const rows = page.map((siteId, i) => [String(offset + i + 1), siteId, "704"]);
+    const rows = page.map((siteId) => [String(world.sites?.indexOf(siteId) ?? 0), siteId, "704"]);
     const all = world.sites.length;
     return text({ site: "augur_info", columns, rows, total: page.length, totalResults: all });
   }
@@ -354,8 +412,8 @@ function augurAnswer(world: World, args: AugurArgs): McpToolResult {
   const n = counts?.[args.endpoint === "agrInt.feedback.list" ? 0 : 1];
   // A site whose mirror account is missing answers 401: an error result
   if (n === undefined) return result("401", true);
-  // Every report, new and reviewed (GH #91): n new ones, then one reviewed, a page of 1,000 at a
-  // time, its cells strings as the site list's are
+  // Every report, new and reviewed (GH #91): n new ones, then one reviewed, a page at a time, its
+  // cells strings as the site list's are
   const all =
     n === 0
       ? []
@@ -368,8 +426,7 @@ function augurAnswer(world: World, args: AugurArgs): McpToolResult {
           ]),
           [String(n + 1), "1185", "wrong_result", "done"],
         ];
-  const offset = Number(args.query?.offset ?? 0);
-  const rows = all.slice(offset, offset + 1000);
+  const rows = routePage(world, all, args);
   const columns = rows.length === 0 ? [] : ["feedbackUid", "reviewCd", "kind", "question"];
   return text({ site: args.siteId, columns, rows, total: rows.length, totalResults: all.length });
 }
@@ -396,6 +453,8 @@ function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClo
     sites: ["site-a", "site-b"],
     feedback: { "site-a": [2, 1], "site-b": [0, 0] } as Record<string, [number?, number?]>,
     augurCalls: [] as string[],
+    augurMax: 1000,
+    ignoresOffset: [] as string[],
     ...overrides,
     clock: mock.clock(on, { now: NOW }),
   };
@@ -969,6 +1028,9 @@ test("reportPage reads each report by column name (GH #91); sitePage the siteId 
     expect(reportPage(bad, "agrInt", "site-a")).toBeUndefined();
   expect(wholeNumber(7)).toBe(7);
   expect(wholeNumber("07")).toBe(7);
+  // Leading zeros do not count toward the 15 digits; past them Number would round
+  expect(wholeNumber("000999999999999999")).toBe(999999999999999);
+  expect(wholeNumber("1234567890123456")).toBeUndefined();
   for (const bad of [-1, 1.5, "", "1a", null, undefined]) expect(wholeNumber(bad)).toBeUndefined();
   // The siteId column wherever it is; a cell that is not a site id is left out, the row counted
   expect(
@@ -1035,10 +1097,14 @@ test("/work sync counts open feedback reports per site, one after another, and h
   const world = stubs(on);
   const answer = await $.command.run(work("sync"));
   expect(answer.text).toBe("Work sync: synced");
-  // The site list as augur_info, then each site's two lists, in turn
+  // The site list as augur_info, then each site's two lists, in turn; a list with rows is read to
+  // an empty page (augur-formal UtilsPages), an empty list in one call
   expect(world.augurCalls).toEqual([
     "agrInfo.sites.list@augur_info",
+    "agrInfo.sites.list@augur_info",
     "agrInt.feedback.list@site-a",
+    "agrInt.feedback.list@site-a",
+    "agrSite.feedback.list@site-a",
     "agrSite.feedback.list@site-a",
     "agrInt.feedback.list@site-b",
     "agrSite.feedback.list@site-b",
@@ -1105,21 +1171,63 @@ test("without the Augur API connector, or its site list, Sync says feedback was 
   expect(world.writes.has("/p/tmp/work-feedback.json")).toBe(false);
 });
 
-test("the site list is read a page of 1,000 at a time until a page is not full", async ($, on) => {
-  const sites = Array.from({ length: 1001 }, (_, i) => `site-${i}`);
-  const feedback = Object.fromEntries(sites.map((site) => [site, [0, 0]])) as World["feedback"];
-  const world = stubs(on, { sites, feedback });
+/** `n` sites, each with no feedback. */
+const manySites = (n: number) => {
+  const sites = Array.from({ length: n }, (_, i) => `site-${i}`);
+  return {
+    sites,
+    feedback: Object.fromEntries(sites.map((site) => [site, [0, 0]])) as World["feedback"],
+  };
+};
+const siteListCalls = (world: World) =>
+  world.augurCalls.filter((call) => call.startsWith("agrInfo.sites.list")).length;
+
+test("the site list is read a page of 1,000 at a time, on to an empty page", async ($, on) => {
+  const world = stubs(on, manySites(1001));
   expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
-  expect(world.augurCalls.filter((call) => call.startsWith("agrInfo.sites.list")).length).toBe(2);
+  // 1,000, then 1, then the empty page that ends it
+  expect(siteListCalls(world)).toBe(3);
   expect(feedbackFile(world).sites.length).toBe(1001);
 });
 
-test("a site's feedback list is read a page of 1,000 at a time until a page is not full (GH #91)", async ($, on) => {
-  // 1,000 new reports and one reviewed: two pages of agrInt's list, one of agrSite's
+test("a route that answers fewer rows than asked is still read to its end (augur-formal UtilsPages)", async ($, on) => {
+  // The old rule stopped on the first short page and lost the 301st site on
+  const world = stubs(on, { ...manySites(1001), augurMax: 300 });
+  expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
+  // 300, 300, 300, 101, then the empty page; each offset past the rows read, never page × 1,000
+  expect(siteListCalls(world)).toBe(5);
+  expect(feedbackFile(world).sites.map((s) => s.siteId)).toEqual(manySites(1001).sites);
+});
+
+test("a site list that ignores offset stops at the cap of 50 calls, and feedback is not read", async ($, on) => {
+  const world = stubs(on, { ignoresOffset: ["agrInfo.sites.list"] });
+  expect((await $.command.run(work("sync"))).text).toBe(
+    "Work sync: synced; feedback not read (site list: more than 50 pages; stopped at the cap)",
+  );
+  expect(siteListCalls(world)).toBe(50);
+  expect(world.writes.has("/p/tmp/work-feedback.json")).toBe(false);
+});
+
+test("a feedback list that ignores offset stops at the cap, and its site is skipped and named", async ($, on) => {
+  const world = stubs(on, { ignoresOffset: ["agrInt.feedback.list"] });
+  expect((await $.command.run(work("sync"))).text).toBe(
+    "Work sync: synced; feedback: 1 site not read (site-a)",
+  );
+  expect(world.augurCalls.filter((call) => call === "agrInt.feedback.list@site-a").length).toBe(50);
+  // A capped list may be missing reports: its site shows no count lower than its real one
+  expect(feedbackFile(world).sites).toEqual([{ siteId: "site-b", count: 0 }]);
+  expect(feedbackFile(world).skipped).toEqual(["site-a"]);
+});
+
+test("a site's feedback list is read a page of 1,000 at a time, on to an empty page (GH #91)", async ($, on) => {
+  // 1,000 new reports and one reviewed: two pages of agrInt's list and the empty one; agrSite's
+  // list is empty, so one call
   const world = stubs(on, { sites: ["site-a"], feedback: { "site-a": [1000, 0] } });
   expect((await $.command.run(work("sync"))).text).toBe("Work sync: synced");
   expect(world.augurCalls).toEqual([
     "agrInfo.sites.list@augur_info",
+    "agrInfo.sites.list@augur_info",
+    "agrInt.feedback.list@site-a",
     "agrInt.feedback.list@site-a",
     "agrInt.feedback.list@site-a",
     "agrSite.feedback.list@site-a",

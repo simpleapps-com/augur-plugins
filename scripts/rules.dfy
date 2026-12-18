@@ -3,6 +3,10 @@
 
 datatype Budget = fits | near | over
 
+datatype FmField = FmField(key: string, value: string)
+
+datatype SharedBlock = SharedBlock(name: string, body: string)
+
 function isDigitCode(c: int): bool
 {
   ((c >= 48) && (c <= 57))
@@ -143,6 +147,207 @@ function budgetOf(words: nat): Budget
       Budget.fits
 }
 
+function isWhiteUnit(c: int): bool
+{
+  (isLowWhite(c) || isHighWhite(c))
+}
+
+function isLowWhite(c: int): bool
+{
+  ((((c >= 9) && (c <= 13)) || (c == 32)) || (c == 160))
+}
+
+function isHighWhite(c: int): bool
+{
+  ((((((((c == 5760) || ((c >= 8192) && (c <= 8202))) || (c == 8232)) || (c == 8233)) || (c == 8239)) || (c == 8287)) || (c == 12288)) || (c == 65279))
+}
+
+function wordCount(text: string): int
+{
+  wordsFrom(text, 0, false)
+}
+
+function claudeMdFit(lines: nat): Budget
+  requires (lines >= 0)
+{
+  if (lines > 200) then
+    Budget.over
+  else
+    if (lines > 180) then
+      Budget.near
+    else
+      Budget.fits
+}
+
+function isAdded(line: string, generated: seq<string>): bool
+{
+  !(holdsLine(generated, line, 0))
+}
+
+function isNotWhiteUnit(c: int): bool
+{
+  !(isWhiteUnit(c))
+}
+
+function listedFile(line: string): string
+{
+  var start := scanEnd(line, 0, isWhiteUnit);
+  var end := scanEnd(line, start, isNotWhiteUnit);
+  line[start..end]
+}
+
+function isKeyCode(c: int): bool
+{
+  (((((c >= 65) && (c <= 90)) || ((c >= 97) && (c <= 122))) || (c == 95)) || (c == 45))
+}
+
+function isNotLineEnd(c: int): bool
+{
+  ((((c != 10) && (c != 13)) && (c != 8232)) && (c != 8233))
+}
+
+function isQuoteCode(c: int): bool
+{
+  ((c == 34) || (c == 39))
+}
+
+function frontmatterEnd(text: string): int
+{
+  if ((|text| < 4) || (text[0..4] != "---\u000A")) then
+    -1
+  else
+    indexFrom(text, "\u000A---", 4)
+}
+
+function fieldColon(line: string): int
+{
+  var k := scanEnd(line, 0, isKeyCode);
+  if (((k == 0) || (k == |line|)) || ((line[k] as int) != 58)) then
+    -1
+  else
+    var a := scanEnd(line, (k + 1), isWhiteUnit);
+    if (scanEnd(line, a, isNotLineEnd) == |line|) then
+      k
+    else
+      -1
+}
+
+function stripQuotes(v: string): string
+{
+  var a := (if ((|v| > 0) && isQuoteCode((v[0] as int))) then 1 else 0);
+  var b := (if ((|v| > a) && isQuoteCode((v[(|v| - 1)] as int))) then (|v| - 1) else |v|);
+  v[a..b]
+}
+
+function trimWhite(s: string): string
+{
+  var a := scanEnd(s, 0, isWhiteUnit);
+  s[a..trimEndFrom(s, |s|, a)]
+}
+
+function fieldAt(line: string, k: nat): FmField
+  requires (k < |line|)
+{
+  var a := scanEnd(line, (k + 1), isWhiteUnit);
+  FmField(line[0..k], trimWhite(stripQuotes(line[a..|line|])))
+}
+
+function frontmatterFields(text: string): seq<FmField>
+{
+  var end := frontmatterEnd(text);
+  if (end < 0) then
+    []
+  else
+    fieldsFrom(text[4..end], 0)
+}
+
+function isPathCode(c: int): bool
+{
+  ((c != 34) && !(isWhiteUnit(c)))
+}
+
+function hookFiles(text: string): seq<string>
+{
+  hookFilesFrom(text, 0)
+}
+
+function proseOf(text: string): string
+{
+  noInlineFrom(noFencesFrom(text, 0), 0)
+}
+
+function refEnd(s: string, i: nat): int
+  requires (i < |s|)
+{
+  if (((i + 7) > |s|) || (s[i..(i + 6)] != "Skill(")) then
+    -1
+  else
+    if (((s[(i + 6)] as int) != 34) && ((s[(i + 6)] as int) != 39)) then
+      -1
+    else
+      var k := quoteEnd(s, (i + 7));
+      if (((k > (i + 7)) && ((k + 1) < |s|)) && ((s[(k + 1)] as int) == 41)) then
+        k
+      else
+        -1
+}
+
+function skillRefs(text: string): seq<string>
+{
+  var prose := proseOf(text);
+  skillRefsFrom(prose, 0)
+}
+
+function skillNameOf(ref: string): string
+{
+  var c := indexFrom(ref, ":", 0);
+  if (c < 0) then
+    ref
+  else
+    var d := indexFrom(ref, ":", (c + 1));
+    if (d < 0) then
+      ref[(c + 1)..|ref|]
+    else
+      ref[(c + 1)..d]
+}
+
+function openEnd(s: string, i: nat): int
+  requires (i < |s|)
+{
+  if (((i + 12) > |s|) || (s[i..(i + 12)] != "<!-- shared:")) then
+    -1
+  else
+    var n := sharedNameEnd(s, (i + 12));
+    if (((n > (i + 12)) && ((n + 4) <= |s|)) && (s[n..(n + 4)] == " -->")) then
+      n
+    else
+      -1
+}
+
+function sharedBlocks(text: string): seq<SharedBlock>
+{
+  sharedFrom(text, 0)
+}
+
+function markerEnd(s: string, i: nat): int
+  requires (i < |s|)
+{
+  if (((i + 4) > |s|) || (s[i..(i + 4)] != "<!--")) then
+    -1
+  else
+    var j := spaceEnd(s, (i + 4));
+    var k := (if ((j < |s|) && ((s[j] as int) == 47)) then (j + 1) else j);
+    if (((k + 7) <= |s|) && (s[k..(k + 7)] == "shared:")) then
+      (k + 7)
+    else
+      -1
+}
+
+function sharedMarkers(text: string): int
+{
+  markerCountFrom(text, 0)
+}
+
 function isAugurUrl(u: string): bool
 {
   if ((|u| < 8) || (u[0..8] != "https://")) then
@@ -177,8 +382,52 @@ function isLspCommand(c: string): bool
   ((|c| > 0) && (((c[0] as int) == 47) || (scanEnd(c, 0, isNonSpaceCode) == |c|)))
 }
 
+function isWordCode(c: int): bool
+{
+  (((((c >= 65) && (c <= 90)) || isLowerCode(c)) || isDigitCode(c)) || (c == 95))
+}
+
+lemma isWordCode_ensures(c: int)
+  ensures (isWordCode(c) <==> (((((c >= 65) && (c <= 90)) || ((c >= 97) && (c <= 122))) || ((c >= 48) && (c <= 57))) || (c == 95)))
+{
+}
+
+function wordAt(s: string, w: string, i: nat): bool
+  requires (i >= 0)
+{
+  (((((i + |w|) <= |s|) && (s[i..(i + |w|)] == w)) && ((i == 0) || !(isWordCode((s[(i - 1)] as int))))) && (((i + |w|) == |s|) || !(isWordCode((s[(i + |w|)] as int)))))
+}
+
+function charLiteralAt(s: string, i: nat): int
+  requires (i < |s|)
+{
+  if ((s[i] as int) != 39) then
+    0
+  else
+    if ((((i + 2) < |s|) && ((s[(i + 1)] as int) != 92)) && ((s[(i + 2)] as int) == 39)) then
+      3
+    else
+      if ((((i + 3) < |s|) && ((s[(i + 1)] as int) == 92)) && ((s[(i + 3)] as int) == 39)) then
+        4
+      else
+        0
+}
+
+function commentAt(s: string, i: nat): bool
+  requires (i < |s|)
+{
+  ((((s[i] as int) == 47) && ((i + 1) < |s|)) && ((s[(i + 1)] as int) == 47))
+}
+
+function escapesProof(line: string): bool
+{
+  var code := codeFrom(line, 0, false);
+  ((((wordFrom(code, "assume", 0) || wordFrom(code, "expect", 0)) || occursFrom(code, "{:axiom}", 0)) || occursFrom(code, "{:verify false}", 0)) || occursFrom(code, "{:trusted}", 0))
+}
+
 function scanEnd_fun_spec(s: string, i: nat, ok: (int) -> bool): int
   requires (i <= |s|)
+  ensures i <= scanEnd_fun_spec(s, i, ok) <= |s|
   decreases |s| - i
 {
   // What the loop computes: the first index from i whose code unit fails ok, or the end.
@@ -226,4 +475,622 @@ by method {
     j := (j + 1);
   }
   return ((j + |w|) <= |s|);
+}
+
+function wordsFrom_fun_spec(s: string, i: nat, inWord: bool): int
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: one for each code unit that starts a run of non-whitespace.
+  if i == |s| then 0
+  else if isWhiteUnit(s[i] as int) then wordsFrom_fun_spec(s, i + 1, false)
+  else (if inWord then 0 else 1) + wordsFrom_fun_spec(s, i + 1, true)
+}
+
+function wordsFrom(s: string, i: nat, inWord: bool): int
+  requires (i <= |s|)
+{
+  wordsFrom_fun_spec(s, i, inWord)
+}
+by method {
+  var j := i;
+  var within := inWord;
+  var count := 0;
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant (count >= 0)
+    invariant count + wordsFrom_fun_spec(s, j, within) == wordsFrom_fun_spec(s, i, inWord)
+    decreases (|s| - j)
+  {
+    var i_t0 := isWhiteUnit((s[j] as int));
+    if i_t0 {
+      within := false;
+    } else {
+      if !(within) {
+        count := (count + 1);
+      }
+      within := true;
+    }
+    j := (j + 1);
+  }
+  return count;
+}
+
+function holdsLine_fun_spec(lines: seq<string>, x: string, i: nat): bool
+  decreases |lines| - i
+{
+  // What the loop computes: x at i, or at a later index.
+  if i >= |lines| then false else lines[i] == x || holdsLine_fun_spec(lines, x, i + 1)
+}
+
+function holdsLine(lines: seq<string>, x: string, i: nat): bool
+{
+  holdsLine_fun_spec(lines, x, i)
+}
+by method {
+  var j := i;
+  while ((j < |lines|) && (lines[j] != x))
+    invariant (i <= j)
+    invariant holdsLine_fun_spec(lines, x, j) == holdsLine_fun_spec(lines, x, i)
+    decreases (|lines| - j)
+  {
+    j := (j + 1);
+  }
+  return (j < |lines|);
+}
+
+function trimEndFrom_fun_spec(s: string, j: nat, lo: nat): int
+  requires (lo <= j)
+  requires (j <= |s|)
+  ensures lo <= trimEndFrom_fun_spec(s, j, lo) <= j
+  decreases j
+{
+  // What the loop computes: down from j, past the whitespace, no lower than lo.
+  if j > lo && isWhiteUnit(s[j - 1] as int) then trimEndFrom_fun_spec(s, j - 1, lo) else j
+}
+
+function trimEndFrom(s: string, j: nat, lo: nat): int
+  requires (lo <= j)
+  requires (j <= |s|)
+{
+  trimEndFrom_fun_spec(s, j, lo)
+}
+by method {
+  var k := j;
+  while ((k > lo) && isWhiteUnit((s[(k - 1)] as int)))
+    invariant (lo <= k)
+    invariant (k <= j)
+    invariant trimEndFrom_fun_spec(s, k, lo) == trimEndFrom_fun_spec(s, j, lo)
+    decreases k
+  {
+    k := (k - 1);
+  }
+  return k;
+}
+
+function codeIndexFrom_fun_spec(s: string, c: int, i: nat): int
+  ensures codeIndexFrom_fun_spec(s, c, i) == -1 || i <= codeIndexFrom_fun_spec(s, c, i) < |s|
+  decreases |s| - i
+{
+  // What the loop computes: the first index from i holding c, or -1.
+  if i >= |s| then -1 else if (s[i] as int) == c then i else codeIndexFrom_fun_spec(s, c, i + 1)
+}
+
+function codeIndexFrom(s: string, c: int, i: nat): int
+{
+  codeIndexFrom_fun_spec(s, c, i)
+}
+by method {
+  var j := i;
+  while ((j < |s|) && ((s[j] as int) != c))
+    invariant (i <= j)
+    invariant codeIndexFrom_fun_spec(s, c, j) == codeIndexFrom_fun_spec(s, c, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return (if (j < |s|) then j else -1);
+}
+
+function fieldsFrom_fun_spec(body: string, i: nat): seq<FmField>
+  requires (i <= (|body| + 1))
+  decreases |body| + 1 - i
+{
+  // What the loop computes: each line from i, to the next "\n" or the end, that is a field.
+  if i == |body| + 1 then []
+  else
+    var k := codeIndexFrom(body, 10, i);
+    var end := if k < 0 then |body| else k;
+    var line := body[i..end];
+    (if fieldColon(line) >= 0 then [fieldAt(line, fieldColon(line))] else [])
+    + fieldsFrom_fun_spec(body, end + 1)
+}
+
+function fieldsFrom(body: string, i: nat): seq<FmField>
+  requires (i <= (|body| + 1))
+{
+  fieldsFrom_fun_spec(body, i)
+}
+by method {
+  var j := i;
+  var out: seq<FmField> := [];
+  while (j <= |body|)
+    invariant (i <= j)
+    invariant (j <= (|body| + 1))
+    invariant out + fieldsFrom_fun_spec(body, j) == fieldsFrom_fun_spec(body, i)
+    decreases ((|body| + 1) - j)
+  {
+    var i_t1 := codeIndexFrom(body, 10, j);
+    var k := i_t1;
+    var end := (if (k < 0) then |body| else k);
+    var line := body[j..end];
+    var i_t2 := fieldColon(line);
+    var c := i_t2;
+    if (c >= 0) {
+      var i_t3 := fieldAt(line, c);
+      out := (out + [i_t3]);
+    }
+    j := (end + 1);
+  }
+  return out;
+}
+
+function hookFilesFrom_fun_spec(s: string, i: nat): seq<string>
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: each path after "${CLAUDE_PLUGIN_ROOT}/", left to right.
+  if i == |s| then []
+  else
+    var start := i + 22;
+    var e := if start <= |s| && s[i..start] == "${CLAUDE_PLUGIN_ROOT}/" then scanEnd(s, start, isPathCode) else start;
+    if e > start then [s[start..e]] + hookFilesFrom_fun_spec(s, e) else hookFilesFrom_fun_spec(s, i + 1)
+}
+
+function hookFilesFrom(s: string, i: nat): seq<string>
+  requires (i <= |s|)
+{
+  hookFilesFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var out: seq<string> := [];
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant out + hookFilesFrom_fun_spec(s, j) == hookFilesFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var start := (j + 22);
+    var i_branch0: int := *;
+    if ((start <= |s|) && (s[j..start] == "${CLAUDE_PLUGIN_ROOT}/")) {
+      var i_t4 := scanEnd(s, start, isPathCode);
+      i_branch0 := i_t4;
+    } else {
+      i_branch0 := start;
+    }
+    var e := i_branch0;
+    if (e > start) {
+      out := (out + [s[start..e]]);
+      j := e;
+    } else {
+      j := (j + 1);
+    }
+  }
+  return out;
+}
+
+function indexFrom_fun_spec(s: string, w: string, i: nat): int
+  ensures indexFrom_fun_spec(s, w, i) == -1 ||
+    (i <= indexFrom_fun_spec(s, w, i) && indexFrom_fun_spec(s, w, i) + |w| <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: the first index from i where w occurs, or -1.
+  if i + |w| > |s| then -1 else if s[i..i + |w|] == w then i else indexFrom_fun_spec(s, w, i + 1)
+}
+
+function indexFrom(s: string, w: string, i: nat): int
+{
+  indexFrom_fun_spec(s, w, i)
+}
+by method {
+  var j := i;
+  while (((j + |w|) <= |s|) && (s[j..(j + |w|)] != w))
+    invariant (i <= j)
+    invariant indexFrom_fun_spec(s, w, j) == indexFrom_fun_spec(s, w, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return (if ((j + |w|) <= |s|) then j else -1);
+}
+
+function noFencesFrom_fun_spec(s: string, i: nat): string
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: each fenced block, "```" to the next "```", left out.
+  if i == |s| then ""
+  else if i + 3 <= |s| && s[i..i + 3] == "```" && indexFrom(s, "```", i + 3) >= 0 then
+    noFencesFrom_fun_spec(s, indexFrom(s, "```", i + 3) + 3)
+  else s[i..i + 1] + noFencesFrom_fun_spec(s, i + 1)
+}
+
+function noFencesFrom(s: string, i: nat): string
+  requires (i <= |s|)
+{
+  noFencesFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var out := "";
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant out + noFencesFrom_fun_spec(s, j) == noFencesFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var i_branch1: int := *;
+    if (((j + 3) <= |s|) && (s[j..(j + 3)] == "```")) {
+      var i_t5 := indexFrom(s, "```", (j + 3));
+      i_branch1 := i_t5;
+    } else {
+      i_branch1 := -1;
+    }
+    var end := i_branch1;
+    if (end >= 0) {
+      j := (end + 3);
+    } else {
+      out := (out + s[j..(j + 1)]);
+      j := (j + 1);
+    }
+  }
+  return out;
+}
+
+function noInlineFrom_fun_spec(s: string, i: nat): string
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: each inline span, "`" to the next "`", left out.
+  if i == |s| then ""
+  else if (s[i] as int) == 96 && indexFrom(s, "`", i + 1) >= 0 then
+    noInlineFrom_fun_spec(s, indexFrom(s, "`", i + 1) + 1)
+  else s[i..i + 1] + noInlineFrom_fun_spec(s, i + 1)
+}
+
+function noInlineFrom(s: string, i: nat): string
+  requires (i <= |s|)
+{
+  noInlineFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var out := "";
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant out + noInlineFrom_fun_spec(s, j) == noInlineFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var i_branch2: int := *;
+    if ((s[j] as int) == 96) {
+      var i_t6 := indexFrom(s, "`", (j + 1));
+      i_branch2 := i_t6;
+    } else {
+      i_branch2 := -1;
+    }
+    var end := i_branch2;
+    if (end >= 0) {
+      j := (end + 1);
+    } else {
+      out := (out + s[j..(j + 1)]);
+      j := (j + 1);
+    }
+  }
+  return out;
+}
+
+function quoteEnd_fun_spec(s: string, i: nat): int
+  requires (i <= |s|)
+  ensures i <= quoteEnd_fun_spec(s, i) <= |s|
+  decreases |s| - i
+{
+  // What the loop computes: the first quote from i, or the end.
+  if i < |s| && (s[i] as int) != 34 && (s[i] as int) != 39 then quoteEnd_fun_spec(s, i + 1) else i
+}
+
+function quoteEnd(s: string, i: nat): int
+  requires (i <= |s|)
+{
+  quoteEnd_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  while (((j < |s|) && ((s[j] as int) != 34)) && ((s[j] as int) != 39))
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant quoteEnd_fun_spec(s, j) == quoteEnd_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return j;
+}
+
+function skillRefsFrom_fun_spec(s: string, i: nat): seq<string>
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: each reference's text, left to right, never overlapping.
+  if i == |s| then []
+  else if refEnd(s, i) >= 0 then [s[i + 7..refEnd(s, i)]] + skillRefsFrom_fun_spec(s, refEnd(s, i) + 2)
+  else skillRefsFrom_fun_spec(s, i + 1)
+}
+
+function skillRefsFrom(s: string, i: nat): seq<string>
+  requires (i <= |s|)
+{
+  skillRefsFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var out: seq<string> := [];
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant out + skillRefsFrom_fun_spec(s, j) == skillRefsFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var i_t7 := refEnd(s, j);
+    var end := i_t7;
+    if (end >= 0) {
+      out := (out + [s[(j + 7)..end]]);
+      j := (end + 2);
+    } else {
+      j := (j + 1);
+    }
+  }
+  return out;
+}
+
+function sharedNameEnd_fun_spec(s: string, i: nat): int
+  requires (i <= |s|)
+  ensures i <= sharedNameEnd_fun_spec(s, i) <= |s|
+  decreases |s| - i
+{
+  // What the loop computes: the end of the run of a-z and - from i.
+  if i < |s| && ((97 <= (s[i] as int) <= 122) || (s[i] as int) == 45) then sharedNameEnd_fun_spec(s, i + 1)
+  else i
+}
+
+function sharedNameEnd(s: string, i: nat): int
+  requires (i <= |s|)
+{
+  sharedNameEnd_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  while ((j < |s|) && ((((s[j] as int) >= 97) && ((s[j] as int) <= 122)) || ((s[j] as int) == 45)))
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant sharedNameEnd_fun_spec(s, j) == sharedNameEnd_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return j;
+}
+
+function sharedFrom_fun_spec(s: string, i: nat): seq<SharedBlock>
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: each block from i on, left to right, never overlapping.
+  if i == |s| then []
+  else if openEnd(s, i) < 0 then sharedFrom_fun_spec(s, i + 1)
+  else
+    var n := openEnd(s, i);
+    var name := s[i + 12..n];
+    var close := indexFrom(s, "<!-- /shared:" + name + " -->", n + 4);
+    if close < 0 then sharedFrom_fun_spec(s, i + 1)
+    else [SharedBlock(name, s[n + 4..close])] + sharedFrom_fun_spec(s, close + 13 + |name| + 4)
+}
+
+function sharedFrom(s: string, i: nat): seq<SharedBlock>
+  requires (i <= |s|)
+{
+  sharedFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var out: seq<SharedBlock> := [];
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant out + sharedFrom_fun_spec(s, j) == sharedFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var i_t8 := openEnd(s, j);
+    var n := i_t8;
+    var name := (if (n >= 0) then s[(j + 12)..n] else "");
+    var i_branch3: int := *;
+    if (n >= 0) {
+      var i_t9 := indexFrom(s, (("<!-- /shared:" + name) + " -->"), (n + 4));
+      i_branch3 := i_t9;
+    } else {
+      i_branch3 := -1;
+    }
+    var close := i_branch3;
+    if (close >= 0) {
+      out := (out + [SharedBlock(name, s[(n + 4)..close])]);
+      j := (((close + 13) + |name|) + 4);
+    } else {
+      j := (j + 1);
+    }
+  }
+  return out;
+}
+
+function spaceEnd_fun_spec(s: string, i: nat): int
+  requires (i <= |s|)
+  ensures i <= spaceEnd_fun_spec(s, i) <= |s|
+  decreases |s| - i
+{
+  // What the loop computes: the end of the run of whitespace from i.
+  if i < |s| && isWhiteUnit(s[i] as int) then spaceEnd_fun_spec(s, i + 1) else i
+}
+
+function spaceEnd(s: string, i: nat): int
+  requires (i <= |s|)
+{
+  spaceEnd_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  while ((j < |s|) && isWhiteUnit((s[j] as int)))
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant spaceEnd_fun_spec(s, j) == spaceEnd_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return j;
+}
+
+function markerCountFrom_fun_spec(s: string, i: nat): int
+  requires (i <= |s|)
+  decreases |s| - i
+{
+  // What the loop computes: the markers from i on, each counted once.
+  if i == |s| then 0
+  else if markerEnd(s, i) < 0 then markerCountFrom_fun_spec(s, i + 1)
+  else 1 + markerCountFrom_fun_spec(s, markerEnd(s, i))
+}
+
+function markerCountFrom(s: string, i: nat): int
+  requires (i <= |s|)
+{
+  markerCountFrom_fun_spec(s, i)
+}
+by method {
+  var j := i;
+  var count := 0;
+  while (j < |s|)
+    invariant (i <= j)
+    invariant (j <= |s|)
+    invariant (count >= 0)
+    invariant count + markerCountFrom_fun_spec(s, j) == markerCountFrom_fun_spec(s, i)
+    decreases (|s| - j)
+  {
+    var i_t10 := markerEnd(s, j);
+    var e := i_t10;
+    if (e >= 0) {
+      count := (count + 1);
+      j := e;
+    } else {
+      j := (j + 1);
+    }
+  }
+  return count;
+}
+
+function wordFrom_fun_spec(s: string, w: string, i: nat): bool
+  requires (i >= 0)
+  decreases |s| - i
+{
+  // What the loop computes: w standing alone at i, or at a later index.
+  if i + |w| > |s| then false else wordAt(s, w, i) || wordFrom_fun_spec(s, w, i + 1)
+}
+
+function wordFrom(s: string, w: string, i: nat): bool
+  requires (i >= 0)
+{
+  wordFrom_fun_spec(s, w, i)
+}
+by method {
+  var j := i;
+  while (((j + |w|) <= |s|) && !(wordAt(s, w, j)))
+    invariant (i <= j)
+    invariant wordFrom_fun_spec(s, w, j) == wordFrom_fun_spec(s, w, i)
+    decreases (|s| - j)
+  {
+    j := (j + 1);
+  }
+  return ((j + |w|) <= |s|);
+}
+
+function codeFrom_fun_spec(s: string, i: nat, inString: bool): string
+  requires (i >= 0)
+  decreases |s| - i
+{
+  // What the loop computes: the code part from i on, one step per code unit or literal.
+  if i >= |s| then ""
+  else if inString then
+    if s[i] as int == 92 then (if i + 1 < |s| then "  " else " ") + codeFrom_fun_spec(s, i + 2, true)
+    else if s[i] as int == 34 then "\"" + codeFrom_fun_spec(s, i + 1, false)
+    else " " + codeFrom_fun_spec(s, i + 1, true)
+  else if s[i] as int == 47 && i + 1 < |s| && s[i + 1] as int == 47 then ""
+  else if s[i] as int == 34 then "\"" + codeFrom_fun_spec(s, i + 1, true)
+  else if charLiteralAt(s, i) == 3 then "   " + codeFrom_fun_spec(s, i + 3, false)
+  else if charLiteralAt(s, i) == 4 then "    " + codeFrom_fun_spec(s, i + 4, false)
+  else s[i..i + 1] + codeFrom_fun_spec(s, i + 1, false)
+}
+
+function codeFrom(s: string, i: nat, inString: bool): string
+  requires (i >= 0)
+{
+  codeFrom_fun_spec(s, i, inString)
+}
+by method {
+  var j := i;
+  var quoted := inString;
+  var code := "";
+  while (j < |s|)
+    invariant (i <= j)
+    invariant code + codeFrom_fun_spec(s, j, quoted) == codeFrom_fun_spec(s, i, inString)
+    decreases (|s| - j)
+  {
+    var c := (s[j] as int);
+    if quoted {
+      if (c == 92) {
+        code := (code + (if ((j + 1) < |s|) then "  " else " "));
+        j := (j + 2);
+      } else if (c == 34) {
+        code := (code + "\"");
+        quoted := false;
+        j := (j + 1);
+      } else {
+        code := (code + " ");
+        j := (j + 1);
+      }
+    } else {
+      var i_t11 := commentAt(s, j);
+      if i_t11 {
+        j := |s|;
+      } else if (c == 34) {
+        code := (code + "\"");
+        quoted := true;
+        j := (j + 1);
+      } else {
+        var i_t12 := charLiteralAt(s, j);
+        if (i_t12 == 3) {
+          code := (code + "   ");
+          j := (j + 3);
+        } else {
+          var i_t13 := charLiteralAt(s, j);
+          if (i_t13 == 4) {
+            code := (code + "    ");
+            j := (j + 4);
+          } else {
+            code := (code + s[j..(j + 1)]);
+            j := (j + 1);
+          }
+        }
+      }
+    }
+  }
+  return code;
 }

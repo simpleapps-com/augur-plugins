@@ -4,12 +4,15 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  decimalValue,
   followKind,
+  followStep,
   isHubFor,
   isPruned,
   isRootItem,
   lower,
   movedAway,
+  numberText,
   parseGithubId,
   todoProject,
 } from "../work-rules.ts";
@@ -120,7 +123,8 @@ function fetchIssue(api: Api, path: string): GitHubRecord | null {
   }
 }
 
-/** A followed issue that is not pulled, noted in the report: unread, moved away, or closed. */
+/** A followed issue that is not pulled, noted in the report: unread (its item kept), moved away,
+    or closed (its item dropped); proved followStep. */
 function skipReason(
   state: State,
   id: string,
@@ -128,21 +132,19 @@ function skipReason(
   issue: GitHubRecord | null,
   report: FollowReport,
 ): boolean {
-  if (!issue) {
-    report.failed.push(id);
-    return true;
-  }
-  if (movedAway(String(issue.html_url ?? ""), state.org, repo)) {
-    report.moved.push(`${id} -> ${issue.html_url}`);
+  const step = followStep(
+    issue !== null,
+    issue !== null && movedAway(String(issue.html_url ?? ""), state.org, repo),
+    issue?.state === "open",
+  );
+  if (step === "kept") return false;
+  if (step === "failed") report.failed.push(id);
+  else {
+    if (step === "moved") report.moved.push(`${id} -> ${issue?.html_url}`);
+    else report.closed.push(id);
     dropItem(state, id, report);
-    return true;
   }
-  if (issue.state !== "open") {
-    report.closed.push(id);
-    dropItem(state, id, report);
-    return true;
-  }
-  return false;
+  return true;
 }
 
 function pullFollowed(
@@ -190,7 +192,11 @@ function visit(state: State, edge: Edge, api: Api, report: FollowReport): boolea
     return false;
   }
   if (kind === "owned") return state.items.has(edge.to);
-  return pullFollowed(state, edge.to, ref.repo, Number(ref.digits), api, report);
+  // The issue number, leading zeros dropped (proved numberText, decimalValue); past 15 significant
+  // digits no issue has one, so nothing is fetched
+  const number = decimalValue(numberText(ref.digits));
+  if (number < 0) return false;
+  return pullFollowed(state, edge.to, ref.repo, number, api, report);
 }
 
 function prune(state: State, visited: Set<string>, report: FollowReport): void {

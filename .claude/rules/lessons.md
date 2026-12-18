@@ -12,11 +12,23 @@ Load Skill("rules") and run `/rules lessons` to review, consolidate and promote 
 
 ## Shell
 
-- MUST read a file with the Read tool and change it with Edit or Write, never `sed` in any form, even where `bash-simplicity.md` allows it; a `grep` MUST be one plain literal pattern, with no `\|` alternation chains, `-E` groups or escaped backticks: to find several things in one file, Read the file. Anchor: 2026-12-10, #91, a four-expression `sed -i` renaming a Dafny predicate (the user: "sed is denied"), then a `grep` with eight `\|` alternatives and escaped backticks to find lines in a WIP (the user: "if you keep doing crazy commadn liek that I'm goign to deniy grep too").
+- MUST read a file with the Read tool and change it with Edit or Write, never `sed` in any form, even where `bash-simplicity.md` or the auto-mode guidance allows it; every `grep`, a read-only one included, MUST be one plain literal pattern, with no `\|` alternation (not even two names), `-E` groups or escaped backticks: to find several names, run one grep per name or Read the file. Repeated 2026-12-17 (augur-formal survey): six greps of two to five `\|` names, caught on self-review. Anchor: 2026-12-10, #91, a four-expression `sed -i` renaming a Dafny predicate (the user: "sed is denied"), then a `grep` with eight `\|` alternatives and escaped backticks to find lines in a WIP (the user: "if you keep doing crazy commadn liek that I'm goign to deniy grep too").
+
+- A shell argument that holds `$` MUST be in single quotes, and a script that rewrites files from its arguments MUST be checked with a search for the expanded text before anything else runs. Anchor: 2026-12-17, adopting augur-formal 2026.12.7, a scratch rewrite passed `"$0|RefId"` in double quotes, zsh expanded `$0` to `/bin/zsh`, and 13 calls in `WorkData.dfy` lost their arguments (restored by hand from an earlier grep).
+
+## Proofs
+
+- After resolving an `lsc regen` merge (`<file>.dfy.merged`), MUST verify the resolved `.dfy` before any other step: the three-way merge can repeat a generated declaration outside the conflict hunks, so clearing the markers is not enough. Anchor: 2026-12-17, adding `followStep`/`importStep` to `work-rules.ts`, the merged file declared `datatype ReportCheck` twice; found only when a later deliberate-break run failed to resolve.
 
 ## Asking
 
+- MUST NOT end a turn, with or without a question, while work that does not need the user is undone, above all after the user said to work on until they are needed; a long session or a large context is not a reason to stop (the context is summarized). Before saying only the user's decisions remain, MUST check each open criterion against the code with a search (for a criterion like "no `Number` or `Date.parse`", the search for them), not against the notes of what was done; sharpened in `work-habits.md`. Anchor: 2026-12-17, after the user said "I prefer you do what you can till you need me", a turn ended on a "mine" question with the model swaps, `cleanup-cli.ts`, `validate.ts`, the status line and `openapi-op-cli.ts` still undone (the user: "you had a long list of things you could be doing, did you do them all?"); later the same day a turn ended with no question and c3-c5, c7, c8 and c10 still open, because the session was long (the user: "Did you stop for a good reason?"); then a turn said everything left needed the user while c10 still had four `Number` calls and a `Date.parse` outside the two files waiting on the user, found only when searched for (the user: "Did you complete everything or stop short?").
+
 - MUST NOT use the AskUserQuestion dialog (multiple-choice "survey" questions); ask in plain text as the last line of the reply, inside the TL;DR, with a recommendation, then stop. Anchor: 2026-11-23, shown the dialog, the user said "NEVER GIVE ME THESE SURVERY ASK ME QUETIONS".
+
+## Choosing
+
+- When options differ in correctness, MUST recommend the most correct one (the rule that holds for every input, the package's proved rule over a local one) and MUST NOT offer a cheaper "good enough" half-measure as the recommendation; a cost such as extra calls is stated, not traded against correctness. Anchor: 2026-12-17, after augur-formal's `UtilsPages` showed the Work pane's short-page paging was a named wrong fix, I recommended adding only a page cap to save one call per list; the user: "I always want the most correct code, we are already trying to achieve less wrong".
 
 ## Folder boundary
 

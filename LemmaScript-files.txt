@@ -2,5 +2,6 @@ scripts/rules.ts
 plugins/simpleapps-work-pane/scripts/pane-rules.ts
 plugins/simpleapps-work-pane/scripts/work-rules.ts
 plugins/augur-build/skills/repo/scripts/cleanup-rules.ts
+plugins/augur-build/skills/augur-services/scripts/openapi-rules.ts
 plugins/simpleapps-statusline/scripts/usage-rules.ts
 plugins/simpleapps-worktrees/scripts/worktree-rules.ts
