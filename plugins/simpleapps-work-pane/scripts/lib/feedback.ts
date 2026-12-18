@@ -9,6 +9,7 @@ import {
   feedbackPrefix,
   feedbackStatus,
   feedbackTitle,
+  importStep,
   isGoneReport,
   matchesFormat,
   orUnknown,
@@ -147,8 +148,8 @@ function placeReport(
 ): void {
   const file = join(dirname(hub.file), "items", `${id}.md`);
   mkdirSync(dirname(file), { recursive: true });
-  if (prior !== undefined && prior !== file) {
-    renameSync(prior, file);
+  if (importStep(false, prior !== undefined, prior === file) === "move") {
+    renameSync(String(prior), file);
     result.moved++;
   }
   const { data, body } = reportItem(r, id, text(hub.data.id));

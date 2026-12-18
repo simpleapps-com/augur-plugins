@@ -49,6 +49,28 @@ lemma BranchStepMatchesModel(dirty: bool, name: string, tip: string, mergedHeads
   DecideMatchesModel(name, tip, mergedHeads, listedMerged, defaultBranch, onBranch);
 }
 
+function ReasonOf(r: Repo.Reason): BranchReason
+{
+  match r
+  case MergedHead => BranchReason.merged_head
+  case ListedMerged => BranchReason.listed_merged
+  case Dirty => BranchReason.dirty
+  case DefaultOrCheckedOut => BranchReason.default_or_checked_out
+  case Unmerged => BranchReason.unmerged
+}
+
+lemma BranchReasonMatchesModel(dirty: bool, name: string, tip: string, mergedHeads: seq<string>, listedMerged: bool, defaultBranch: string, onBranch: string)
+  ensures branchReason(dirty, name, tip, mergedHeads, listedMerged, defaultBranch, onBranch) ==
+          ReasonOf(Repo.ReasonFor(dirty, Repo.Branch(name, tip, mergedHeads, listedMerged), defaultBranch, onBranch))
+{
+  TipIsMergedHeadMatchesModel(mergedHeads, tip);
+}
+
+lemma IsRefNameMatchesModel(s: string)
+  ensures isRefName(s) == Repo.IsRefName(s)
+{
+}
+
 // The whole run: deciding each branch with the branch `endsOn` gives is the model's BranchAction.
 lemma RunMatchesModel(dirty: bool, current: string, defaultBranch: string, currentOpenPr: bool, name: string, tip: string, mergedHeads: seq<string>, listedMerged: bool)
   ensures var s := Repo.Start(dirty, current, defaultBranch, currentOpenPr);

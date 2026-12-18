@@ -3,7 +3,7 @@
 
 datatype Colour = red | green | plain
 
-datatype Pending = not_checked | never_synced | up_to_date | changed
+datatype Pending = not_checked | never_synced | up_to_date | changed | unknown
 
 datatype Outcome = did_not_run | locked | failed | synced
 
@@ -189,7 +189,7 @@ function nextRetries(notLoaded: bool, retries: int): int
       retries
 }
 
-function pendingOf(checked: bool, neverSynced: bool, basecamp: int, github: int): Pending
+function pendingOf(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int, githubKnown: bool, github: int): Pending
 {
   if !(checked) then
     Pending.not_checked
@@ -197,19 +197,22 @@ function pendingOf(checked: bool, neverSynced: bool, basecamp: int, github: int)
     if neverSynced then
       Pending.never_synced
     else
-      if ((basecamp > 0) || (github > 0)) then
+      if ((basecampKnown && (basecamp > 0)) || (githubKnown && (github > 0))) then
         Pending.changed
       else
-        Pending.up_to_date
+        if (!(basecampKnown) || !(githubKnown)) then
+          Pending.unknown
+        else
+          Pending.up_to_date
 }
 
-function hasChanges(checked: bool, neverSynced: bool, basecamp: int, github: int): bool
+function hasChanges(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int, githubKnown: bool, github: int): bool
 {
-  (checked && ((neverSynced || (basecamp > 0)) || (github > 0)))
+  (checked && ((neverSynced || (basecampKnown && (basecamp > 0))) || (githubKnown && (github > 0))))
 }
 
-lemma hasChanges_ensures(checked: bool, neverSynced: bool, basecamp: int, github: int)
-  ensures (hasChanges(checked, neverSynced, basecamp, github) <==> (checked && ((neverSynced || (basecamp > 0)) || (github > 0))))
+lemma hasChanges_ensures(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int, githubKnown: bool, github: int)
+  ensures (hasChanges(checked, neverSynced, basecampKnown, basecamp, githubKnown, github) <==> (checked && ((neverSynced || (basecampKnown && (basecamp > 0))) || (githubKnown && (github > 0)))))
 {
 }
 
@@ -580,13 +583,33 @@ function siteFeedback(intRead: bool, intCount: int, siteRead: bool, siteCount: i
     SiteCount(false, 0)
 }
 
-function readsNextPage(rows: int, limit: int): bool
+function readsOn(pageLength: int, pagesRead: int): bool
 {
-  ((limit > 0) && (rows >= limit))
+  ((pageLength > 0) && (pagesRead < 50))
 }
 
-lemma readsNextPage_ensures(rows: int, limit: int)
-  ensures (readsNextPage(rows, limit) <==> ((limit > 0) && (rows >= limit)))
+lemma readsOn_ensures(pageLength: int, pagesRead: int)
+  ensures (readsOn(pageLength, pagesRead) <==> ((pageLength > 0) && (pagesRead < 50)))
+{
+}
+
+function nextOffset(offset: int, pageLength: int): int
+{
+  (offset + pageLength)
+}
+
+lemma nextOffset_ensures(offset: int, pageLength: int)
+  ensures (nextOffset(offset, pageLength) == (offset + pageLength))
+{
+}
+
+function listComplete(lastPageLength: int, pagesRead: int): bool
+{
+  !(((lastPageLength > 0) && (pagesRead >= 50)))
+}
+
+lemma listComplete_ensures(lastPageLength: int, pagesRead: int)
+  ensures (listComplete(lastPageLength, pagesRead) <==> !(((lastPageLength > 0) && (pagesRead >= 50))))
 {
 }
 

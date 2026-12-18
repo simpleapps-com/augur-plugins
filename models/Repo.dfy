@@ -125,6 +125,42 @@ module Repo {
   {
   }
 
+  // ---------------------------------------------------------------- why, and safe names
+
+  // Why a branch gets its step, for the report: the same order of tests as StepFor and Decide, so
+  // the words cannot say one thing while the step does another.
+  datatype Reason = MergedHead | ListedMerged | Dirty | DefaultOrCheckedOut | Unmerged
+
+  function ReasonFor(dirty: bool, b: Branch, defaultBranch: string, onBranch: string): Reason
+  {
+    if dirty then Dirty
+    else if b.name == defaultBranch || b.name == onBranch then DefaultOrCheckedOut
+    else if b.tip in b.mergedHeads then MergedHead
+    else if b.listedMerged then ListedMerged
+    else Unmerged
+  }
+
+  // The reason names the step: a merged head is `-D`, a listed merge `-d`, anything else a keep.
+  lemma ReasonMatchesStep(dirty: bool, b: Branch, defaultBranch: string, onBranch: string)
+    ensures StepFor(dirty, b, defaultBranch, onBranch) == ForceDelete <==>
+      ReasonFor(dirty, b, defaultBranch, onBranch) == MergedHead
+    ensures StepFor(dirty, b, defaultBranch, onBranch) == SafeDelete <==>
+      ReasonFor(dirty, b, defaultBranch, onBranch) == ListedMerged
+    ensures StepFor(dirty, b, defaultBranch, onBranch) == Keep <==>
+      ReasonFor(dirty, b, defaultBranch, onBranch) in {Dirty, DefaultOrCheckedOut, Unmerged}
+  {
+  }
+
+  // A branch or commit name the skill may hand to git: non-empty, and never read as an option
+  // (a leading `-` would make git take `-D…` or `--force` as a flag).
+  predicate IsRefName(s: string) { |s| > 0 && s[0] != '-' }
+
+  lemma RefNameExamples()
+    ensures IsRefName("feat/x") && IsRefName("a1b2c3")
+    ensures !IsRefName("") && !IsRefName("-D") && !IsRefName("--force")
+  {
+  }
+
   // ---------------------------------------------------------------- refuted designs, kept so they stay out
 
   // Deleting any branch that has a merged PR, by name, without comparing the tip. Tempting, since

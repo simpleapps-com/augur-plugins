@@ -7,6 +7,14 @@ import {
   checkArgs,
   runOpenapiOp,
 } from "../../plugins/augur-build/skills/augur-services/scripts/openapi-op-cli.ts";
+import {
+  decodeToken,
+  isArrayIndex,
+  isCycle,
+  isLocalRef,
+  isMethodName,
+  isNearPath,
+} from "../../plugins/augur-build/skills/augur-services/scripts/openapi-rules.ts";
 
 const DOC = {
   openapi: "3.1.0",
@@ -22,7 +30,15 @@ const DOC = {
     "/loop": { get: { responses: { "200": { $ref: "#/components/schemas/Node" } } } },
     "/odd": {
       get: {
-        x: [{ $ref: "#/list/1" }, { $ref: "#/list/0/deeper" }, { $ref: "other.json#/a" }],
+        x: [
+          { $ref: "#/list/1" },
+          { $ref: "#/list/0/deeper" },
+          { $ref: "other.json#/a" },
+          { $ref: "#/list/01" },
+          { $ref: "#/list/" },
+          { $ref: "#/list/1e0" },
+          { $ref: "#/list/2" },
+        ],
       },
     },
   },
@@ -87,13 +103,54 @@ test("refs into arrays resolve; refs that lead nowhere, or outside the document,
   assert.deepEqual(run("post", "/items/{id}").body.operation, {
     requestBody: { $ref: "#/components/requestBodies/Missing", unresolved: true },
   });
+  // An array index is RFC 6901's: "01", "" and "1e0" are not indexes (Number read them as 1, 0
+  // and 1), and an index past the end leads nowhere.
   assert.deepEqual(run("get", "/odd").body.operation, {
     x: [
       { found: true },
       { $ref: "#/list/0/deeper", unresolved: true },
       { $ref: "other.json#/a", unresolved: true },
+      { $ref: "#/list/01", unresolved: true },
+      { $ref: "#/list/", unresolved: true },
+      { $ref: "#/list/1e0", unresolved: true },
+      { $ref: "#/list/2", unresolved: true },
     ],
   });
+});
+
+test("decodeToken is the old replaceAll pair on every token of up to 5 of ~, 0, 1, / and a", () => {
+  let level = [""];
+  const tokens = [""];
+  for (let n = 0; n < 5; n++) {
+    level = level.flatMap((t) => [..."~01/a"].map((c) => t + c));
+    tokens.push(...level);
+  }
+  for (const t of tokens)
+    assert.equal(decodeToken(t), t.replaceAll("~1", "/").replaceAll("~0", "~"), t);
+});
+
+test("the other proved rules agree with the code they replaced", () => {
+  for (const k of ["0", "1", "9", "10", "123456789012345", "1234567890123456", "", "00", "01"])
+    assert.equal(isArrayIndex(k), /^(0|[1-9]\d{0,14})$/.test(k), k);
+  for (const k of ["-1", "1e0", " 1", "1.0", "a"]) assert.equal(isArrayIndex(k), false, k);
+  for (const m of ["get", "put", "post", "delete", "options", "head", "patch", "trace"])
+    assert.equal(isMethodName(m), true, m);
+  for (const m of ["GET", "fetch", "", "gets"]) assert.equal(isMethodName(m), false, m);
+  for (const [p, q] of [
+    ["/items", "/item"],
+    ["/item", "/items"],
+    ["/a", "/b"],
+    ["", "/x"],
+    ["/x", ""],
+  ])
+    assert.equal(
+      isNearPath(String(p), String(q)),
+      String(p).includes(String(q)) || String(q).includes(String(p)),
+    );
+  assert.equal(isLocalRef("#/a"), true);
+  for (const r of ["#", "/a", "x#/a", ""]) assert.equal(isLocalRef(r), false, r);
+  assert.equal(isCycle("b", ["a", "b"]), true);
+  assert.equal(isCycle("c", ["a", "b"]), false);
 });
 
 test("a missing path names the paths near it; a missing method names the ones there", () => {

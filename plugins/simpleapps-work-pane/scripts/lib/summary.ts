@@ -21,6 +21,7 @@ import {
   splitSegments,
   tableCell,
   waitsOn,
+  whenMs,
 } from "../work-rules.ts";
 import type { Data } from "./frontmatter.ts";
 import { readYaml, serializeYaml, splitFrontmatter } from "./frontmatter.ts";
@@ -29,12 +30,8 @@ import type { FeedbackCounts } from "./list.ts";
 import { writeList } from "./list.ts";
 import type { Doc } from "./tree.ts";
 import { list, listHubs, listWorkFiles, loadWorkFile, text, workOrg } from "./tree.ts";
+import { localDay } from "./when.ts";
 
-const DAY = 86_400_000;
-
-const day = (when: string) => when.slice(0, 10);
-const daysBetween = (from: string, to: string) =>
-  Math.floor((Date.parse(to) - Date.parse(from)) / DAY);
 const unique = <T>(values: T[]) => [...new Set(values)];
 
 /** Who an item belongs to: its assignees, else its author. */
@@ -67,9 +64,13 @@ function waitingForReply(segments: { author: string; at: string }[], me: Set<str
     .filter((s) => waitsOn(s.author !== "", me.has(s.author), isBotName(s.author)));
   const sinceByPerson = new Map<string, string>();
   for (const segment of after)
-    if (!sinceByPerson.has(segment.author)) sinceByPerson.set(segment.author, day(segment.at));
+    if (!sinceByPerson.has(segment.author)) sinceByPerson.set(segment.author, localDay(segment.at));
   const first = after[0];
-  return { people: [...sinceByPerson.keys()], since: first ? day(first.at) : "", sinceByPerson };
+  return {
+    people: [...sinceByPerson.keys()],
+    since: first ? localDay(first.at) : "",
+    sinceByPerson,
+  };
 }
 
 /** Open items owned by someone else, indexed by the item ids they reference. */
@@ -135,9 +136,9 @@ function describe(item: Doc, root: string, ctx: Ctx): Fact {
       ownedRepo,
       people.some((person) => ctx.me.has(person)),
     ),
-    due: day(text(item.data.due)),
+    due: localDay(text(item.data.due)),
     // The description is always the first segment, so there is a last one
-    touched: day(segments[segments.length - 1]!.at || text(item.data.updated)),
+    touched: localDay(segments[segments.length - 1]!.at || text(item.data.updated)),
     waiting,
     dependents,
     blocked: unique([...waiting.people, ...dependents.flatMap((d) => d.people)]),
@@ -283,7 +284,9 @@ function referenceSections(
       "Due within 7 days.",
       header,
       rows(
-        mine.filter((f) => isDueSoon(f.due, today, daysBetween(today, f.due))).sort(byDate("due")),
+        mine
+          .filter((f) => isDueSoon(f.due, today, whenMs(f.due), whenMs(today)))
+          .sort(byDate("due")),
         (f) => `due ${f.due}`,
       ),
     ),
@@ -300,9 +303,7 @@ function referenceSections(
       "No activity for 30+ days.",
       header,
       rows(
-        mine
-          .filter((f) => isStale(f.touched, daysBetween(f.touched, today)))
-          .sort(byDate("touched")),
+        mine.filter((f) => isStale(whenMs(f.touched), whenMs(today))).sort(byDate("touched")),
         (f) => `last activity ${f.touched}`,
       ),
     ),

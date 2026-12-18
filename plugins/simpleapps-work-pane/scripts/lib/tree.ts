@@ -10,6 +10,7 @@ import {
   orgOf,
   refContext,
   splitSegments,
+  sortTexts,
   withLinks,
 } from "../work-rules.ts";
 import type { Data, Schema } from "./frontmatter.ts";
@@ -139,10 +140,11 @@ export function renderItem(data: Record<string, unknown>, body: string): string 
 
 export function listWorkFiles(root: string): string[] {
   if (!existsSync(root)) return [];
-  return readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((entry) => entry.endsWith(".md") && entry !== CHART_FILE && entry !== LIST_FILE)
-    .map((entry) => join(root, entry))
-    .sort();
+  return sortTexts(
+    readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((entry) => entry.endsWith(".md") && entry !== CHART_FILE && entry !== LIST_FILE)
+      .map((entry) => join(root, entry)),
+  );
 }
 
 export function loadWorkFile(file: string): Doc {
@@ -316,13 +318,14 @@ export function linkWork(root: string, write = true) {
     graph.nodes.push(nodeOf(item));
     graph.edges.push(...edges);
     for (const edge of edges) if (!known.has(edge.to)) missing.add(edge.to);
-    const related = withLinks(derived, links).sort();
+    // In JavaScript's default order, proved (sortTexts), so the same references write the same list
+    const related = sortTexts(withLinks(derived, links));
     if (sameList(related, item.data.related)) continue;
     changed++;
     if (write) writeFileSync(item.file, renderItem({ ...item.data, related }, item.body));
   }
   if (write) writeFileSync(join(root, "graph.json"), `${JSON.stringify(graph, null, 2)}\n`);
-  return { items: items.length, changed, missing: [...missing].sort(), graph };
+  return { items: items.length, changed, missing: sortTexts([...missing]), graph };
 }
 
 export function listHubs(root: string): Doc[] {

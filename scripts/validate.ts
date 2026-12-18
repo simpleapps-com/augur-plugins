@@ -15,14 +15,16 @@
 //   - .lsp.json parses; each server has a binary `command` and an `extensionToLanguage` map, and
 //     no key anywhere holds a secret (a licence key would ship to every installer)
 //   - proofs: every proved file is listed in LemmaScript-files.txt, and no hand-written Dafny
-//     uses assume, {:axiom}, {:verify false}, {:trusted} or expect
+//     uses assume, {:axiom}, {:verify false}, {:trusted} or expect in its code (a comment or a
+//     string or character literal may name them)
 //   - CLAUDE.md under 200 lines
 //   - shared blocks (`<!-- shared:<name> -->` … `<!-- /shared:<name> -->`) in SKILL.md and references/*.md are
 //     closed, and every copy of a name is identical, so safeguards copied between skills cannot drift
 //
-// Rules: wiki/Plugin-Format.md and wiki/Skill-Authoring.md. Every decision about a value is a
-// proved function in `rules.ts` (model: models/Marketplace.dfy); this file only reads files and
-// reports. Run with Node's type stripping: `node scripts/validate.ts`, from the repo root.
+// Rules: wiki/Plugin-Format.md and wiki/Skill-Authoring.md. Decisions about a value are proved
+// functions in `rules.ts` (model: models/Marketplace.dfy); the ones still made here are listed in
+// wiki Proofs, "Not yet proved", until they move there. Run with Node's type stripping:
+// `node scripts/validate.ts`, from the repo root.
 // `validate(root)` is exported for scripts/validate.test.ts.
 
 import { realpathSync } from "node:fs";
@@ -32,27 +34,32 @@ import { pathToFileURL } from "node:url";
 
 import {
   budgetOf,
+  claudeMdFit,
   descriptionFits,
+  escapesProof,
   hasHelpSection,
   hintListsHelp,
   sameDescription,
+  isAdded,
   isCalVer,
+  frontmatterEnd,
+  frontmatterFields,
+  hookFiles,
   isConnectorUrl,
   isLspCommand,
   isReservedName,
   isSecretKey,
   isSkillKey,
   isSkillName,
+  listedFile,
+  sharedBlocks,
+  sharedMarkers,
+  skillNameOf,
+  skillRefs,
+  wordCount,
 } from "./rules.ts";
 
 const CONNECTOR_BANNED = ["headers", "headersHelper", "oauth"];
-
-/** Proof escapes a hand-written line MUST NOT use: each makes Dafny accept what it did not prove. */
-const PROOF_ESCAPES = /\bassume\b|\{:axiom\}|\{:verify false\}|\{:trusted\}|\bexpect\b/;
-
-/** A shared block, and any marker at all (to find markers outside a matched block). */
-const SHARED_BLOCK = /<!-- shared:([a-z-]+) -->([\s\S]*?)<!-- \/shared:\1 -->/g;
-const SHARED_MARKER = /<!--\s*\/?shared:/g;
 
 /** Parsed JSON whose shape is checked field by field. */
 type Json = Record<string, unknown>;
@@ -74,17 +81,12 @@ export interface Result {
   skillCount: number;
 }
 
+/** A file's frontmatter as key and value, the last of a repeated key kept; null without one
+    (proved frontmatterEnd and frontmatterFields). */
 function parseFrontmatter(text: string): Record<string, string> | null {
-  const m = text.match(/^---\n(?<body>[\s\S]*?)\n---/);
-  if (!m?.groups) return null;
+  if (frontmatterEnd(text) < 0) return null;
   const fm: Record<string, string> = {};
-  for (const line of String(m.groups.body).split("\n")) {
-    const kv = line.match(/^(?<key>[a-zA-Z_-]+):\s*(?<value>.*)$/);
-    if (kv?.groups)
-      fm[String(kv.groups.key)] = String(kv.groups.value)
-        .replace(/^["']|["']$/g, "")
-        .trim();
-  }
+  for (const field of frontmatterFields(text)) fm[field.key] = field.value;
   return fm;
 }
 
@@ -258,7 +260,7 @@ async function checkSkill(
     collectShared(run, rel.replace(/SKILL\.md$/, `references/${file}`), refText);
   }
 
-  const words = text.split(/\s+/).filter(Boolean).length;
+  const words = wordCount(text);
   const budget = budgetOf(words);
   if (budget === "over")
     run.errors.push(
@@ -269,13 +271,13 @@ async function checkSkill(
   return true;
 }
 
-/** Record a SKILL.md's shared blocks; every marker MUST belong to a matched block. */
+/** Record a SKILL.md's shared blocks; every marker MUST belong to a matched block (proved
+    sharedBlocks and sharedMarkers). */
 function collectShared(run: Run, rel: string, text: string): void {
-  const blocks = [...text.matchAll(SHARED_BLOCK)];
-  if (blocks.length * 2 !== [...text.matchAll(SHARED_MARKER)].length)
+  const blocks = sharedBlocks(text);
+  if (blocks.length * 2 !== sharedMarkers(text))
     run.errors.push(`Shared-block marker outside a matched block in ${rel}`);
-  for (const match of blocks)
-    run.shared.push({ name: String(match[1]), rel, block: String(match[2]) });
+  for (const b of blocks) run.shared.push({ name: b.name, rel, block: b.body });
 }
 
 /** Every shared block has at least two copies, and every copy matches the first one found. */
@@ -331,18 +333,12 @@ function checkCommand(
   checkSkillRefs(run, text, rel, knownSkills);
 }
 
-/** Every `Skill("X")` in a command's prose names a real skill. */
+/** Every `Skill("X")` in a command's prose names a real skill. Code is left out: fenced blocks and
+    inline spans are illustrative documentation, not operative skill loads (proved skillRefs and
+    skillNameOf: `plugin:skill` names its second part). */
 function checkSkillRefs(run: Run, text: string, rel: string, knownSkills: Set<string>): void {
-  // Strip fenced code blocks and inline code spans before scanning:
-  // those are illustrative documentation, not operative skill loads.
-  const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
-  for (const match of prose.matchAll(/Skill\(["'](?<ref>[^"']+)["']\)/g)) {
-    const ref = String(match.groups?.ref);
-    // `plugin:skill` → `skill` (the second segment); a bare name is the skill itself
-    const [first, second] = ref.split(":");
-    const skillName = String(second ?? first);
-    if (!knownSkills.has(skillName)) run.errors.push(`Unknown Skill("${ref}") in ${rel}`);
-  }
+  for (const ref of skillRefs(text))
+    if (!knownSkills.has(skillNameOf(ref))) run.errors.push(`Unknown Skill("${ref}") in ${rel}`);
 }
 
 async function checkCommands(run: Run, plugins: string[], knownSkills: Set<string>): Promise<void> {
@@ -428,10 +424,9 @@ function checkHooksShape(run: Run, rel: string, text: string): boolean {
   return true;
 }
 
-/** Every `${CLAUDE_PLUGIN_ROOT}/<file>` the hooks run exists in the plugin. */
+/** Every `${CLAUDE_PLUGIN_ROOT}/<file>` the hooks run exists in the plugin (proved hookFiles). */
 async function checkHookFiles(run: Run, plugin: string, rel: string, text: string): Promise<void> {
-  for (const match of text.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/(?<file>[^"\s]+)/g)) {
-    const file = String(match.groups?.file);
+  for (const file of hookFiles(text)) {
     if ((await readText(join(run.pluginsDir, plugin, file))) === null) {
       run.errors.push(`${rel} runs plugins/${plugin}/${file}, which does not exist`);
     }
@@ -484,10 +479,11 @@ function secretKeys(value: unknown): string[] {
   ]);
 }
 
-/** The lines of `text` that `base` lacks: what was added by hand to a generated file. */
+/** The lines of `text` that `base` lacks: what was added by hand to a generated file (proved
+    isAdded). */
 function addedLines(text: string, base: string): string[] {
-  const generated = new Set(base.split("\n"));
-  return text.split("\n").filter((line) => !generated.has(line));
+  const generated = base.split("\n");
+  return text.split("\n").filter((line) => isAdded(line, generated));
 }
 
 /**
@@ -496,10 +492,7 @@ function addedLines(text: string, base: string): string[] {
  */
 async function checkProofs(run: Run, plugins: string[]): Promise<void> {
   const listed = new Set(
-    ((await readText(join(run.root, "LemmaScript-files.txt"))) ?? "")
-      .split("\n")
-      // The first word: the file (split always returns at least one item)
-      .map((line) => String(line.trim().split(/\s+/)[0])),
+    ((await readText(join(run.root, "LemmaScript-files.txt"))) ?? "").split("\n").map(listedFile),
   );
   for (const dir of await scriptDirs(run, plugins)) {
     for (const file of await listDir(join(run.root, dir)))
@@ -543,10 +536,11 @@ async function checkModels(run: Run): Promise<void> {
   }
 }
 
+/** A line escapes the proof when its code, not a comment or a literal, holds a construct Dafny
+    takes on trust (rules.ts `escapesProof`). */
 function checkEscapes(run: Run, rel: string, lines: string[]): void {
   for (const line of lines) {
-    if (PROOF_ESCAPES.test(line.replace(/\/\/.*$/, "")))
-      run.errors.push(`${rel} escapes the proof: ${line.trim()}`);
+    if (escapesProof(line)) run.errors.push(`${rel} escapes the proof: ${line.trim()}`);
   }
 }
 
@@ -555,8 +549,9 @@ async function checkClaudeMd(run: Run): Promise<void> {
   const text = await readText(join(run.root, rel));
   if (text === null) return;
   const lines = text.split("\n").length;
-  if (lines > 200) run.errors.push(`${rel} is ${lines} lines (Claude Code limit is 200)`);
-  else if (lines > 180) run.warnings.push(`${rel} is ${lines} lines (approaching 200 limit)`);
+  const fit = claudeMdFit(lines);
+  if (fit === "over") run.errors.push(`${rel} is ${lines} lines (Claude Code limit is 200)`);
+  else if (fit === "near") run.warnings.push(`${rel} is ${lines} lines (approaching 200 limit)`);
 }
 
 /** Validate the repo at `root`. */

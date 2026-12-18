@@ -337,7 +337,8 @@ test("proofs: proved files are listed, and hand-written Dafny never escapes the 
     "plugins/demo/scripts/pane-rules.dfy": "function g(): int { 2 }\n",
     "scripts/plain.ts": "export const x = 1;\n",
     "scripts/rules.dfy.gen": "function f(): int { 1 }\n",
-    "scripts/rules.dfy": "function f(): int { 1 }\n// assume nothing: comments are fine\n",
+    "scripts/rules.dfy":
+      'function f(): int { 1 }\n// assume nothing: comments are fine\nconst s := "assume"; // and so are literals\n',
     "models/README.md": "not Dafny",
     "models/Model.dfy": "module M {}\n",
   });
@@ -347,7 +348,7 @@ test("proofs: proved files are listed, and hand-written Dafny never escapes the 
     "scripts/unlisted.ts": proved,
     "scripts/rules.dfy.gen": "function f(): int { 1 }\n",
     "scripts/rules.dfy": "function f(): int { 1 }\nlemma L() { assume false; }\n",
-    "scripts/orphan.dfy": "method M() { expect true; }\n",
+    "scripts/orphan.dfy": 'method M() { expect true; }\nconst t := "//"; assume false;\n',
     "models/Model.dfy": "lemma {:axiom} A()\n",
     "models/links/link.dfy": "lemma {:verify false} B() {}\n",
     "plugins/demo/scripts/pane-rules.ts": proved,
@@ -358,6 +359,7 @@ test("proofs: proved files are listed, and hand-written Dafny never escapes the 
   assert.deepEqual((await validate(bad)).errors, [
     "Missing SKILL.md: plugins/demo/skills/tool/SKILL.md",
     "scripts/orphan.dfy escapes the proof: method M() { expect true; }",
+    'scripts/orphan.dfy escapes the proof: const t := "//"; assume false;',
     "scripts/rules.dfy escapes the proof: lemma L() { assume false; }",
     "scripts/unlisted.ts is proved but not listed in LemmaScript-files.txt",
     "plugins/demo/scripts/pane-rules.dfy escapes the proof: lemma {:trusted} T() {}",

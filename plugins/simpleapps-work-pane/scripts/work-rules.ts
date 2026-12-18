@@ -87,8 +87,8 @@ function isInLineUnit(c: number): boolean {
 }
 
 // ---------------------------------------------------------------- scans
-// Every scan here is one of these three, each proved once for any test (model: Text.ListEnd,
-// Text.ScanEnd, Text.RunStart). A named scan below is one call with its own test. Named apart
+// Every scan here is one of these three, each proved once for any test (model: augur-formal's
+// Scans.ListEnd, ScanEnd, RunStart). A named scan below is one call with its own test. Named apart
 // from rules.ts' scanEnd and pane-rules.ts' pane scans: every proved file is one Dafny program.
 
 /** Where the run of code units passing `ok` that starts at `i` ends: the first index from `i`
@@ -1488,6 +1488,59 @@ export function syncMinutesOf(isSet: boolean, minutes: number): number {
   return isSet ? minutes : 5;
 }
 
+/** The digits of `s` from `i` on, added to `acc`; -1 at a code unit that is not a digit. */
+function decimalFrom(s: string, i: number, acc: number): number {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  //@ type acc nat
+  //@ requires i <= s.length && acc >= 0
+  let j = i;
+  let value = acc;
+  while (j < s.length && isDigitUnit(s.charCodeAt(j))) {
+    //@ invariant i <= j && j <= s.length && value >= 0
+    //@ decreases s.length - j
+    value = value * 10 + (s.charCodeAt(j) - 48);
+    j = j + 1;
+  }
+  return j === s.length ? value : -1;
+}
+
+/** The number `s` is the decimal text of, as `String(n)` writes it, or -1: no sign, space,
+    exponent, hex, fraction or leading zero, and at most 15 digits, so the value is exact
+    (model: WorkData.ReadsAs, over augur-formal's Foundation.Decimal). `Number()` reads most of
+    what this refuses. */
+export function decimalValue(s: string): number {
+  //@ verify
+  if (s.length === 0 || s.length > 15) return -1;
+  if (s.length > 1 && s.charCodeAt(0) === 48) return -1;
+  return decimalFrom(s, 0, 0);
+}
+
+/** A positive whole number written as `String(n)` writes it (a project id, a remembered todo id),
+    or -1 for any other text (model: WorkData.PositiveIs). */
+export function positiveValue(s: string): number {
+  //@ verify
+  const n = decimalValue(s);
+  return n >= 1 ? n : -1;
+}
+
+/** A Basecamp todo id's number (`bc-todo-<n>`, n ≥ 1), or -1 for any other id
+    (model: WorkData.TodoNumberIs). */
+export function todoNumberOf(id: string): number {
+  //@ verify
+  if (id.length < 8 || id.slice(0, 8) !== "bc-todo-") return -1;
+  const n = decimalValue(id.slice(8));
+  return n >= 1 ? n : -1;
+}
+
+/** `sync_minutes` as written: a valid minutes value (1 to 60) is its number; anything else, set or
+    not, is the default, 5 (model: WorkData.MinutesSettingIs). */
+export function minutesSetting(text: string): number {
+  //@ verify
+  return isMinutesText(text) ? decimalValue(text) : 5;
+}
+
 /** The Basecamp project of a todo item's `ref` (`basecamp:<project>/...`), or "". */
 export function projectOfRef(ref: string): string {
   //@ verify
@@ -1577,11 +1630,12 @@ function tableCellFrom(s: string, i: number): string {
   return acc;
 }
 
-/** 14 days: an open item with no activity for that long is quiet. */
-export function isQuiet(hasUpdated: boolean, todayMs: number, updatedMs: number): boolean {
+/** 14 days: an open item with no activity for that long is quiet. Both are moments (`whenMs`);
+    one not known (-1) is never quiet. */
+export function isQuiet(updatedMs: number, todayMs: number): boolean {
   //@ verify
-  //@ ensures \result <==> (hasUpdated && todayMs - updatedMs >= 1209600000)
-  return hasUpdated && todayMs - updatedMs >= 1209600000;
+  //@ ensures \result <==> (updatedMs >= 0 && todayMs >= 0 && todayMs - updatedMs >= 1209600000)
+  return updatedMs >= 0 && todayMs >= 0 && todayMs - updatedMs >= 1209600000;
 }
 
 /** The summary between a pair of markers exists: both found, in order. */
@@ -1641,17 +1695,24 @@ export function isOverdue(due: string, today: string): boolean {
   return due !== "" && compareText(due, today) < 0;
 }
 
-/** Due today or within 7 days. */
-export function isDueSoon(due: string, today: string, days: number): boolean {
+/** Due today or within 7 days: before the start of the eighth day after today. The moments are
+    `whenMs` of the two dates; one not known (-1) is never due soon. */
+export function isDueSoon(due: string, today: string, dueMs: number, todayMs: number): boolean {
   //@ verify
-  return due !== "" && compareText(due, today) >= 0 && days <= 7;
+  return (
+    due !== "" &&
+    compareText(due, today) >= 0 &&
+    dueMs >= 0 &&
+    todayMs >= 0 &&
+    dueMs - todayMs < 691200000
+  );
 }
 
-/** No activity for 30 days or more. */
-export function isStale(touched: string, days: number): boolean {
+/** No activity for 30 days or more, from moments (`whenMs`); one not known (-1) is never stale. */
+export function isStale(touchedMs: number, todayMs: number): boolean {
   //@ verify
-  //@ ensures \result <==> (touched !== "" && days >= 30)
-  return touched !== "" && days >= 30;
+  //@ ensures \result <==> (touchedMs >= 0 && todayMs >= 0 && todayMs - touchedMs >= 2592000000)
+  return touchedMs >= 0 && todayMs >= 0 && todayMs - touchedMs >= 2592000000;
 }
 
 /** A linked Basecamp todo work/ has not fetched. */
@@ -1942,6 +2003,30 @@ export function isPruned(isGithub: boolean, isRoot: boolean, visited: boolean): 
   return isGithub && !isRoot && !visited;
 }
 
+/** A followed issue read again: not read is a failure (its item kept); moved to another repo or
+    no longer open drops its item; else it is kept (model: WorkData.FollowStepOf). */
+export type FollowStep = "failed" | "moved" | "closed" | "kept";
+
+export function followStep(found: boolean, moved: boolean, open: boolean): FollowStep {
+  //@ verify
+  if (!found) return "failed";
+  if (moved) return "moved";
+  if (!open) return "closed";
+  return "kept";
+}
+
+/** A Basecamp todo's item: a closed todo removes its item (when it has one) and is never written;
+    an open one filed under another hub is moved; else written in place
+    (model: WorkData.ImportStepOf). */
+export type ImportStep = "skip" | "remove" | "move" | "write";
+
+export function importStep(closed: boolean, hasPrior: boolean, priorIsTarget: boolean): ImportStep {
+  //@ verify
+  if (closed) return hasPrior ? "remove" : "skip";
+  if (hasPrior && !priorIsTarget) return "move";
+  return "write";
+}
+
 /** The hub a followed repo's issues go in: the one named after it, or that lists it as followed. */
 export function isHubFor(hubId: string, followed: string[], repo: string): boolean {
   //@ verify
@@ -2067,6 +2152,248 @@ export function isOkLogLine(line: string): boolean {
   if (a >= line.length) return false;
   const b = solidRunEnd(line, a + 1);
   return hasAt(line, b, " ok") && (b + 3 === line.length || hasAt(line, b + 3, " "));
+}
+
+/** From `i` on, `s` (20 code units) fits `dddd-dd-ddTdd:dd:ddZ`, each `d` a digit. */
+function stampShapeFrom(s: string, i: number): boolean {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  //@ requires s.length === 20 && i <= 20
+  const template = "dddd-dd-ddTdd:dd:ddZ";
+  let j = i;
+  while (
+    j < 20 &&
+    (template.charCodeAt(j) === 100
+      ? isDigitUnit(s.charCodeAt(j))
+      : s.charCodeAt(j) === template.charCodeAt(j))
+  ) {
+    //@ invariant i <= j && j <= 20
+    //@ decreases 20 - j
+    j = j + 1;
+  }
+  return j === 20;
+}
+
+/** `s` has a log stamp's shape (model: WorkLog.IsStampShape). */
+function stampShape(s: string): boolean {
+  //@ verify
+  return s.length === 20 && stampShapeFrom(s, 0);
+}
+
+/** The two digits at `i` as a number. */
+function twoAt(s: string, i: number): number {
+  //@ verify
+  //@ type i nat
+  //@ requires i + 2 <= s.length
+  return (s.charCodeAt(i) - 48) * 10 + (s.charCodeAt(i + 1) - 48);
+}
+
+/** The days in month `m` of year `y` (augur-formal's Timestamps.MaxDay). */
+function maxDay(y: number, m: number): number {
+  //@ verify
+  //@ type y nat
+  //@ type m nat
+  if (m === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28;
+  if (m === 4 || m === 6 || m === 9 || m === 11) return 30;
+  return 31;
+}
+
+/** The days from 1970-01-01 to a date (augur-formal's UtilsClock.DaysFromCivil). */
+function daysFromCivil(year: number, month: number, day: number): number {
+  //@ verify
+  //@ requires year >= 1 && month >= 1 && month <= 12 && day >= 1
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const mp = month > 2 ? month - 3 : month + 9;
+  const doy = Math.floor((153 * mp + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+/** A stamp's or date-time's fields (its first 19 code units) are a real moment from 1970 on. */
+function stampInRange(s: string): boolean {
+  //@ verify
+  //@ requires s.length >= 19
+  const y = twoAt(s, 0) * 100 + twoAt(s, 2);
+  const m = twoAt(s, 5);
+  const d = twoAt(s, 8);
+  if (y < 1970 || m < 1 || m > 12 || d < 1 || d > maxDay(y, m)) return false;
+  return twoAt(s, 11) < 24 && twoAt(s, 14) < 60 && twoAt(s, 17) < 60;
+}
+
+/** A log stamp's moment in milliseconds after 1970-01-01T00:00:00Z, or -1 for any other text
+    (model: WorkLog.StampMs). Only `YYYY-MM-DDTHH:MM:SSZ`, as the scripts write it. */
+export function stampMs(s: string): number {
+  //@ verify
+  if (!stampShape(s) || !stampInRange(s)) return -1;
+  const days = daysFromCivil(twoAt(s, 0) * 100 + twoAt(s, 2), twoAt(s, 5), twoAt(s, 8));
+  return (days * 86400 + twoAt(s, 11) * 3600 + twoAt(s, 14) * 60 + twoAt(s, 17)) * 1000;
+}
+
+/** A log line's time: the stamp before its first space, or -1 (model: WorkLog.LineTime). */
+export function lineTime(line: string): number {
+  //@ verify
+  if (line.length < 21 || line.charCodeAt(20) !== 32) return -1;
+  return stampMs(line.slice(0, 20));
+}
+
+/** The time of the last of the first `n` lines that records a success and holds a stamp; -1 for
+    none. */
+function lastOkFrom(lines: string[], n: number): number {
+  //@ verify
+  //@ pure
+  //@ type n nat
+  //@ requires n <= lines.length
+  let j = n;
+  let found = -1;
+  while (j > 0 && found < 0) {
+    //@ invariant j <= n
+    //@ decreases j
+    found = isOkLogLine(lines[j - 1]!) ? lineTime(lines[j - 1]!) : -1;
+    j = j - 1;
+  }
+  return found < 0 ? -1 : found;
+}
+
+/** The pane's problem text names a connector whose tools are not loaded: it holds the marker the
+    pane writes, `tool not loaded` (model: WorkLog.NamesToolNotLoaded). */
+export function namesToolNotLoaded(text: string): boolean {
+  //@ verify
+  return occursIn(text, "tool not loaded", 0);
+}
+
+/** A sync's log word: `failed` when a step failed, `partial` when Basecamp was not read (GH #35),
+    else `ok`; only `ok` is a success (model: WorkLog.LogWord). */
+export function syncLogWord(failed: boolean, partial: boolean): string {
+  //@ verify
+  if (failed) return "failed";
+  return partial ? "partial" : "ok";
+}
+
+/** When the last ok line in a log was written, -1 when none (model: WorkLog.LastOkMs). */
+export function lastOkMs(lines: string[]): number {
+  //@ verify
+  return lastOkFrom(lines, lines.length);
+}
+
+/** From `i` on, the first 19 code units of `s` fit `dddd-dd-ddTdd:dd:dd`. */
+function dateTimeHeadFrom(s: string, i: number): boolean {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  //@ requires s.length >= 19 && i <= 19
+  const template = "dddd-dd-ddTdd:dd:dd";
+  let j = i;
+  while (
+    j < 19 &&
+    (template.charCodeAt(j) === 100
+      ? isDigitUnit(s.charCodeAt(j))
+      : s.charCodeAt(j) === template.charCodeAt(j))
+  ) {
+    //@ invariant i <= j && j <= 19
+    //@ decreases 19 - j
+    j = j + 1;
+  }
+  return j === 19;
+}
+
+/** `s` starts with an RFC 3339 date and time to the second (model: WorkLog.IsDateTimeHead). */
+function dateTimeHead(s: string): boolean {
+  //@ verify
+  return s.length >= 19 && dateTimeHeadFrom(s, 0);
+}
+
+/** The end of the run of digits from `i`. */
+function digitsEnd(s: string, i: number): number {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  //@ requires i <= s.length
+  let j = i;
+  while (j < s.length && isDigitUnit(s.charCodeAt(j))) {
+    //@ invariant i <= j && j <= s.length
+    //@ decreases s.length - j
+    j = j + 1;
+  }
+  return j;
+}
+
+/** Where the offset starts: after the fraction when there is one; -1 for a "." with no digit. */
+function zoneAt(s: string): number {
+  //@ verify
+  //@ requires s.length >= 19
+  if (s.length === 19 || s.charCodeAt(19) !== 46) return 19;
+  const end = digitsEnd(s, 20);
+  return end > 20 ? end : -1;
+}
+
+/** The fraction's milliseconds: its first three digits, padded. A fraction has a digit, so the
+    offset is never at 20. */
+function fractionMs(s: string, z: number): number {
+  //@ verify
+  //@ type z nat
+  //@ requires z >= 19 && z !== 20 && z <= s.length
+  if (z === 19) return 0;
+  const a = (s.charCodeAt(20) - 48) * 100;
+  const b = 21 < z ? (s.charCodeAt(21) - 48) * 10 : 0;
+  const c = 22 < z ? s.charCodeAt(22) - 48 : 0;
+  return a + b + c;
+}
+
+/** `±HH:MM` ends the text at `z`, its hour under 24 and minute under 60. */
+function isNumericZone(s: string, z: number): boolean {
+  //@ verify
+  //@ type z nat
+  if (z + 6 !== s.length || (s.charCodeAt(z) !== 43 && s.charCodeAt(z) !== 45)) return false;
+  if (!isDigitUnit(s.charCodeAt(z + 1)) || !isDigitUnit(s.charCodeAt(z + 2))) return false;
+  if (s.charCodeAt(z + 3) !== 58) return false;
+  if (!isDigitUnit(s.charCodeAt(z + 4)) || !isDigitUnit(s.charCodeAt(z + 5))) return false;
+  return twoAt(s, z + 1) < 24 && twoAt(s, z + 4) < 60;
+}
+
+/** The offset at `z`: `Z`, or `±HH:MM`, ending the text (model: WorkLog.IsZone). */
+function isZone(s: string, z: number): boolean {
+  //@ verify
+  //@ type z nat
+  if (z >= s.length) return false;
+  if (s.charCodeAt(z) === 90) return z + 1 === s.length;
+  return isNumericZone(s, z);
+}
+
+/** The offset in minutes east of UTC (model: WorkLog.ZoneMinutes). */
+function zoneMinutes(s: string, z: number): number {
+  //@ verify
+  //@ type z nat
+  //@ requires isZone(s, z)
+  if (s.charCodeAt(z) === 90) return 0;
+  const minutes = twoAt(s, z + 1) * 60 + twoAt(s, z + 4);
+  return s.charCodeAt(z) === 43 ? minutes : -minutes;
+}
+
+/** An RFC 3339 date-time with its offset, as milliseconds after 1970-01-01T00:00:00Z; -1 for any
+    other text, one with no offset among them (model: WorkLog.DateTimeMs). */
+export function dateTimeMs(s: string): number {
+  //@ verify
+  if (!dateTimeHead(s) || !stampInRange(s)) return -1;
+  const z = zoneAt(s);
+  if (z < 0 || !isZone(s, z)) return -1;
+  const days = daysFromCivil(twoAt(s, 0) * 100 + twoAt(s, 2), twoAt(s, 5), twoAt(s, 8));
+  const seconds = days * 86400 + twoAt(s, 11) * 3600 + twoAt(s, 14) * 60 + twoAt(s, 17);
+  const ms = seconds * 1000 + fractionMs(s, z) - zoneMinutes(s, z) * 60000;
+  return ms < 0 ? -1 : ms;
+}
+
+/** The moment of an item's time or a date, for telling ages: a date is its start in UTC, as
+    `Date.parse` reads one; a date-time with an offset as `dateTimeMs` reads it; one with no offset
+    is UTC, where `Date.parse` took the machine's zone. -1 for anything else (model:
+    WorkLog.WhenMs). */
+export function whenMs(s: string): number {
+  //@ verify
+  if (s.length === 10) return dateTimeMs(s + "T00:00:00Z");
+  const ms = dateTimeMs(s);
+  return ms >= 0 ? ms : dateTimeMs(s + "Z");
 }
 
 /** `s` from `i` on with every line end as a space. */
@@ -2249,6 +2576,52 @@ function withLinksFrom(acc: string[], links: string[], i: number): string[] {
   return out;
 }
 
+/** The first index from `i` whose text does not sort before `x`. */
+function firstNotBefore(x: string, sorted: string[], i: number): number {
+  //@ verify
+  //@ pure
+  //@ type i nat
+  //@ requires i <= sorted.length
+  let j = i;
+  while (j < sorted.length && compareText(x, sorted[j]!) > 0) {
+    //@ invariant i <= j && j <= sorted.length
+    //@ decreases sorted.length - j
+    j = j + 1;
+  }
+  return j;
+}
+
+/** `x` placed in sorted texts before the first that does not sort before it. */
+function insertText(x: string, sorted: string[]): string[] {
+  //@ verify
+  const k = firstNotBefore(x, sorted, 0);
+  return [...sorted.slice(0, k), x, ...sorted.slice(k)];
+}
+
+/** The first `j` of `xs`, each inserted into `acc` from the last back. */
+function sortTextsFrom(xs: string[], acc: string[], j: number): string[] {
+  //@ verify
+  //@ pure
+  //@ type j nat
+  //@ requires j <= xs.length
+  let out: string[] = acc;
+  let k = j;
+  while (k > 0) {
+    //@ invariant k <= j
+    //@ decreases k
+    out = insertText(xs[k - 1]!, out);
+    k = k - 1;
+  }
+  return out;
+}
+
+/** Texts in JavaScript's default `sort` order, the earlier of two equal first (model:
+    augur-formal's Utils.SortedTexts). */
+export function sortTexts(xs: string[]): string[] {
+  //@ verify
+  return sortTextsFrom(xs, [], xs.length);
+}
+
 /** An item's `related`: what its text references, then each link set by hand not already there. */
 export function withLinks(derived: string[], links: string[]): string[] {
   //@ verify
@@ -2293,10 +2666,11 @@ export function isDateTime(s: string): boolean {
   );
 }
 
-/** An item's time from the API's: the space as `T`; anything else as it is, for validate to judge. */
+/** An item's time from the API's: the space as `T`, and `Z`, since the API's times are UTC;
+    anything else as it is, for validate to judge. */
 export function whenOf(s: string): string {
   //@ verify
-  return isDateTime(s) ? s.slice(0, 10) + "T" + s.slice(11, s.length) : s;
+  return isDateTime(s) ? s.slice(0, 10) + "T" + s.slice(11, s.length) + "Z" : s;
 }
 
 /** Whether a report becomes an item: `ok`, or why it is skipped and named. */

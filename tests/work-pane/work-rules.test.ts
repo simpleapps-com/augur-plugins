@@ -16,6 +16,7 @@ import {
   classifyLine,
   closesBefore,
   compareText,
+  decimalValue,
   earlierPresent,
   extractRefs,
   feedbackOrder,
@@ -49,6 +50,15 @@ import {
   oneLine,
   isOverdue,
   isPruned,
+  followStep,
+  importStep,
+  dateTimeMs,
+  lastOkMs,
+  lineTime,
+  stampMs,
+  syncLogWord,
+  namesToolNotLoaded,
+  sortTexts,
   isQuiet,
   isRootItem,
   isSpaceUnit,
@@ -58,12 +68,14 @@ import {
   isUnfetched,
   isVisibleName,
   isWhenText,
+  whenMs,
   isWordUnit,
   laterText,
   lastMineIndex,
   lower,
   markersInOrder,
   matchesFormat,
+  minutesSetting,
   movedAway,
   nodeId,
   numberText,
@@ -74,6 +86,7 @@ import {
   parseValue,
   parseYaml,
   plainText,
+  positiveValue,
   projectInUrl,
   projectOfRef,
   refContext,
@@ -86,7 +99,9 @@ import {
   slug,
   splitSegments,
   statusOf,
+  syncMinutesOf,
   todoLabel,
+  todoNumberOf,
   todoOrder,
   todoProject,
   trimText,
@@ -694,6 +709,140 @@ test("compareText is JavaScript's string order; laterText and earlierPresent fol
   }
 });
 
+test("stampMs reads what stamp writes as Date.parse does, and nothing else", () => {
+  const stamp = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+  // Every day from 1970 to 2100 at a varying time of day, so each month, leap day and century
+  // rule is met
+  for (let day = 0; day < 47_500; day++) {
+    const ms = day * 86_400_000 + ((day * 7919) % 86_400) * 1000;
+    assert.equal(stampMs(stamp(ms)), Date.parse(stamp(ms)), stamp(ms));
+  }
+  for (const s of [
+    "",
+    "1969-12-31T23:59:59Z",
+    "2023-02-29T00:00:00Z",
+    "2024-04-31T00:00:00Z",
+    "2024-13-01T00:00:00Z",
+    "2024-00-01T00:00:00Z",
+    "2024-01-00T00:00:00Z",
+    "2024-01-01T24:00:00Z",
+    "2024-01-01T00:60:00Z",
+    "2024-01-01T00:00:60Z",
+    "2024-01-01 00:00:00Z",
+    "2024-01-01T00:00:00",
+    "2024-01-01T00:00:00.000Z",
+    "2024-1-01T00:00:00Z",
+    "Mon, 01 Jan 2024",
+  ])
+    assert.equal(stampMs(s), -1, s);
+});
+
+test("dateTimeMs reads RFC 3339 date-times with an offset as Date.parse does, and nothing else", () => {
+  const zones = ["Z", "+00:00", "-06:00", "+05:30", "-00:30", "+23:59"];
+  const fractions = ["", ".0", ".5", ".12", ".123", ".1239", ".000001"];
+  for (let day = 0; day < 47_500; day += 37) {
+    const base = new Date(day * 86_400_000 + ((day * 7919) % 86_400) * 1000 + 86_400_000)
+      .toISOString()
+      .slice(0, 19);
+    for (const fraction of fractions)
+      for (const zone of zones) {
+        const s = base + fraction + zone;
+        assert.equal(dateTimeMs(s), Date.parse(s), s);
+      }
+  }
+  for (const s of [
+    "",
+    "2024-01-01T00:00:00",
+    "2024-01-01T00:00:00.Z",
+    "2024-01-01T00:00:00+24:00",
+    "2024-01-01T00:00:00+05:60",
+    "2024-01-01T00:00:00+0530",
+    "2024-01-01T00:00:00*05:30",
+    "2024-01-01T00:00:00+a5:30",
+    "2024-01-01T00:00:00+0a:30",
+    "2024-01-01T00:00:00+05x30",
+    "2024-01-01T00:00:00+05:a0",
+    "2024-01-01T00:00:00+05:3a",
+    "2024-01-01T00:00:00Zx",
+    "2024-01-01 00:00:00Z",
+    "2023-02-29T00:00:00Z",
+    "1969-12-31T23:59:59Z",
+    "1970-01-01T00:00:00+00:01",
+  ])
+    assert.equal(dateTimeMs(s), -1, s);
+});
+
+test("whenMs reads a time with no offset as UTC, on every machine; a date and an offset as Date.parse does", () => {
+  for (let day = 0; day < 47_500; day += 37) {
+    // A day in, so no offset takes a moment before 1970, which no reader accepts
+    const iso = new Date(
+      day * 86_400_000 + ((day * 7919) % 86_400) * 1000 + 86_400_000,
+    ).toISOString();
+    const date = iso.slice(0, 10);
+    const bare = iso.slice(0, 19);
+    // A date is its UTC midnight, as Date.parse reads one
+    assert.equal(whenMs(date), Date.parse(date), date);
+    // A time with no offset is UTC (Date.parse would take the machine's zone)
+    assert.equal(whenMs(bare), Date.parse(`${bare}Z`), bare);
+    assert.equal(whenMs(`${bare}.5`), Date.parse(`${bare}.5Z`), bare);
+    for (const zone of ["Z", "-07:00", "+05:30"])
+      assert.equal(whenMs(bare + zone), Date.parse(bare + zone), bare + zone);
+  }
+  for (const s of ["", "x", "2023-02-29", "2024-01-01T00:00:00+24:00", "2024-01-01 00:00:00"])
+    assert.equal(whenMs(s), -1, s);
+});
+
+test("lastOkMs is the old lastOkAt on lines stamp writes; a line with any other time is passed over", () => {
+  const old = (lines: string[]) => {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = String(lines[i]);
+      const at = Date.parse(line.slice(0, line.indexOf(" ")));
+      if (isOkLogLine(line) && !Number.isNaN(at)) return at;
+    }
+    return -1;
+  };
+  const lines = [
+    "2026-12-01T10:00:00Z open ok · fine",
+    "2026-12-01T11:00:00Z tick failed · no",
+    "2026-12-01T12:00:00Z tick ok 3s · fine",
+    "2026-12-01T13:00:00Z tick partial 3s · half",
+  ];
+  for (let n = 0; n <= lines.length; n++)
+    assert.equal(lastOkMs(lines.slice(0, n)), old(lines.slice(0, n)), String(n));
+  assert.equal(lastOkMs(["Dec 1 2026 open ok"]), -1);
+  assert.equal(lineTime("2026-12-01T10:00:00Z"), -1);
+});
+
+test("sortTexts is JavaScript's default sort", () => {
+  const pieces = ["a", "b", "B", "~", "\u00e9", "\ud83d\ude00", "gh-", "1"];
+  for (let n = 0; n < 300; n++) {
+    const xs = Array.from({ length: n % 12 }, () => draw(pieces, 4));
+    assert.deepEqual(sortTexts(xs), [...xs].sort(), JSON.stringify(xs));
+  }
+  assert.deepEqual(sortTexts(["b", "a", "b", "A"]), ["A", "a", "b", "b"]);
+});
+
+test('namesToolNotLoaded is includes("tool not loaded")', () => {
+  for (const text of [
+    "",
+    "tool not loaded",
+    "tool not loaded: connect SimpleApps Basecamp (install, /mcp): x",
+    "gh: tool not loaded: reconnect it in /mcp",
+    "tool not load",
+    "Tool not loaded",
+    "tool  not loaded",
+  ])
+    assert.equal(namesToolNotLoaded(text), text.includes("tool not loaded"), text);
+});
+
+test("syncLogWord is the old logWord: failed, then partial, else ok; only a full sync logs ok", () => {
+  assert.equal(syncLogWord(true, false), "failed");
+  assert.equal(syncLogWord(true, true), "failed");
+  assert.equal(syncLogWord(false, true), "partial");
+  assert.equal(syncLogWord(false, false), "ok");
+  assert.equal(isOkLogLine(`2026-12-01T10:00:00Z tick ${syncLogWord(false, true)} 3s`), false);
+});
+
 test("isOkLogLine is the third word being ok; isWorkStale is 3 intervals since the latest ok record (GH #34)", () => {
   // The oracle: the first word, one whitespace, the second word, then a space, `ok`, and a space
   // or the end (the logs write single spaces)
@@ -759,7 +908,12 @@ test("brief decisions: the project in a URL, cells, quiet, markers", () => {
   }
   const DAY = 86_400_000;
   for (const diff of [0, 14 * DAY - 1, 14 * DAY, 20 * DAY, -DAY])
-    for (const has of [false, true]) assert.equal(isQuiet(has, diff, 0), has && diff / DAY >= 14);
+    for (const updated of [-1, 0, DAY])
+      assert.equal(
+        isQuiet(updated, updated + diff),
+        updated >= 0 && updated + diff >= 0 && diff / DAY >= 14,
+      );
+  assert.equal(isQuiet(0, -1), false);
   assert.equal(markersInOrder(-1, 5), false);
   assert.equal(markersInOrder(3, 2), false);
   assert.equal(markersInOrder(3, 3), true);
@@ -785,27 +939,43 @@ test("digest decisions: bots, last word, waits", () => {
   assert.equal(holdsUp(1, false), true);
 });
 
-/** The digest's overdue, due-soon and going-stale filters. */
-function oracleDue(due: string, today: string, days: number) {
+/** The digest's overdue, due-soon and going-stale filters as they were, on dates: a date parses
+    as its UTC midnight on every machine, so `Date.parse` and its day count were right there. */
+function oracleDue(due: string, today: string) {
+  const days = (from: string, to: string) =>
+    Math.floor((Date.parse(to) - Date.parse(from)) / 86_400_000);
   return {
     overdue: Boolean(due && due < today),
-    soon: Boolean(due >= today && due && days <= 7),
-    stale: Boolean(due && days * 5 >= 30),
+    soon: Boolean(due >= today && due && days(today, due) <= 7),
+    stale: Boolean(due && days(due, today) >= 30),
   };
 }
 
 test("digest decisions: due, stale, unfetched, rows", () => {
-  const today = "2026-11-22";
-  for (const due of ["", "2026-11-21", today, "2026-11-29", "2026-12-01"])
-    for (const days of [0, 7, 8])
+  for (const today of ["2026-11-22", "2026-12-31"])
+    for (const due of [
+      "",
+      "2026-10-22",
+      "2026-10-23",
+      "2026-11-21",
+      today,
+      "2026-11-29",
+      "2026-11-30",
+    ])
       assert.deepEqual(
         {
           overdue: isOverdue(due, today),
-          soon: isDueSoon(due, today, days),
-          stale: isStale(due, days * 5),
+          soon: isDueSoon(due, today, whenMs(due), whenMs(today)),
+          stale: isStale(whenMs(due), whenMs(today)),
         },
-        oracleDue(due, today, days),
+        oracleDue(due, today),
+        `${due} on ${today}`,
       );
+  // A moment not known is never due soon or stale
+  assert.equal(isDueSoon("2026-11-23", "2026-11-22", -1, whenMs("2026-11-22")), false);
+  assert.equal(isDueSoon("2026-11-23", "2026-11-22", whenMs("2026-11-23"), -1), false);
+  assert.equal(isStale(-1, whenMs("2026-11-22")), false);
+  assert.equal(isStale(0, -1), false);
   for (const id of ["bc-todo-1", "gh-site-1"])
     for (const known of [false, true])
       assert.equal(isUnfetched(id, known), id.startsWith("bc-") && !known);
@@ -940,6 +1110,23 @@ test("chart decisions", () => {
   assert.deepEqual(edges, [...oracle.values()]);
 });
 
+/** The branches follow.ts's skipReason had: unread, moved away, closed, else pulled. */
+const oldFollow = (found: boolean, moved: boolean, open: boolean) =>
+  !found ? "failed" : moved ? "moved" : !open ? "closed" : "kept";
+
+/** The branches basecamp.ts's importBasecamp had (and feedback.ts's move for an open item). */
+const oldImport = (closed: boolean, hasPrior: boolean, priorIsTarget: boolean) =>
+  closed ? (hasPrior ? "remove" : "skip") : hasPrior && !priorIsTarget ? "move" : "write";
+
+test("followStep and importStep are the branches follow.ts, basecamp.ts and feedback.ts had", () => {
+  for (const a of [true, false])
+    for (const b of [true, false])
+      for (const c of [true, false]) {
+        assert.equal(followStep(a, b, c), oldFollow(a, b, c), `${a} ${b} ${c}`);
+        assert.equal(importStep(a, b, c), oldImport(a, b, c), `${a} ${b} ${c}`);
+      }
+});
+
 test("follow, GitHub and Basecamp item decisions", () => {
   assert.equal(isRootItem(true, false), true);
   assert.equal(isRootItem(false, false), false);
@@ -986,4 +1173,47 @@ test("follow, GitHub and Basecamp item decisions", () => {
     const html = draw(["<br>", "<BR/>", "<br />", "<br", " ", "/", ">", "x", "\n"], 6);
     assert.equal(plainText(html), html.replace(/<br\s*\/?>/gi, "\n"), JSON.stringify(html));
   }
+});
+
+test("decimalValue, todoNumberOf and minutesSetting read only String(n)'s own text", () => {
+  // The oracle: exactly the texts String(n) writes, at most 15 digits; Number() reads far more
+  const decimal = (s: string) => (/^(0|[1-9]\d{0,14})$/.test(s) ? Number(s) : -1);
+  const pieces = ["0", "1", "5", "9", "6", " ", "x", "e", "-", ".", "0x", "+", "\u0660"];
+  const seeds = [
+    "",
+    "0",
+    "00",
+    "05",
+    " 5",
+    "5 ",
+    "1e1",
+    "0x10",
+    "-1",
+    "5.0",
+    "+5",
+    "60",
+    "61",
+    "999999999999999",
+    "1000000000000000",
+  ];
+  const texts = [...seeds];
+  for (let n = 0; n < 20000; n++) texts.push(draw(pieces, 17));
+  for (const s of texts) {
+    const value = decimalValue(s);
+    assert.equal(value, decimal(s), JSON.stringify(s));
+    if (value >= 0) assert.equal(String(value), s);
+    // A project id: positive only, so "0" is no id
+    assert.equal(positiveValue(s), value >= 1 ? value : -1, JSON.stringify(s));
+    const todo = /^bc-todo-([1-9]\d{0,14})$/.exec(`bc-todo-${s}`);
+    assert.equal(todoNumberOf(`bc-todo-${s}`), todo ? Number(todo[1]) : -1, JSON.stringify(s));
+    const minutes = /^([1-9]|[1-5]\d|60)$/.test(s) ? Number(s) : 5;
+    assert.equal(minutesSetting(s), minutes, JSON.stringify(s));
+  }
+  // Not a todo id at all: another prefix, too short, a message, a bare number
+  for (const id of ["bc-todo", "bc-message-12", "12", "gh-site-12", "bc-todo-0"])
+    assert.equal(todoNumberOf(id), -1, id);
+  assert.equal(todoNumberOf("bc-todo-123456789"), 123456789);
+  // The pane's interval from the number it stored: the stored value, else 5
+  assert.equal(syncMinutesOf(true, 15), 15);
+  assert.equal(syncMinutesOf(false, 0), 5);
 });

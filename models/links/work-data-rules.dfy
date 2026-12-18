@@ -3,6 +3,148 @@
 // are mapped to the model's (`As...`); the code reads by index where the model reads slices.
 include "../../plugins/simpleapps-work-pane/scripts/work-rules.dfy"
 include "../WorkData.dfy"
+include "../WorkLog.dfy"
+
+// augur-formal, loaded from its `.doo` by `pnpm proofs` (wiki Proofs).
+import Fnd = AugurFormal.Foundation
+
+// ---------------------------------------------------------------- numbers in text
+// The code reads digits by code unit and builds the value; the model is augur-formal's
+// `Foundation.Decimal`. These steps say each digit the code adds is the next digit of the text.
+
+lemma DigitIsCode(d: nat)
+  requires d < 10
+  ensures Fnd.Digit(d) as int == 48 + d
+{
+  if d == 0 { assert Fnd.Digit(0) == '0'; }
+  else if d == 1 { assert Fnd.Digit(1) == '1'; }
+  else if d == 2 { assert Fnd.Digit(2) == '2'; }
+  else if d == 3 { assert Fnd.Digit(3) == '3'; }
+  else if d == 4 { assert Fnd.Digit(4) == '4'; }
+  else if d == 5 { assert Fnd.Digit(5) == '5'; }
+  else if d == 6 { assert Fnd.Digit(6) == '6'; }
+  else if d == 7 { assert Fnd.Digit(7) == '7'; }
+  else if d == 8 { assert Fnd.Digit(8) == '8'; }
+  else { assert Fnd.Digit(9) == '9'; }
+}
+
+// One more digit on a positive number is one more digit on its text.
+lemma DecimalStep(a: nat, d: nat)
+  requires a >= 1 && d < 10
+  ensures Fnd.Decimal(a * 10 + d) == Fnd.Decimal(a) + [Fnd.Digit(d)]
+{
+  var n := a * 10 + d;
+  assert n >= 10 && n / 10 == a && n % 10 == d;
+}
+
+// A positive number's text does not start with 0.
+lemma DecimalLeads(n: nat)
+  requires n >= 1
+  ensures Fnd.Decimal(n)[0] != '0'
+  decreases n
+{
+  Fnd.DecimalDigits(n);
+  if n < 10 {
+    DigitIsCode(n);
+  } else {
+    DecimalLeads(n / 10);
+    Fnd.DecimalDigits(n / 10);
+    assert Fnd.Decimal(n)[0] == Fnd.Decimal(n / 10)[0];
+  }
+}
+
+// From i on, digits to the end give the number the whole text is; any other code unit gives -1.
+lemma DecimalFromReads(s: string, i: nat, acc: nat)
+  requires 1 <= i <= |s| && acc >= 1 && Fnd.Decimal(acc) == s[..i]
+  ensures (forall k :: i <= k < |s| ==> isDigitUnit(s[k] as int)) ==>
+    decimalFrom(s, i, acc) >= 1 && Fnd.Decimal(decimalFrom(s, i, acc)) == s
+  ensures !(forall k :: i <= k < |s| ==> isDigitUnit(s[k] as int)) ==> decimalFrom(s, i, acc) == -1
+  decreases |s| - i
+{
+  if i == |s| {
+    assert s[..i] == s;
+  } else if isDigitUnit(s[i] as int) {
+    var d: nat := s[i] as int - 48;
+    DecimalStep(acc, d);
+    DigitIsCode(d);
+    assert Fnd.Digit(d) == s[i];
+    assert s[..i + 1] == s[..i] + [s[i]];
+    DecimalFromReads(s, i + 1, acc * 10 + d);
+  }
+}
+
+lemma DecimalValueMatchesModel(s: string)
+  ensures decimalValue(s) >= 0 ==> WorkData.ReadsAs(s, decimalValue(s))
+  ensures decimalValue(s) < 0 ==> decimalValue(s) == -1 && forall n: nat :: !WorkData.ReadsAs(s, n)
+  ensures (0 < |s| <= 15 && (|s| == 1 || s[0] != '0') && forall k :: 0 <= k < |s| ==> isDigitUnit(s[k] as int))
+    ==> decimalValue(s) >= 0
+{
+  // Every decimal text is non-empty digits, and only "0" starts with 0.
+  forall n: nat ensures |Fnd.Decimal(n)| > 0 && forall k :: 0 <= k < |Fnd.Decimal(n)| ==> '0' <= Fnd.Decimal(n)[k] <= '9' {
+    Fnd.DecimalDigits(n);
+  }
+  forall n: nat | |Fnd.Decimal(n)| > 1 ensures Fnd.Decimal(n)[0] != '0' {
+    if n >= 1 { DecimalLeads(n); }
+  }
+  if |s| == 0 || |s| > 15 || (|s| > 1 && s[0] as int == 48) {
+  } else if !isDigitUnit(s[0] as int) {
+    assert !('0' <= s[0] <= '9');
+  } else {
+    var d: nat := s[0] as int - 48;
+    DigitIsCode(d);
+    assert Fnd.Digit(d) == s[0];
+    if d == 0 {
+      // A leading 0 passed only as the whole text: "0", which is 0.
+      assert |s| == 1 && s == [s[0]];
+      assert decimalFrom_fun_spec(s, 1, 0) == 0;
+      assert decimalFrom_fun_spec(s, 0, 0) == decimalFrom_fun_spec(s, 1, 0);
+      assert decimalValue(s) == 0;
+      assert Fnd.Decimal(0) == [Fnd.Digit(0)];
+    } else {
+      assert Fnd.Decimal(d) == [Fnd.Digit(d)] == s[..1];
+      DecimalFromReads(s, 1, d);
+      if !(forall k :: 1 <= k < |s| ==> isDigitUnit(s[k] as int)) {
+        var k :| 1 <= k < |s| && !isDigitUnit(s[k] as int);
+        assert !('0' <= s[k] <= '9');
+      }
+    }
+  }
+}
+
+lemma TodoNumberOfMatchesModel(id: string)
+  ensures todoNumberOf(id) >= 1 ==> WorkData.TodoNumberIs(id, todoNumberOf(id))
+  ensures todoNumberOf(id) < 1 ==> todoNumberOf(id) == -1 && forall n: nat :: !WorkData.TodoNumberIs(id, n)
+{
+  if |id| >= 8 && id[0..8] == "bc-todo-" {
+    var rest := id[8..];
+    DecimalValueMatchesModel(rest);
+    if decimalValue(rest) == 0 {
+      forall n: nat | WorkData.ReadsAs(rest, n) ensures n == 0 { Fnd.DecimalInjective(n, 0); }
+    }
+  }
+}
+
+lemma PositiveValueMatchesModel(s: string)
+  ensures positiveValue(s) >= 1 ==> WorkData.PositiveIs(s, positiveValue(s))
+  ensures positiveValue(s) < 1 ==> positiveValue(s) == -1 && forall n: nat :: !WorkData.PositiveIs(s, n)
+{
+  DecimalValueMatchesModel(s);
+  if decimalValue(s) == 0 {
+    forall n: nat | WorkData.ReadsAs(s, n) ensures n == 0 { Fnd.DecimalInjective(n, 0); }
+  }
+}
+
+lemma IsMinutesTextMatchesModel(s: string)
+  ensures isMinutesText(s) == WorkData.IsMinutes(s)
+{
+}
+
+lemma MinutesSettingMatchesModel(text: string)
+  ensures WorkData.MinutesSettingIs(text, minutesSetting(text))
+{
+  IsMinutesTextMatchesModel(text);
+  DecimalValueMatchesModel(text);
+}
 
 // ---------------------------------------------------------------- the code's records, as the model's
 
@@ -49,20 +191,20 @@ lemma AsSegmentsCons(s: Segment, ss: seq<Segment>)
 }
 
 // ---------------------------------------------------------------- the three shared scans
-// The only scan inductions in this file: the code's runEnd, runStart and listEnd are Text's
-// ScanEnd, RunStart and ListEnd for every test. Each named scan below then links in two calls:
-// this, and Text's Ext lemma, which meets the code's test with the model's.
+// The only scan inductions in this file: the code's runEnd, runStart and listEnd are
+// augur-formal's Scans.ScanEnd, RunStart and ListEnd for every test. Each named scan below then
+// links in two calls: this, and the Ext lemma, which meets the code's test with the model's.
 
 lemma RunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures forall ok: int -> bool :: runEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures forall ok: int -> bool :: runEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
 {
-  forall ok: int -> bool ensures runEnd(s, i, ok) == Text.ScanEnd(s, i, ok) { RunEndIsScanEnd(s, i, ok); }
+  forall ok: int -> bool ensures runEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok) { RunEndIsScanEnd(s, i, ok); }
 }
 
 lemma RunEndIsScanEnd(s: string, i: nat, ok: int -> bool)
   requires i <= |s|
-  ensures runEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures runEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
   decreases |s| - i
 {
   if i < |s| { RunEndIsScanEnd(s, i + 1, ok); }
@@ -70,7 +212,7 @@ lemma RunEndIsScanEnd(s: string, i: nat, ok: int -> bool)
 
 lemma RunStartMatchesModel(s: string, lo: nat, e: nat)
   requires lo <= e <= |s|
-  ensures forall ok: int -> bool :: runStart(s, lo, e, ok) == Text.RunStart(s, lo, e, ok)
+  ensures forall ok: int -> bool :: runStart(s, lo, e, ok) == AugurFormal.Scans.RunStart(s, lo, e, ok)
   decreases e - lo
 {
   if lo < e { RunStartMatchesModel(s, lo, e - 1); }
@@ -78,7 +220,7 @@ lemma RunStartMatchesModel(s: string, lo: nat, e: nat)
 
 lemma ListEndMatchesModel<T>(xs: seq<T>, i: nat)
   requires i <= |xs|
-  ensures forall ok: T -> bool :: listEnd(xs, i, ok) == Text.ListEnd(xs, i, ok)
+  ensures forall ok: T -> bool :: listEnd(xs, i, ok) == AugurFormal.Scans.ListEnd(xs, i, ok)
   decreases |xs| - i
 {
   if i < |xs| { ListEndMatchesModel(xs, i + 1); }
@@ -91,40 +233,51 @@ lemma RepoRunEndMatchesModel(s: string, i: nat)
   ensures repoRunEnd(s, i) == WorkData.RepoRunEnd(s, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanEndExt(s, i);
+}
+
+// The code's runs are augur-formal's: digits DigitRunEnd, whitespace SpaceRunEnd, and
+// non-whitespace WordEnd.
+lemma SpaceUnitIsJsSpace()
+  ensures forall c :: isSpaceUnit(c) == Fnd.JsSpaceCode(c)
+{
 }
 
 lemma DigitRunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures digitRunEnd(s, i) == WorkData.DigitRunEnd(s, i)
+  ensures digitRunEnd(s, i) == WorkData.U.DigitRunEnd(s, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanEndIs(s, i, WorkData.U.DigitRunEnd(s, i), isDigitUnit);
 }
 
 lemma SpaceRunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures spaceRunEnd(s, i) == WorkData.SpaceRunEnd(s, i)
+  ensures spaceRunEnd(s, i) == WorkData.U.SpaceRunEnd(s, i)
 {
+  SpaceUnitIsJsSpace();
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  FormalFacts.SpaceRunEndSpaces(s, i);
+  AugurFormal.Scans.ScanEndIs(s, i, WorkData.U.SpaceRunEnd(s, i), isSpaceUnit);
 }
 
 lemma SolidRunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures solidRunEnd(s, i) == WorkData.SolidRunEnd(s, i)
+  ensures solidRunEnd(s, i) == WorkData.U.WordEnd(s, i)
 {
+  SpaceUnitIsJsSpace();
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  FormalFacts.WordEndStops(s, i);
+  AugurFormal.Scans.ScanEndIs(s, i, WorkData.U.WordEnd(s, i), isSolidUnit);
 }
 
 lemma AllDigitsFromMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures allDigitsFrom(s, i) == WorkData.AllDigits(s[i..])
+  ensures allDigitsFrom(s, i) == WorkData.D.AllDigits(s[i..])
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
-  Text.ScanAllSlice(s, i, WorkData.Digit);
+  AugurFormal.Scans.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanAllSlice(s, i, Fnd.DigitCode);
 }
 
 lemma NoLineEndFromMatchesModel(s: string, i: nat)
@@ -132,13 +285,13 @@ lemma NoLineEndFromMatchesModel(s: string, i: nat)
   ensures noLineEndFrom(s, i) == WorkData.NoLineEnd(s[i..])
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
-  Text.ScanAllSlice(s, i, WorkData.InLine);
+  AugurFormal.Scans.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanAllSlice(s, i, WorkData.SI.NotLineTerminatorCode);
 }
 
 lemma LowerFromMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures lowerFrom(s, i) == WorkData.Lower(s[i..])
+  ensures lowerFrom(s, i) == WorkData.U.LowerAscii(s[i..])
   decreases |s| - i
 {
   if i < |s| {
@@ -146,12 +299,12 @@ lemma LowerFromMatchesModel(s: string, i: nat)
     assert s[i..][1..] == s[i + 1..];
     assert s[i..i + 1] == [s[i]];
     var c := s[i] as int;
-    if 65 <= c <= 90 { assert StringFromCharCode(c + 32) == [WorkData.LowerChar(s[i])]; }
+    if 65 <= c <= 90 { assert StringFromCharCode(c + 32) == [WorkData.U.LowerChar(s[i])]; }
   }
 }
 
 lemma LowerMatchesModel(s: string)
-  ensures lower(s) == WorkData.Lower(s)
+  ensures lower(s) == WorkData.U.LowerAscii(s)
 {
   LowerFromMatchesModel(s, 0);
   assert s[0..] == s;
@@ -181,18 +334,22 @@ lemma NumberedIdMatchesModel(owner: string, repo: string, num: string, org: stri
 
 lemma LastHyphenMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures lastHyphenBefore(s, i) == WorkData.LastHyphen(s, i)
+  ensures lastHyphenBefore(s, i) == WorkData.U.LastIndexOfCode(s, 45, i)
 {
   RunStartMatchesModel(s, 0, i);
-  Text.RunStartExt(s, 0, i);
+  FormalFacts.LastIndexOfCodeFacts(s, 45, i);
+  var r := WorkData.U.LastIndexOfCode(s, 45, i);
+  AugurFormal.Scans.RunStartIs(s, 0, r + 1, i, (c: int) => (c != 45));
 }
 
 lemma FirstDotMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures firstDotFrom(s, i) == WorkData.FirstDot(s, i)
+  ensures firstDotFrom(s, i) == WorkData.U.IndexOfCode(s, 46, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  WorkData.U.IndexOfCodeIsFirst(s, 46, i);
+  var r := WorkData.U.IndexOfCode(s, 46, i);
+  AugurFormal.Scans.ScanEndIs(s, i, if r < 0 then |s| else r, (c: int) => (c != 46));
 }
 
 lemma ParseGithubIdMatchesModel(id: string, org: string)
@@ -224,7 +381,7 @@ lemma SpaceStartMatchesModel(s: string, lo: nat, e: nat)
   ensures spaceStartBack(s, lo, e) == WorkData.SpaceStart(s, lo, e)
 {
   RunStartMatchesModel(s, lo, e);
-  Text.RunStartExt(s, lo, e);
+  AugurFormal.Scans.RunStartExt(s, lo, e);
 }
 
 lemma KeywordEndsAtMatchesModel(s: string, lo: nat, e: nat, k: string)
@@ -411,7 +568,7 @@ lemma RefIndexMatchesModel(refs: seq<Ref>, id: string, i: nat)
   ensures refIndex(refs, id, i) == WorkData.RefIndex(AsRefs(refs), id, i)
 {
   ListEndMatchesModel(refs, i);
-  Text.ListEndExt(refs, AsRefs(refs), i);
+  AugurFormal.Scans.ListEndExt(refs, AsRefs(refs), i);
 }
 
 lemma AddRefMatchesModel(refs: seq<Ref>, id: string, closes: bool, project: string)
@@ -562,7 +719,7 @@ lemma LastLineEndMatchesModel(s: string, lo: nat, hi: nat)
   ensures lastLineEndIn(s, lo, hi) == WorkData.LastLineEnd(s, lo, hi)
 {
   RunStartMatchesModel(s, lo, hi);
-  Text.RunStartExt(s, lo, hi);
+  AugurFormal.Scans.RunStartExt(s, lo, hi);
 }
 
 lemma HeadTailEndMatchesModel(s: string, t: nat)
@@ -655,10 +812,13 @@ function AsProblems(ps: seq<YamlProblem>): seq<WorkData.YamlProblem>
 function AsYaml(y: Yaml): WorkData.Yaml { WorkData.Yaml(AsEntries(y.entries), AsProblems(y.problems)) }
 
 lemma TrimMatchesModel(s: string)
-  ensures trimText(s) == WorkData.Trim(s)
+  ensures trimText(s) == WorkData.U.Trim(s)
 {
   SpaceRunEndMatchesModel(s, 0);
-  SpaceStartMatchesModel(s, spaceRunEnd(s, 0), |s|);
+  var a := WorkData.U.SpaceRunEnd(s, 0);
+  SpaceStartMatchesModel(s, a, |s|);
+  FormalFacts.SpaceRunEndSpaces(s, 0);
+  FormalFacts.TrimIs(s, a, WorkData.SpaceStart(s, a, |s|));
 }
 
 lemma HasMarkFromMatchesModel(s: string, i: nat)
@@ -714,7 +874,7 @@ lemma CommaFromMatchesModel(s: string, i: nat)
   ensures commaFrom(s, i) == WorkData.CommaFrom(s, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanEndExt(s, i);
 }
 
 lemma SplitItemsMatchesModel(s: string, i: nat)
@@ -751,7 +911,7 @@ lemma KeyRunEndMatchesModel(s: string, i: nat)
   ensures keyRunEnd(s, i) == WorkData.KeyRunEnd(s, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanEndExt(s, i);
 }
 
 lemma ItemStartMatchesModel(line: string)
@@ -783,15 +943,24 @@ lemma EntryIndexMatchesModel(es: seq<YamlEntry>, key: string, i: nat)
   ensures entryIndex(es, key, i) == WorkData.EntryIndex(AsEntries(es), key, i)
 {
   ListEndMatchesModel(es, i);
-  Text.ListEndExt(es, AsEntries(es), i);
+  AugurFormal.Scans.ListEndExt(es, AsEntries(es), i);
 }
 
 lemma SetEntryMatchesModel(es: seq<YamlEntry>, key: string, value: YamlValue)
-  ensures AsEntries(setEntry(es, key, value)) == WorkData.SetEntry(AsEntries(es), key, AsValue(value))
+  ensures AsEntries(setEntry(es, key, value)) ==
+    WorkData.L.KeepEachKey(AsEntries(es), [WorkData.YamlEntry(key, AsValue(value))], WorkData.EntryKey, 0)
 {
   EntryIndexMatchesModel(es, key, 0);
   var k := entryIndex(es, key, 0);
   var e := YamlEntry(key, value);
+  var t := WorkData.YamlEntry(key, AsValue(value));
+  AugurFormal.Scans.ListEndAgree(AsEntries(es), AsEntries(es), 0,
+    (y: WorkData.YamlEntry) => WorkData.EntryKey(y) != WorkData.EntryKey(t),
+    (y: WorkData.YamlEntry) => y.key != key);
+  var ki := WorkData.L.KeyIndex(AsEntries(es), WorkData.EntryKey, t);
+  assert ki == (if k < 0 then |es| else k);
+  assert WorkData.L.KeepEachKey(AsEntries(es), [t], WorkData.EntryKey, 0) ==
+    (if ki == |es| then AsEntries(es) + [t] else AsEntries(es)[..ki] + [t] + AsEntries(es)[ki + 1..]);
   if k < 0 { assert AsEntries(es + [e]) == AsEntries(es) + [WorkData.YamlEntry(key, AsValue(value))]; }
   else { assert AsEntries(es[..k] + [e] + es[k + 1..]) == AsEntries(es)[..k] + [WorkData.YamlEntry(key, AsValue(value))] + AsEntries(es)[k + 1..]; }
 }
@@ -868,7 +1037,7 @@ lemma IdRestFromMatchesModel(s: string, i: nat)
   ensures idRestFrom(s, i) <==> forall k :: i <= k < |s| ==> WorkData.IdChar(s[k] as int)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanReaches(s, i, |s|, isIdRestUnit);
+  AugurFormal.Scans.ScanReaches(s, i, |s|, isIdRestUnit);
 }
 
 lemma IsIdTextMatchesModel(s: string)
@@ -879,7 +1048,7 @@ lemma IsIdTextMatchesModel(s: string)
 
 lemma HasSolidFromMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures hasSolidFrom(s, i) <==> exists k :: i <= k < |s| && !WorkData.Space(s[k] as int)
+  ensures hasSolidFrom(s, i) <==> exists k :: i <= k < |s| && !Fnd.JsSpaceCode(s[k] as int)
 {
   RunEndMatchesModel(s, i);
 }
@@ -897,14 +1066,24 @@ lemma EqualsAtMatchesModel(s: string, i: nat)
   ensures equalsAt(s, i) == WorkData.FirstEquals(s, i)
 {
   RunEndMatchesModel(s, i);
-  Text.ScanEndExt(s, i);
+  AugurFormal.Scans.ScanEndExt(s, i);
 }
 
 lemma DigitsAtMatchesModel(s: string, i: nat, n: nat)
-  ensures digitsAt(s, i, n) == WorkData.DigitsAt(s, i, n)
+  requires n > 0 || i <= |s|
+  ensures digitsAt(s, i, n) == WorkData.TS.DigitsAt(s, i, n)
   decreases n
 {
-  if n > 0 { DigitsAtMatchesModel(s, i + 1, n - 1); }
+  if n > 0 {
+    if i < |s| {
+      DigitsAtMatchesModel(s, i + 1, n - 1);
+      assert isDigitUnit(s[i] as int) == ('0' <= s[i] <= '9');
+      if WorkData.TS.DigitsAt(s, i, n) {
+        assert '0' <= s[i] <= '9';
+        assert WorkData.TS.DigitsAt(s, i + 1, n - 1);
+      }
+    }
+  }
 }
 
 lemma DayPartMatchesModel(s: string)
@@ -1001,20 +1180,17 @@ lemma IdFromFileMatchesModel(name: string, folder: string)
 
 lemma CompareFromMatchesModel(a: string, b: string, i: nat)
   requires i <= |a| && i <= |b|
-  ensures compareFrom(a, b, i) == WorkData.CompareText(a[i..], b[i..])
+  ensures compareFrom(a, b, i) == WorkData.U.CompareFrom(a, b, i)
   decreases |a| - i
 {
-  if i < |a| && i < |b| {
-    CompareFromMatchesModel(a, b, i + 1);
-    assert a[i..][1..] == a[i + 1..] && b[i..][1..] == b[i + 1..];
-  }
+  if i < |a| && i < |b| { CompareFromMatchesModel(a, b, i + 1); }
 }
 
+// The code's order is augur-formal's.
 lemma CompareTextMatchesModel(a: string, b: string)
-  ensures compareText(a, b) == WorkData.CompareText(a, b)
+  ensures compareText(a, b) == WorkData.U.CompareFrom(a, b, 0)
 {
   CompareFromMatchesModel(a, b, 0);
-  assert a[0..] == a && b[0..] == b;
 }
 
 lemma LaterTextMatchesModel(a: string, b: string)
@@ -1046,8 +1222,239 @@ lemma IsOkLogLineMatchesModel(line: string)
   if a < |line| { SolidRunEndMatchesModel(line, a + 1); }
 }
 
+// ---------------------------------------------------------------- log times (WorkLog)
+
+lemma StampShapeFromMatchesModel(s: string, i: nat)
+  requires |s| == 20 && i <= 20
+  ensures stampShapeFrom(s, i) <==> forall k :: i <= k < 20 ==>
+    if WorkLog.StampTemplate[k] == 'd' then '0' <= s[k] <= '9' else s[k] == WorkLog.StampTemplate[k]
+  decreases 20 - i
+{
+  if i < 20 { StampShapeFromMatchesModel(s, i + 1); }
+}
+
+lemma StampShapeMatchesModel(s: string)
+  ensures stampShape(s) == WorkLog.IsStampShape(s)
+{
+  if |s| == 20 { StampShapeFromMatchesModel(s, 0); }
+}
+
+lemma TwoAtMatchesModel(s: string, i: nat)
+  requires i + 2 <= |s| && '0' <= s[i] <= '9' && '0' <= s[i + 1] <= '9'
+  ensures twoAt(s, i) == WorkLog.T.Two(s, i)
+{
+}
+
+lemma DaysFromCivilMatchesModel(y: int, m: int, d: int)
+  requires y >= 1 && 1 <= m <= 12 && d >= 1
+  ensures daysFromCivil(y, m, d) == WorkLog.C.DaysFromCivil(y, m, d)
+{
+}
+
+lemma MaxDayMatchesModel(y: nat, m: nat)
+  ensures maxDay(y, m) == WorkLog.T.MaxDay(y, m)
+{
+}
+
+lemma StampMsMatchesModel(s: string)
+  ensures stampMs(s) == WorkLog.StampMs(s)
+{
+  StampShapeMatchesModel(s);
+  if WorkLog.IsStampShape(s) {
+    assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> '0' <= s[k] <= '9' by {
+      assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> WorkLog.StampTemplate[k] == 'd';
+    }
+    TwoAtMatchesModel(s, 0);
+    TwoAtMatchesModel(s, 2);
+    TwoAtMatchesModel(s, 5);
+    TwoAtMatchesModel(s, 8);
+    TwoAtMatchesModel(s, 11);
+    TwoAtMatchesModel(s, 14);
+    TwoAtMatchesModel(s, 17);
+    var y := WorkLog.T.Four(s, 0);
+    var m := WorkLog.T.Two(s, 5);
+    if y >= 1970 && 1 <= m <= 12 {
+      MaxDayMatchesModel(y, m);
+      if 1 <= WorkLog.T.Two(s, 8) { DaysFromCivilMatchesModel(y, m, WorkLog.T.Two(s, 8)); }
+    }
+  }
+}
+
+lemma LineTimeMatchesModel(line: string)
+  ensures lineTime(line) == WorkLog.LineTime(line)
+{
+  if |line| >= 21 { StampMsMatchesModel(line[..20]); }
+}
+
+lemma LastOkFromMatchesModel(lines: seq<string>, n: nat)
+  requires n <= |lines|
+  ensures lastOkFrom(lines, n) == WorkLog.LastOkMs(lines, n)
+{
+  if n > 0 {
+    LastOkFromMatchesModel(lines, n - 1);
+    IsOkLogLineMatchesModel(lines[n - 1]);
+    LineTimeMatchesModel(lines[n - 1]);
+  }
+}
+
+lemma LastOkMsMatchesModel(lines: seq<string>)
+  ensures lastOkMs(lines) == WorkLog.LastOkMs(lines, |lines|)
+{
+  LastOkFromMatchesModel(lines, |lines|);
+}
+
+lemma FirstNotBeforeInserts(x: string, s: seq<string>, i: nat)
+  requires i <= |s|
+  ensures i <= firstNotBefore(x, s, i) <= |s|
+  ensures WorkLog.U.InsertText(x, s[i..]) ==
+    s[i..firstNotBefore(x, s, i)] + [x] + s[firstNotBefore(x, s, i)..]
+  decreases |s| - i
+{
+  if i < |s| {
+    CompareTextMatchesModel(x, s[i]);
+    assert s[i..][0] == s[i];
+    if compareText(x, s[i]) > 0 {
+      FirstNotBeforeInserts(x, s, i + 1);
+      assert s[i..][1..] == s[i + 1..];
+    }
+  }
+}
+
+lemma InsertTextMatchesModel(x: string, s: seq<string>)
+  ensures insertText(x, s) == WorkLog.U.InsertText(x, s)
+{
+  FirstNotBeforeInserts(x, s, 0);
+  assert s[0..] == s;
+}
+
+lemma SortTextsFromMatchesModel(xs: seq<string>, j: nat)
+  requires j <= |xs|
+  ensures sortTextsFrom(xs, WorkLog.U.SortedTexts(xs[j..]), j) == WorkLog.U.SortedTexts(xs)
+{
+  if j == 0 {
+    assert xs[0..] == xs;
+  } else {
+    InsertTextMatchesModel(xs[j - 1], WorkLog.U.SortedTexts(xs[j..]));
+    assert xs[j - 1..][0] == xs[j - 1] && xs[j - 1..][1..] == xs[j..];
+    SortTextsFromMatchesModel(xs, j - 1);
+  }
+}
+
+lemma SortTextsMatchesModel(xs: seq<string>)
+  ensures sortTexts(xs) == WorkLog.U.SortedTexts(xs)
+{
+  assert xs[|xs|..] == [];
+  SortTextsFromMatchesModel(xs, |xs|);
+}
+
+lemma NamesToolNotLoadedMatchesModel(text: string)
+  ensures namesToolNotLoaded(text) == WorkLog.NamesToolNotLoaded(text)
+{
+  OccursInMatchesModel(text, "tool not loaded", 0);
+}
+
+lemma SyncLogWordMatchesModel(failed: bool, partial: bool)
+  ensures syncLogWord(failed, partial) == WorkLog.LogWord(failed, partial)
+{
+}
+
+lemma DateTimeHeadFromMatchesModel(s: string, i: nat)
+  requires |s| >= 19 && i <= 19
+  ensures dateTimeHeadFrom(s, i) <==> forall k :: i <= k < 19 ==>
+    if WorkLog.DateTimeTemplate[k] == 'd' then '0' <= s[k] <= '9' else s[k] == WorkLog.DateTimeTemplate[k]
+  decreases 19 - i
+{
+  if i < 19 { DateTimeHeadFromMatchesModel(s, i + 1); }
+}
+
+lemma DateTimeHeadMatchesModel(s: string)
+  ensures dateTimeHead(s) == WorkLog.IsDateTimeHead(s)
+{
+  if |s| >= 19 { DateTimeHeadFromMatchesModel(s, 0); }
+}
+
+lemma DigitsEndMatchesModel(s: string, i: nat)
+  requires i <= |s|
+  ensures digitsEnd(s, i) == WorkLog.T.DigitsEnd(s, i)
+  decreases |s| - i
+{
+  if i < |s| { DigitsEndMatchesModel(s, i + 1); }
+}
+
+lemma ZoneAtMatchesModel(s: string)
+  requires |s| >= 19
+  ensures zoneAt(s) == WorkLog.ZoneAt(s)
+{
+  if |s| > 19 { DigitsEndMatchesModel(s, 20); }
+}
+
+lemma FractionMsMatchesModel(s: string, z: nat)
+  requires 19 <= z <= |s| && z != 20
+  ensures fractionMs(s, z) == WorkLog.FractionMs(s, z)
+{
+}
+
+lemma IsZoneMatchesModel(s: string, z: nat)
+  ensures isZone(s, z) == WorkLog.IsZone(s, z)
+{
+  if z + 6 == |s| && z < |s| {
+    TwoDigitsReadAsModel(s, z + 1);
+    TwoDigitsReadAsModel(s, z + 4);
+  }
+}
+
+// Two digits read by the code are augur-formal's `Timestamps.Two`, when both are digits.
+lemma TwoDigitsReadAsModel(s: string, i: nat)
+  requires i + 2 <= |s|
+  ensures '0' <= s[i] <= '9' && '0' <= s[i + 1] <= '9' ==> twoAt(s, i) == WorkLog.T.Two(s, i)
+{
+}
+
+lemma ZoneMinutesMatchesModel(s: string, z: nat)
+  requires WorkLog.IsZone(s, z)
+  ensures zoneMinutes(s, z) == WorkLog.ZoneMinutes(s, z)
+{
+  if s[z] != 'Z' {
+    TwoDigitsReadAsModel(s, z + 1);
+    TwoDigitsReadAsModel(s, z + 4);
+  }
+}
+
+lemma DateTimeMsMatchesModel(s: string)
+  ensures dateTimeMs(s) == WorkLog.DateTimeMs(s)
+{
+  DateTimeHeadMatchesModel(s);
+  if WorkLog.IsDateTimeHead(s) {
+    assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> '0' <= s[k] <= '9' by {
+      assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> WorkLog.DateTimeTemplate[k] == 'd';
+    }
+    TwoAtMatchesModel(s, 0);
+    TwoAtMatchesModel(s, 2);
+    TwoAtMatchesModel(s, 5);
+    TwoAtMatchesModel(s, 8);
+    TwoAtMatchesModel(s, 11);
+    TwoAtMatchesModel(s, 14);
+    TwoAtMatchesModel(s, 17);
+    var y := WorkLog.T.Four(s, 0);
+    var m := WorkLog.T.Two(s, 5);
+    if y >= 1970 && 1 <= m <= 12 {
+      MaxDayMatchesModel(y, m);
+      if 1 <= WorkLog.T.Two(s, 8) { DaysFromCivilMatchesModel(y, m, WorkLog.T.Two(s, 8)); }
+    }
+    ZoneAtMatchesModel(s);
+    var z := WorkLog.ZoneAt(s);
+    if z >= 0 {
+      IsZoneMatchesModel(s, z);
+      if WorkLog.IsZone(s, z) {
+        FractionMsMatchesModel(s, z);
+        ZoneMinutesMatchesModel(s, z);
+      }
+    }
+  }
+}
+
 lemma OneLineFromMatchesModel(s: string, i: nat)
-  ensures oneLineFrom(s, i) == WorkData.OneLineFrom(s, i)
+  ensures oneLineFrom(s, i) == WorkData.TF.OneLineFrom(s, i)
   decreases |s| - i
 {
   if i < |s| {
@@ -1057,7 +1464,7 @@ lemma OneLineFromMatchesModel(s: string, i: nat)
 }
 
 lemma OneLineMatchesModel(s: string)
-  ensures oneLine(s) == WorkData.OneLineFrom(s, 0)
+  ensures oneLine(s) == WorkData.TF.OneLine(s)
 {
   OneLineFromMatchesModel(s, 0);
 }
@@ -1126,25 +1533,34 @@ lemma ProjectInUrlMatchesModel(url: string)
 
 lemma TableCellFromMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures tableCellFrom(s, i) == WorkData.TableCellFrom(s, i)
+  ensures tableCellFrom(s, i) == WorkData.TF.TableCellFrom(s, i)
   decreases |s| - i
 {
   if i < |s| {
     SpaceRunEndMatchesModel(s, i);
-    if WorkData.Space(s[i] as int) { TableCellFromMatchesModel(s, spaceRunEnd(s, i)); }
+    FormalFacts.SpaceRunEndIsScan(s, i);
+    if Fnd.JsSpaceCode(s[i] as int) { TableCellFromMatchesModel(s, spaceRunEnd(s, i)); }
     else { TableCellFromMatchesModel(s, i + 1); }
   }
 }
 
 lemma TableCellMatchesModel(text: string)
-  ensures tableCell(text) == WorkData.TableCell(text)
+  ensures tableCell(text) == WorkData.TF.TableCell(text)
 {
   TableCellFromMatchesModel(text, 0);
 }
 
-lemma IsQuietMatchesModel(hasUpdated: bool, todayMs: int, updatedMs: int)
-  ensures isQuiet(hasUpdated, todayMs, updatedMs) == WorkData.IsQuiet(hasUpdated, todayMs, updatedMs)
+lemma IsQuietMatchesModel(updatedMs: int, todayMs: int)
+  ensures isQuiet(updatedMs, todayMs) == WorkData.IsQuiet(updatedMs, todayMs)
 {
+}
+
+lemma WhenMsMatchesModel(s: string)
+  ensures whenMs(s) == WorkLog.WhenMs(s)
+{
+  DateTimeMsMatchesModel(s);
+  DateTimeMsMatchesModel(s + "Z");
+  DateTimeMsMatchesModel(s + "T00:00:00Z");
 }
 
 lemma MarkersInOrderMatchesModel(start: int, end: int)
@@ -1183,10 +1599,10 @@ lemma HoldsUpMatchesModel(owners: int, anyIsMe: bool)
 {
 }
 
-lemma DueMatchesModel(due: string, today: string, days: int)
+lemma DueMatchesModel(due: string, today: string, dueMs: int, todayMs: int)
   ensures isOverdue(due, today) == WorkData.IsOverdue(due, today)
-  ensures isDueSoon(due, today, days) == WorkData.IsDueSoon(due, today, days)
-  ensures isStale(due, days) == WorkData.IsStale(due, days)
+  ensures isDueSoon(due, today, dueMs, todayMs) == WorkData.IsDueSoon(due, today, dueMs, todayMs)
+  ensures isStale(dueMs, todayMs) == WorkData.IsStale(dueMs, todayMs)
 {
   CompareTextMatchesModel(due, today);
 }
@@ -1209,7 +1625,7 @@ lemma ImpactOrderMatchesModel(ba: int, bb: int, da: int, db: int, sa: string, sb
 
 lemma NumberTextFromMatchesModel(d: string, i: nat)
   requires i <= |d|
-  ensures numberTextFrom(d, i) == WorkData.NumberTextFrom(d, i)
+  ensures numberTextFrom(d, i) == WorkData.DT.NumberTextFrom(d, i)
   decreases |d| - i
 {
   if i + 1 < |d| { NumberTextFromMatchesModel(d, i + 1); }
@@ -1329,7 +1745,7 @@ lemma EdgeIndexMatchesModel(es: seq<Edge>, from: string, to: string, i: nat)
   ensures edgeIndex(es, from, to, i) == WorkData.EdgeIndex(AsEdges(es), from, to, i)
 {
   ListEndMatchesModel(es, i);
-  Text.ListEndExt(es, AsEdges(es), i);
+  AugurFormal.Scans.ListEndExt(es, AsEdges(es), i);
 }
 
 lemma AddEdgeMatchesModel(es: seq<Edge>, from: string, to: string, closes: bool)
@@ -1364,10 +1780,12 @@ lemma TodoProjectMatchesModel(linkProject: string, elsewhere: string, hubProject
 }
 
 lemma OccursInMatchesModel(s: string, w: string, i: nat)
-  ensures occursIn(s, w, i) == WorkData.OccursFrom(s, w, i)
+  requires i <= |s|
+  ensures occursIn(s, w, i) == WorkData.U.IncludesFrom(s, w, i)
   decreases |s| - i
 {
-  if i + |w| <= |s| { OccursInMatchesModel(s, w, i + 1); }
+  FormalFacts.IncludesFromStep(s, w, i);
+  if i < |s| { OccursInMatchesModel(s, w, i + 1); }
 }
 
 lemma MovedAwayMatchesModel(htmlUrl: string, org: string, repo: string)
@@ -1380,6 +1798,22 @@ lemma MovedAwayMatchesModel(htmlUrl: string, org: string, repo: string)
 
 lemma IsPrunedMatchesModel(isGithub: bool, isRoot: bool, visited: bool)
   ensures isPruned(isGithub, isRoot, visited) == WorkData.IsPruned(isGithub, isRoot, visited)
+{
+}
+
+lemma FollowStepMatchesModel(found: bool, moved: bool, open: bool)
+  ensures followStep(found, moved, open) == FollowStep.failed <==> WorkData.FollowStepOf(found, moved, open) == WorkData.FollowFailed
+  ensures followStep(found, moved, open) == FollowStep.moved <==> WorkData.FollowStepOf(found, moved, open) == WorkData.FollowMoved
+  ensures followStep(found, moved, open) == FollowStep.closed <==> WorkData.FollowStepOf(found, moved, open) == WorkData.FollowClosed
+  ensures followStep(found, moved, open) == FollowStep.kept <==> WorkData.FollowStepOf(found, moved, open) == WorkData.FollowKept
+{
+}
+
+lemma ImportStepMatchesModel(closed: bool, hasPrior: bool, priorIsTarget: bool)
+  ensures importStep(closed, hasPrior, priorIsTarget) == ImportStep.skip <==> WorkData.ImportStepOf(closed, hasPrior, priorIsTarget) == WorkData.ImportSkip
+  ensures importStep(closed, hasPrior, priorIsTarget) == ImportStep.remove <==> WorkData.ImportStepOf(closed, hasPrior, priorIsTarget) == WorkData.ImportRemove
+  ensures importStep(closed, hasPrior, priorIsTarget) == ImportStep.move <==> WorkData.ImportStepOf(closed, hasPrior, priorIsTarget) == WorkData.ImportMove
+  ensures importStep(closed, hasPrior, priorIsTarget) == ImportStep.write <==> WorkData.ImportStepOf(closed, hasPrior, priorIsTarget) == WorkData.ImportWrite
 {
 }
 
@@ -1409,7 +1843,7 @@ lemma IsClosedItemMatchesModel(id: string, prefix: string, open: bool)
 }
 
 lemma SlugFromMatchesModel(s: string, i: nat, started: bool, gap: bool)
-  ensures slugFrom(s, i, started, gap) == WorkData.SlugFrom(s, i, started, gap)
+  ensures slugFrom(s, i, started, gap) == WorkData.TF.HyphenSlugFrom(s, i, started, gap)
   decreases |s| - i
 {
   if i < |s| {
@@ -1419,7 +1853,7 @@ lemma SlugFromMatchesModel(s: string, i: nat, started: bool, gap: bool)
 }
 
 lemma SlugMatchesModel(name: string)
-  ensures slug(name) == WorkData.Slug(name)
+  ensures slug(name) == WorkData.TF.HyphenSlug(name)
 {
   LowerMatchesModel(name);
   SlugFromMatchesModel(lower(name), 0, false, false);
@@ -1433,17 +1867,18 @@ lemma HubIdForMatchesModel(projectName: string, project: string)
 
 lemma BrEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures brEnd(s, i) == WorkData.BrEnd(s, i)
+  ensures brEnd(s, i) == WorkData.TF.BrEnd(s, i)
 {
   if i + 3 <= |s| {
     LowerMatchesModel(s[i..i + 3]);
     SpaceRunEndMatchesModel(s, i + 3);
+    FormalFacts.SpaceRunEndIsScan(s, i + 3);
   }
 }
 
 lemma PlainFromMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures plainFrom(s, i) == WorkData.PlainFrom(s, i)
+  ensures plainFrom(s, i) == WorkData.TF.BreaksAsNewlinesFrom(s, i)
   decreases |s| - i
 {
   if i < |s| {
@@ -1454,7 +1889,7 @@ lemma PlainFromMatchesModel(s: string, i: nat)
 }
 
 lemma PlainTextMatchesModel(html: string)
-  ensures plainText(html) == WorkData.PlainText(html)
+  ensures plainText(html) == WorkData.TF.BreaksAsNewlines(html)
 {
   PlainFromMatchesModel(html, 0);
 }
@@ -1462,15 +1897,17 @@ lemma PlainTextMatchesModel(html: string)
 // ---------------------------------------------------------------- the exported character rules
 
 lemma CharactersMatchModel(c: int, s: string, i: nat, w: string)
-  ensures isWordUnit(c) == WorkData.Word(c)
-  ensures isSpaceUnit(c) == WorkData.Space(c)
-  ensures isLineEndUnit(c) == WorkData.LineEnd(c)
-  ensures hasAt(s, i, w) == WorkData.At(s, i, w)
+  ensures isWordUnit(c) == Fnd.WordCode(c)
+  ensures isSpaceUnit(c) == Fnd.JsSpaceCode(c)
+  ensures isLineEndUnit(c) == Fnd.LineTerminatorCode(c)
+  // augur-formal's StartsWithAt clamps an index past the end to the end, where it holds for the
+  // empty word; hasAt does not. Every word the scripts look for has a code unit.
+  ensures hasAt(s, i, w) == (i <= |s| && WorkData.U.StartsWithAt(s, w, i))
 {
 }
 
 lemma NumberTextMatchesModel(digits: string)
-  ensures numberText(digits) == WorkData.NumberText(digits)
+  ensures numberText(digits) == WorkData.DT.NumberText(digits)
 {
   NumberTextFromMatchesModel(digits, 0);
 }
@@ -1592,7 +2029,7 @@ lemma IsGoneReportMatchesModel(id: string, prefix: string, read: bool, listed: b
 }
 
 lemma WithLinksFromMatchesModel(acc: seq<string>, links: seq<string>, i: nat)
-  ensures withLinksFrom(acc, links, i) == WorkData.WithLinksFrom(acc, links, i)
+  ensures withLinksFrom(acc, links, i) == WorkData.L.AppendNew(acc, links, i)
   decreases |links| - i
 {
   if i < |links| {
@@ -1602,13 +2039,13 @@ lemma WithLinksFromMatchesModel(acc: seq<string>, links: seq<string>, i: nat)
 }
 
 lemma WithLinksMatchesModel(derived: seq<string>, links: seq<string>)
-  ensures withLinks(derived, links) == WorkData.WithLinks(derived, links)
+  ensures withLinks(derived, links) == WorkData.L.AppendNew(derived, links, 0)
 {
   WithLinksFromMatchesModel(derived, links, 0);
 }
 
 lemma LinkTargetsFromMatchesModel(derived: seq<string>, acc: seq<string>, links: seq<string>, i: nat)
-  ensures linkTargetsFrom(derived, acc, links, i) == WorkData.LinkTargetsFrom(derived, acc, links, i)
+  ensures linkTargetsFrom(derived, acc, links, i) == WorkData.L.NewItems(derived, acc, links, i)
   decreases |links| - i
 {
   if i < |links| {
@@ -1620,18 +2057,19 @@ lemma LinkTargetsFromMatchesModel(derived: seq<string>, acc: seq<string>, links:
 }
 
 lemma LinkTargetsMatchesModel(derived: seq<string>, links: seq<string>)
-  ensures linkTargets(derived, links) == WorkData.LinkTargets(derived, links)
+  ensures linkTargets(derived, links) == WorkData.L.NewItems(derived, [], links, 0)
 {
   LinkTargetsFromMatchesModel(derived, [], links, 0);
 }
 
 lemma IsDateTimeMatchesModel(s: string)
-  ensures isDateTime(s) == WorkData.IsDateTime(s)
+  ensures isDateTime(s) == WorkData.US.SqlDateTimeShape(s)
 {
   DayPartMatchesModel(s);
   DigitsAtMatchesModel(s, 11, 2);
   DigitsAtMatchesModel(s, 14, 2);
   DigitsAtMatchesModel(s, 17, 2);
+  WorkData.SqlShapeIsParts(s);
 }
 
 lemma WhenOfMatchesModel(s: string)

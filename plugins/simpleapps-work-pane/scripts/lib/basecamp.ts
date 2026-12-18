@@ -3,7 +3,15 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { basecampId, hubIdFor, laterText, orUnknown, plainText, statusOf } from "../work-rules.ts";
+import {
+  basecampId,
+  hubIdFor,
+  importStep,
+  laterText,
+  orUnknown,
+  plainText,
+  statusOf,
+} from "../work-rules.ts";
 import { serializeYaml } from "./frontmatter.ts";
 import { writeIfChanged } from "./github.ts";
 import type { Doc } from "./tree.ts";
@@ -104,10 +112,11 @@ export function importBasecamp(root: string, todos: Todo[]) {
   for (const todo of todos) {
     const id = basecampId(false, String(todo.id));
     const prior = existing.get(id);
-    // work/ is open-only: a closed todo leaves, and is never written
-    if (todo.status === "closed") {
-      if (prior) {
-        rmSync(prior);
+    const closed = todo.status === "closed";
+    // work/ is open-only: a closed todo leaves, and is never written (proved importStep)
+    if (closed) {
+      if (importStep(true, prior !== undefined, false) === "remove") {
+        rmSync(String(prior));
         report.removed++;
       }
       continue;
@@ -115,8 +124,8 @@ export function importBasecamp(root: string, todos: Todo[]) {
     const hub = hubForProject(root, hubs, todo, report.hubsCreated);
     const { data, body } = todoItem(todo, text(hub.data.id));
     const file = join(dirname(hub.file), "items", `${id}.md`);
-    if (prior && prior !== file) {
-      rmSync(prior);
+    if (importStep(false, prior !== undefined, prior === file) === "move") {
+      rmSync(String(prior));
       report.moved++;
     }
     mkdirSync(dirname(file), { recursive: true });

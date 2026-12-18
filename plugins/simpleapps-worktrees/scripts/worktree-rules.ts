@@ -25,7 +25,7 @@ export type RunPlan = "direct" | "via-shell" | "refused-shell";
 
 // ---------------------------------------------------------------- general loops
 
-/** Where the run of code units passing `ok` that starts at `i` ends (model: Text.ScanEnd). */
+/** Where the run of code units passing `ok` that starts at `i` ends (model: augur-formal's Scans.ScanEnd). */
 function wtRunEnd(s: string, i: number, ok: (c: number) => boolean): number {
   //@ verify
   //@ pure

@@ -324,7 +324,10 @@ test("status reports settings and items; validate, link, chart, summary and foll
   assert.match(followed.out, /other orgs, not followed/);
   assert.match(followed.out, /transferred, not followed/);
   assert.match(followed.out, /failed \(1\): gh-tool-8/);
-  assert.equal(run(root, ["follow", "--depth", "0"]).code, 2);
+  // A depth is a whole number as String(n) writes it, at least 1; Number read "1e0", " 1", "0x1"
+  // and "1.0" as 1
+  for (const depth of ["0", "abc", "1e0", " 1", "0x1", "1.0", "01"])
+    assert.equal(run(root, ["follow", "--depth", depth]).code, 2, depth);
 });
 
 test("log-check writes one capped line per check; status reports the last check and flags stale (GH #34)", () => {

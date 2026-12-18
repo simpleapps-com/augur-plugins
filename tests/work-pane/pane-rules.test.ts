@@ -27,14 +27,16 @@ import {
   isTrackedIssue,
   isWebUrl,
   isTrackedTodo,
+  listComplete,
   nextFilter,
+  nextOffset,
   nextRetries,
   notesBriefProblem,
   openerOf,
   outcomeOf,
   logsCheck,
   pendingOf,
-  readsNextPage,
+  readsOn,
   recordsFullSync,
   runsLinkedPass,
   shouldRetry,
@@ -227,26 +229,46 @@ test("shouldRetry and nextRetries: at most 8 retries in a row", () => {
     }
 });
 
-/** The pane's pendingLabel, as a tag: undefined pending is "not checked". */
-function pendingLabel(checked: boolean, neverSynced: boolean, basecamp: number, github: number) {
+/** The pane's pendingLabel, as a tag: undefined pending is "not checked"; a null count (a read
+    that failed) is unknown, never 0, so "up to date" needs both counts read and zero. */
+function pendingLabel(
+  checked: boolean,
+  neverSynced: boolean,
+  basecamp: number | null,
+  github: number | null,
+) {
   if (!checked) return "not-checked";
   if (neverSynced) return "never-synced";
-  return basecamp || github ? "changed" : "up-to-date";
+  if ((basecamp ?? 0) > 0 || (github ?? 0) > 0) return "changed";
+  return basecamp === null || github === null ? "unknown" : "up-to-date";
 }
 
-test("pendingOf and hasChanges agree with the pane's label and Sync", () => {
-  const counts = [0, 1, 3];
+/** One case: the proved rules, given each count as known-and-value, against the oracle. */
+function checkPending(
+  checked: boolean,
+  neverSynced: boolean,
+  basecamp: number | null,
+  github: number | null,
+) {
+  const args = [
+    checked,
+    neverSynced,
+    basecamp !== null,
+    basecamp ?? 0,
+    github !== null,
+    github ?? 0,
+  ] as const;
+  const changes = checked && (neverSynced || (basecamp ?? 0) > 0 || (github ?? 0) > 0);
+  assert.equal(pendingOf(...args), pendingLabel(checked, neverSynced, basecamp, github));
+  assert.equal(hasChanges(...args), changes);
+}
+
+test("pendingOf and hasChanges agree with the pane's label and Sync; a failed read is unknown", () => {
+  const counts = [null, 0, 1, 3];
   for (const checked of BOOLS)
     for (const neverSynced of BOOLS)
       for (const basecamp of counts)
-        for (const github of counts) {
-          const changes = checked && (neverSynced || basecamp > 0 || github > 0);
-          assert.equal(
-            pendingOf(checked, neverSynced, basecamp, github),
-            pendingLabel(checked, neverSynced, basecamp, github),
-          );
-          assert.equal(hasChanges(checked, neverSynced, basecamp, github), changes);
-        }
+        for (const github of counts) checkPending(checked, neverSynced, basecamp, github);
 });
 
 test("outcomeOf: did not run, then locked, then failed, else synced", () => {
@@ -360,7 +382,7 @@ test("isWebUrl and openerOf: only https:// pages open, with the OS's opener (GH 
   assert.equal(openerOf(""), "xdg-open");
 });
 
-test("viewShown, siteFeedback and readsNextPage: the Feedback view and the count (GH #76)", () => {
+test("viewShown and siteFeedback: the Feedback view and the count (GH #76)", () => {
   for (const stored of ["summary", "list", "feedback", "", "List", "other"])
     assert.equal(
       viewShown(stored),
@@ -372,14 +394,21 @@ test("viewShown, siteFeedback and readsNextPage: the Feedback view and the count
         siteFeedback(intRead, 2, siteRead, 3),
         intRead && siteRead ? { read: true, count: 5 } : { read: false, count: 0 },
       );
-  for (const [rows, limit] of [
-    [1000, 1000],
-    [999, 1000],
-    [0, 1000],
-    [0, 0],
-    [1001, 1000],
-  ] as const)
-    assert.equal(readsNextPage(rows, limit), limit > 0 && rows >= limit);
+});
+
+test("readsOn, nextOffset and listComplete are augur-formal's UtilsPages, with its cap of 50", () => {
+  for (const rows of [0, 1, 999, 1000, 1001])
+    for (const pages of [0, 1, 49, 50, 51]) {
+      assert.equal(readsOn(rows, pages), rows > 0 && pages < 50);
+      assert.equal(listComplete(rows, pages), !(rows > 0 && pages >= 50));
+      assert.equal(nextOffset(pages * 1000, rows), pages * 1000 + rows);
+    }
+  // A short page is not the end: only an empty one is (UtilsPages' wrong fix (b))
+  assert.equal(readsOn(1, 1), true);
+  // The cap: a 50th page with rows ends the read, and the read says it may be missing rows
+  assert.equal(readsOn(1000, 50), false);
+  assert.equal(listComplete(1000, 50), false);
+  assert.equal(listComplete(0, 50), true);
 });
 
 test("columnIndex: a table's column by name, the first so named, else -1 (GH #81)", () => {

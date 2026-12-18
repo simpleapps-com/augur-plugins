@@ -8,12 +8,14 @@ import { join } from "node:path";
 
 import type { FeedbackSite } from "../work-rules.ts";
 import {
+  decimalValue,
   feedbackOrder,
   feedbackSource,
   feedbackTotal,
   isListed,
   issueOrder,
   lower,
+  numberText,
   openSites,
   parseGithubId,
   shortRef,
@@ -184,11 +186,15 @@ function buildGroups(root: string, me: string[], watchRepos: string[]): WorkList
     .map((data) => ({ key: siteFor(data), data }))
     .sort((a, b) => todoOrder(a.key, b.key, text(a.data.updated), text(b.data.updated)))
     .map(({ key, data }) => ({ key, row: row(data) }));
-  // By repo, then issue number; every listed issue's id parses (`listed` keeps only watched repos)
+  // By repo, then issue number; every listed issue's id parses (`listed` keeps only watched repos),
+  // its number read with leading zeros dropped (proved numberText, decimalValue)
+  const issueNumber = (digits: string) => decimalValue(numberText(digits));
   const github = items
     .filter((data) => data.source !== "basecamp")
     .map((data) => ({ id: parseGithubId(text(data.id), org), data }))
-    .sort((a, b) => issueOrder(a.id.repo, b.id.repo, Number(a.id.digits), Number(b.id.digits)))
+    .sort((a, b) =>
+      issueOrder(a.id.repo, b.id.repo, issueNumber(a.id.digits), issueNumber(b.id.digits)),
+    )
     .map(({ id, data }) => ({ key: id.repo, row: row(data) }));
   return { basecamp: grouped(basecamp), github: grouped(github) };
 }

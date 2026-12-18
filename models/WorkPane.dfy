@@ -7,12 +7,21 @@
 // which lists to build, and what each step of the check and sync cycle does (sections "the check
 // and sync cycle" and "the lists the pane builds", which also names the trusted boundary).
 // Each rule keeps the behaviour of the pane it replaces (GH #14), so `work/` keeps working as it
-// does today. Every scan and search is a case of the shared ones in Text.dfy, proved once there.
+// does today. Every scan and search is a case of augur-formal's general ones (`Scans`), proved once
+// there.
 
-include "Text.dfy"
+include "FormalFacts.dfy"
 
 module WorkPane {
-  import opened Text
+  import opened Scans = AugurFormal.Scans
+  import F = AugurFormal.Foundation
+  import U = AugurFormal.Utils
+  import SG = AugurFormal.UtilsSegments
+  import FF = FormalFacts
+  import L = AugurFormal.Lists
+  import D = AugurFormal.Digits
+  import Du = AugurFormal.Durations
+  import UP = AugurFormal.UtilsPages
 
   // ---------------------------------------------------------------- counts
   // A count is unknown (its call failed), or `open` with `complete` false when the tool stopped
@@ -61,18 +70,12 @@ module WorkPane {
     isOpen && isGithub && isIssue && watched
   }
 
-  predicate DigitCode(c: int) { 48 <= c <= 57 }
-
-  predicate DigitText(s: string)
-  {
-    forall k :: 0 <= k < |s| ==> DigitCode(s[k] as int)
-  }
-
   // An item id `gh-<repo>-<n>` belongs to a watched repo when it is that repo's prefix
-  // (`gh-<repo>-`, lowercased by the shell) followed by one or more digits.
+  // (`gh-<repo>-`, lowercased by the shell) followed by one or more digits (augur-formal's
+  // Digits.AllDigits).
   predicate IsIssueIdOf(id: string, prefix: string)
   {
-    |id| > |prefix| && id[..|prefix|] == prefix && DigitText(id[|prefix|..])
+    |id| > |prefix| && U.StartsWithAt(id, prefix, 0) && D.AllDigits(id[|prefix|..])
   }
 
   lemma IssueIdExamples()
@@ -83,7 +86,7 @@ module WorkPane {
   {
     assert "gh-site-12"[..8] == "gh-site-";
     assert "gh-site-12"[8..] == "12";
-    assert "gh-site-12a"[8..] == "12a" && !DigitCode("12a"[2] as int);
+    assert "gh-site-12a"[8..] == "12a" && !D.Digit("12a"[2]);
     assert "gh-sites-12"[..8] != "gh-site-" by { assert "gh-sites-12"[7] != "gh-site-"[7]; }
   }
 
@@ -100,11 +103,7 @@ module WorkPane {
   // followed by a path. The pane names it for the person to remove; it never calls it.
   const BasecampOrigin := "https://basecamp.augur-mcp.com"
 
-  predicate IsBasecampUrl(url: string)
-  {
-    |url| >= |BasecampOrigin| && url[..|BasecampOrigin|] == BasecampOrigin
-      && (|url| == |BasecampOrigin| || url[|BasecampOrigin|] == '/')
-  }
+  predicate IsBasecampUrl(url: string) { SG.PathAtOrUnder(url, BasecampOrigin) }
 
   lemma BasecampUrlExamples()
     ensures IsBasecampUrl("https://basecamp.augur-mcp.com/mcp")
@@ -144,12 +143,13 @@ module WorkPane {
   // ---------------------------------------------------------------- closed linked todos
   // A linked todo seen completed is not fetched again for 7 days; a reopen shows within a week.
 
-  const ClosedTtlMs: int := 7 * 24 * 60 * 60 * 1000
+  // The duration and the expiry are augur-formal's Durations and Foundation.Live.
+  const ClosedTtlMs: int := Du.ToMillis(Du.Days(7)).ms
 
   // Still within the 7 days: skip it, and keep remembering it.
   predicate IsRecentlyClosed(now: int, closedAt: int)
   {
-    now - closedAt < ClosedTtlMs
+    F.Live(closedAt + ClosedTtlMs, now)
   }
 
   // Skipped when it was seen closed within the 7 days; never when it was not seen closed.
@@ -206,29 +206,45 @@ module WorkPane {
   }
 
   // ---------------------------------------------------------------- pending changes
-  // What the pane says about changes waiting for a Sync.
+  // What the pane says about changes waiting for a Sync. Each count is known or not: a read that
+  // failed is unknown (null in the pane), never 0, since 0 means nothing changed (the owner,
+  // 2026-12-17: "failure should be null or false, while zero is zero").
 
-  datatype Pending = NotChecked | NeverSynced | UpToDate | Changed
+  datatype Pending = NotChecked | NeverSynced | UpToDate | Changed | Unknown
 
-  function PendingOf(checked: bool, neverSynced: bool, basecamp: int, github: int): Pending
+  function PendingOf(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int,
+                     githubKnown: bool, github: int): Pending
   {
     if !checked then NotChecked
     else if neverSynced then NeverSynced
-    else if basecamp > 0 || github > 0 then Changed
+    else if (basecampKnown && basecamp > 0) || (githubKnown && github > 0) then Changed
+    else if !basecampKnown || !githubKnown then Unknown
     else UpToDate
   }
 
-  // There is something to sync (and auto_sync starts one).
-  predicate HasChanges(checked: bool, neverSynced: bool, basecamp: int, github: int)
+  // There is something to sync (and auto_sync starts one). An unknown count is not a change: the
+  // read that failed would most likely fail the Sync too (the owner, 2026-12-17).
+  predicate HasChanges(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int,
+                       githubKnown: bool, github: int)
   {
-    checked && (neverSynced || basecamp > 0 || github > 0)
+    checked && (neverSynced || (basecampKnown && basecamp > 0) || (githubKnown && github > 0))
   }
 
   // The label and the Sync agree: changes exactly when the pane says "never synced" or "changed".
-  lemma ChangesMatchLabel(checked: bool, neverSynced: bool, basecamp: int, github: int)
-    ensures HasChanges(checked, neverSynced, basecamp, github) <==>
-      (PendingOf(checked, neverSynced, basecamp, github) == NeverSynced ||
-       PendingOf(checked, neverSynced, basecamp, github) == Changed)
+  lemma ChangesMatchLabel(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int,
+                          githubKnown: bool, github: int)
+    ensures HasChanges(checked, neverSynced, basecampKnown, basecamp, githubKnown, github) <==>
+      (PendingOf(checked, neverSynced, basecampKnown, basecamp, githubKnown, github) == NeverSynced ||
+       PendingOf(checked, neverSynced, basecampKnown, basecamp, githubKnown, github) == Changed)
+  {
+  }
+
+  // "Up to date" only when both counts were read and both are zero: a failed read never shows as
+  // nothing changed.
+  lemma UpToDateIsKnownZero(checked: bool, neverSynced: bool, basecampKnown: bool, basecamp: int,
+                            githubKnown: bool, github: int)
+    ensures PendingOf(checked, neverSynced, basecampKnown, basecamp, githubKnown, github) == UpToDate ==>
+      basecampKnown && githubKnown && basecamp <= 0 && github <= 0
   {
   }
 
@@ -640,21 +656,8 @@ module WorkPane {
   // In the scripts the same holds for refresh.ts' lastOkAt (Date.parse) and logWord (words):
   // tests/work-pane/work.test.ts "log-check …".
 
-  // A watched repo is named by what follows its last "/".
-  function NameStart(repo: string, i: nat): nat
-    requires i <= |repo|
-    ensures NameStart(repo, i) <= i
-  {
-    RunStart(repo, 0, i, (c: int) => c != 47)
-  }
-
-  function RepoName(repo: string): string { repo[NameStart(repo, |repo|)..] }
-
-  lemma RepoNameHasNoSlash(repo: string, i: nat)
-    requires i <= |repo|
-    ensures forall k :: NameStart(repo, i) <= k < i ==> repo[k] as int != 47
-  {
-  }
+  // A watched repo is named by what follows its last "/": augur-formal's
+  // UtilsSegments.AfterLastCode at 47.
 
   // Some name from i on has id as an issue: the search for one stops short of the end.
   predicate WatchedFrom(id: string, names: seq<string>, i: nat)
@@ -726,56 +729,10 @@ module WorkPane {
   datatype RemoteTodo = RemoteTodo(id: int, projectId: int, projectName: string, list: string, updatedKnown: bool, updatedMs: int)
   datatype LocalTodo = LocalTodo(num: int, updatedKnown: bool, updatedMs: int, hasProject: bool, projectId: int, mine: bool)
 
-  function TodoAt(todos: seq<RemoteTodo>, id: int, i: nat): int
-    requires i <= |todos|
-    ensures TodoAt(todos, id, i) == -1 || (i <= TodoAt(todos, id, i) < |todos| && todos[TodoAt(todos, id, i)].id == id)
-  {
-    var j := ListEnd(todos, i, (t: RemoteTodo) => t.id != id);
-    if j < |todos| then j else -1
-  }
-
-  // Each todo once, in first-seen order, as last seen (a Map's behaviour).
-  function UniqueFrom(acc: seq<RemoteTodo>, todos: seq<RemoteTodo>, i: nat): seq<RemoteTodo>
-    decreases |todos| - i
-  {
-    if i >= |todos| then acc
-    else
-      var t := todos[i];
-      var k := TodoAt(acc, t.id, 0);
-      UniqueFrom(if k < 0 then acc + [t] else acc[..k] + [t] + acc[k + 1..], todos, i + 1)
-  }
-
-  predicate IdsUnique(todos: seq<RemoteTodo>)
-  {
-    forall a, b :: 0 <= a < b < |todos| ==> todos[a].id != todos[b].id
-  }
-
-  lemma TodoAtMissing(todos: seq<RemoteTodo>, id: int, i: nat)
-    requires i <= |todos|
-    requires TodoAt(todos, id, i) == -1
-    ensures forall k :: i <= k < |todos| ==> todos[k].id != id
-  {
-  }
-
-  // No id twice in the result.
-  lemma UniqueHasNoRepeats(acc: seq<RemoteTodo>, todos: seq<RemoteTodo>, i: nat)
-    requires IdsUnique(acc)
-    ensures IdsUnique(UniqueFrom(acc, todos, i))
-    decreases |todos| - i
-  {
-    if i < |todos| {
-      var t := todos[i];
-      var k := TodoAt(acc, t.id, 0);
-      if k < 0 {
-        TodoAtMissing(acc, t.id, 0);
-        UniqueHasNoRepeats(acc + [t], todos, i + 1);
-      } else {
-        var next := acc[..k] + [t] + acc[k + 1..];
-        assert forall a :: 0 <= a < |next| ==> next[a].id == acc[a].id;
-        UniqueHasNoRepeats(next, todos, i + 1);
-      }
-    }
-  }
+  // A todo's key. Each todo once, in first-seen order, as last seen (a Map's behaviour), is
+  // augur-formal's Lists.KeepEachKey over it: no id twice (KeepEachKeyHasNoRepeats), and every id
+  // read from the index kept (KeepEachKeyKeepsEveryKey).
+  function TodoId(t: RemoteTodo): int { t.id }
 
   function LocalAt(local: seq<LocalTodo>, num: int, i: nat): int
     ensures LocalAt(local, num, i) == -1 || (i <= LocalAt(local, num, i) < |local|)
@@ -922,10 +879,8 @@ module WorkPane {
     if i < |ids| { ClosedNowIsNow(ids, now, i + 1); }
   }
 
-  predicate ClosedIdsUnique(s: seq<ClosedTodo>)
-  {
-    forall a, b :: 0 <= a < b < |s| ==> s[a].id != s[b].id
-  }
+  // A closed entry's key: one entry per id is augur-formal's Lists.KeysDistinct over it.
+  function ClosedId(c: ClosedTodo): int { c.id }
 
   lemma KeptFromIn(closed: seq<ClosedTodo>, ids: seq<int>, now: int, i: nat)
     ensures forall c :: c in KeptFrom(closed, ids, now, i) ==> (exists k :: i <= k < |closed| && closed[k] == c) && !IdFrom(ids, c.id, 0)
@@ -935,8 +890,8 @@ module WorkPane {
   }
 
   lemma KeptFromUnique(closed: seq<ClosedTodo>, ids: seq<int>, now: int, i: nat)
-    requires ClosedIdsUnique(closed)
-    ensures ClosedIdsUnique(KeptFrom(closed, ids, now, i))
+    requires L.KeysDistinct(closed, ClosedId)
+    ensures L.KeysDistinct(KeptFrom(closed, ids, now, i), ClosedId)
     decreases |closed| - i
   {
     if i < |closed| {
@@ -953,7 +908,7 @@ module WorkPane {
   }
 
   lemma ClosedNowFromUnique(ids: seq<int>, now: int, i: nat)
-    ensures ClosedIdsUnique(ClosedNowFrom(ids, now, i))
+    ensures L.KeysDistinct(ClosedNowFrom(ids, now, i), ClosedId)
     decreases |ids| - i
   {
     if i < |ids| {
@@ -965,8 +920,8 @@ module WorkPane {
   // The closed record keeps one entry per id (the code's comment promised it): kept entries are
   // unique and none is closed again now; the new ones are unique, each an id closed now.
   lemma RememberClosedOnePerId(closed: seq<ClosedTodo>, ids: seq<int>, now: int)
-    requires ClosedIdsUnique(closed)
-    ensures ClosedIdsUnique(RememberClosed(closed, ids, now))
+    requires L.KeysDistinct(closed, ClosedId)
+    ensures L.KeysDistinct(RememberClosed(closed, ids, now), ClosedId)
   {
     KeptFromUnique(closed, ids, now, 0);
     ClosedNowFromUnique(ids, now, 0);
@@ -1018,42 +973,6 @@ module WorkPane {
     decreases |servers| - i
   {
     if i < |servers| { DuplicatesAreOnUrl(servers, i + 1); }
-  }
-
-  predicate HasId(s: seq<RemoteTodo>, id: int) { exists u :: u in s && u.id == id }
-
-  lemma SpliceKeepsIds(acc: seq<RemoteTodo>, k: nat, t: RemoteTodo, id: int)
-    requires k < |acc| && acc[k].id == t.id
-    ensures HasId(acc, id) ==> HasId(acc[..k] + [t] + acc[k + 1..], id)
-  {
-    if HasId(acc, id) {
-      var u :| u in acc && u.id == id;
-      var j :| 0 <= j < |acc| && acc[j] == u;
-      var next := acc[..k] + [t] + acc[k + 1..];
-      assert next[j].id == id;
-    }
-  }
-
-  // Every todo id read from the index is in the unique list (with no repeats, above).
-  lemma UniqueKeepsEveryId(acc: seq<RemoteTodo>, todos: seq<RemoteTodo>, i: nat, id: int)
-    requires HasId(acc, id) || exists k :: i <= k < |todos| && todos[k].id == id
-    ensures HasId(UniqueFrom(acc, todos, i), id)
-    decreases |todos| - i
-  {
-    if i < |todos| {
-      var t := todos[i];
-      var k := TodoAt(acc, t.id, 0);
-      var next := if k < 0 then acc + [t] else acc[..k] + [t] + acc[k + 1..];
-      if k < 0 {
-        assert HasId(acc, id) ==> HasId(next, id) by {
-          if HasId(acc, id) { var u :| u in acc && u.id == id; assert u in next; }
-        }
-      } else {
-        SpliceKeepsIds(acc, k, t, id);
-      }
-      assert t in next;
-      UniqueKeepsEveryId(next, todos, i + 1, id);
-    }
   }
 
   function ProjectIdsFrom(acc: seq<int>, ids: seq<int>, i: nat): seq<int>
@@ -1194,23 +1113,12 @@ module WorkPane {
     if hasBasecamp then [basecampKey] + repos else repos
   }
 
-  predicate KeyFrom(keys: seq<string>, key: string, i: nat)
-    requires i <= |keys|
-  {
-    ListEnd(keys, i, (x: string) => x != key) < |keys|
-  }
-
-  lemma KeyFromMeansIn(keys: seq<string>, key: string, i: nat)
-    requires i <= |keys|
-    ensures KeyFrom(keys, key, i) <==> exists k :: i <= k < |keys| && keys[k] == key
-  {
-  }
-
   // A group shows under All, under its own key, and under a filter no group has any more (a sync
-  // emptied it): that falls back to All rather than an empty list.
+  // emptied it): that falls back to All rather than an empty list. Whether a key is among the keys
+  // is augur-formal's Utils.HasItemFrom.
   predicate ShowsGroup(filter: string, key: string, keys: seq<string>)
   {
-    filter == "" || filter == key || !KeyFrom(keys, filter, 0)
+    filter == "" || filter == key || !U.HasItemFrom(keys, filter, 0)
   }
 
   lemma AllShowsEveryGroup(key: string, keys: seq<string>)
@@ -1223,7 +1131,7 @@ module WorkPane {
     requires filter != "" && filter in keys
     ensures ShowsGroup(filter, key, keys) <==> key == filter
   {
-    KeyFromMeansIn(keys, filter, 0);
+    var k :| 0 <= k < |keys| && keys[k] == filter;
   }
 
   // A filter no group has shows every group.
@@ -1231,7 +1139,6 @@ module WorkPane {
     requires filter !in keys
     ensures ShowsGroup(filter, key, keys)
   {
-    KeyFromMeansIn(keys, filter, 0);
   }
 
   // ---------------------------------------------------------------- feedback counts (GH76)
@@ -1289,36 +1196,60 @@ module WorkPane {
   {
   }
 
-  // The site list is read a page at a time: a full page means there may be more.
-  predicate ReadsNextPage(rows: int, limit: int) { limit > 0 && rows >= limit }
+  // ---------------------------------------------------------------- paged lists
+  // The site list and each feedback list are read as augur-formal's UtilsPages reads a paged
+  // route: a page of ListPageSize rows asked for at a time; read on while a page held rows and
+  // the cap leaves another call (UP.Continues); the next offset is past the rows that page held
+  // (UP.NextOffset), never page × size; a read that ends on the cap (UP.CapReached) may be
+  // missing rows. The old rule, stop on a short page, is UtilsPages' wrong fix (b)
+  // (ReadUntilShortFrom): a route whose own ceiling is below the size asked for stops after one
+  // page, and a route that ignores `offset` never stops.
+  //
+  // The size is the connector's most per call; the cap is UtilsPages' PageCap calls (50,000 rows
+  // a list here).
+  const ListPageSize: nat := 1000
 
-  lemma ShortPageIsTheLast(rows: int, limit: int)
-    ensures rows < limit ==> !ReadsNextPage(rows, limit)
-    ensures limit > 0 ==> ReadsNextPage(limit, limit)
+  // A list read that ended on the cap is not read: like a list whose call failed, so a site is
+  // skipped and named (HalfReadIsSkipped) and never shows a count lower than its real one, and a
+  // capped site list leaves feedback unread.
+  predicate ListComplete(lastPageLength: nat, pagesRead: nat)
+  {
+    !UP.CapReached(lastPageLength, pagesRead, UP.PageCap)
+  }
+
+  // What the shell's loop does is UtilsPages.ReadLoop at ListPageSize from 0: every row from the
+  // start unless the cap is reported (UP.CompleteUnlessFlagged), never more than PageCap calls
+  // (UP.CallsWithinCap), whatever the route's own ceiling (UP.ReadsEverything).
+  lemma ListReadsAreUtilsPages<T>(rows: seq<T>, max: nat)
+    requires max > 0
+    ensures !UP.LoopEndsOnCap(rows, max, ListPageSize, 0, 0, UP.PageCap)
+      ==> UP.ReadLoop(rows, max, ListPageSize, 0, 0, UP.PageCap) == rows
+    ensures UP.LoopCalls(rows, max, ListPageSize, 0, 0, UP.PageCap) <= UP.PageCap
+  {
+    UP.CompleteUnlessFlagged(rows, max, ListPageSize, 0, 0, UP.PageCap);
+    UP.CallsWithinCap(rows, max, ListPageSize, 0, 0, UP.PageCap);
+  }
+
+  lemma ListPageExamples()
+    ensures UP.Continues(1000, 1, UP.PageCap) && UP.Continues(1, 1, UP.PageCap)
+    ensures !UP.Continues(0, 1, UP.PageCap) && !UP.Continues(1000, 50, UP.PageCap)
+    ensures UP.NextOffset(1000, 7) == 1007
+    ensures ListComplete(0, 3) && ListComplete(1000, 49) && !ListComplete(1, 50)
   {
   }
 
-  // A table's column by name: the first column so named, or -1 when there is none (an empty
-  // list's table has no columns at all).
-  function ColumnIndex(columns: seq<string>, name: string): int
-  {
-    var j := ListEnd(columns, 0, (x: string) => x != name);
-    if j < |columns| then j else -1
-  }
-
+  // A table's column by name is augur-formal's Utils.ItemIndexFrom from 0: the first column so
+  // named, or -1 when there is none (an empty list's table has no columns at all).
+  //
   // GH81 c-column: a site id is read only from a column that is there and is named siteId, so a
   // table without one reads no ids rather than another column's values.
   lemma ColumnIndexFindsTheName(columns: seq<string>, name: string)
-    ensures ColumnIndex(columns, name) == -1 <==> name !in columns
-    ensures ColumnIndex(columns, name) != -1 ==>
-      0 <= ColumnIndex(columns, name) < |columns| && columns[ColumnIndex(columns, name)] == name
-    ensures forall k :: 0 <= k < ColumnIndex(columns, name) ==> columns[k] != name
+    ensures U.ItemIndexFrom(columns, name, 0) == -1 <==> name !in columns
+    ensures U.ItemIndexFrom(columns, name, 0) != -1 ==>
+      0 <= U.ItemIndexFrom(columns, name, 0) < |columns| && columns[U.ItemIndexFrom(columns, name, 0)] == name
+    ensures forall k :: 0 <= k < U.ItemIndexFrom(columns, name, 0) ==> columns[k] != name
   {
-    var j := ListEnd(columns, 0, (x: string) => x != name);
-    if name in columns {
-      var k :| 0 <= k < |columns| && columns[k] == name;
-      assert j <= k;
-    }
+    FF.ItemIndexFromFacts(columns, name, 0);
   }
 
   // The Sync result names what feedback could not be read: all of it (no connector, or the site
@@ -1343,8 +1274,8 @@ module WorkPane {
   }
 
   // ---------------------------------------------------------------- feedback reports (GH91)
-  // Sync reads every report of each list on each site, new and reviewed, a page of 1000 at a time
-  // (ReadsNextPage), and hands them to `work refresh --feedback` beside the counts (WorkData
+  // Sync reads every report of each list on each site, new and reviewed, as UtilsPages reads a
+  // paged route ("paged lists"), and hands them to `work refresh --feedback` beside the counts (WorkData
   // "feedback items"). A list's open count is then its new reports (reviewCd 704) among the rows
   // read, in place of the one-row count call; reviewed ones (1185) are never counted.
   //

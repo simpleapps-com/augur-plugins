@@ -58,19 +58,19 @@ function AsPlan(p: RunPlan): Worktrees.RunPlan
 }
 
 // ---------------------------------------------------------------- the two shared scans
-// The only scan inductions in this file: the code's wtRunEnd and wtListEnd are Text's ScanEnd and
-// ListEnd for every test.
+// The only scan inductions in this file: the code's wtRunEnd and wtListEnd are augur-formal's
+// Scans.ScanEnd and ListEnd for every test.
 
 lemma WtRunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures forall ok: int -> bool :: wtRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures forall ok: int -> bool :: wtRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
 {
-  forall ok: int -> bool ensures wtRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok) { WtRunEndIsScanEnd(s, i, ok); }
+  forall ok: int -> bool ensures wtRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok) { WtRunEndIsScanEnd(s, i, ok); }
 }
 
 lemma WtRunEndIsScanEnd(s: string, i: nat, ok: int -> bool)
   requires i <= |s|
-  ensures wtRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures wtRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
   decreases |s| - i
 {
   if i < |s| { WtRunEndIsScanEnd(s, i + 1, ok); }
@@ -78,37 +78,38 @@ lemma WtRunEndIsScanEnd(s: string, i: nat, ok: int -> bool)
 
 lemma WtListEndMatchesModel<T>(xs: seq<T>, i: nat)
   requires i <= |xs|
-  ensures forall ok: T -> bool :: wtListEnd(xs, i, ok) == Text.ListEnd(xs, i, ok)
+  ensures forall ok: T -> bool :: wtListEnd(xs, i, ok) == AugurFormal.Scans.ListEnd(xs, i, ok)
   decreases |xs| - i
 {
   if i < |xs| { WtListEndMatchesModel(xs, i + 1); }
 }
 
 lemma WtHasPrefixMatchesModel(s: string, p: string)
-  ensures wtHasPrefix(s, p) == Worktrees.HasPrefix(s, p)
+  ensures wtHasPrefix(s, p) == Worktrees.U.StartsWithAt(s, p, 0)
 {
 }
 
 // ---------------------------------------------------------------- names
 
 lemma DotPairFromMatchesModel(s: string, i: nat)
-  ensures dotPairFrom(s, i) <==> exists k :: i <= k < |s| && Worktrees.DotPairAt(s, k)
+  ensures dotPairFrom(s, i) <==> exists k :: i <= k < |s| && Worktrees.PN.DotPairAt(s, k)
   decreases |s| - i
 {
   if i + 1 < |s| {
     DotPairFromMatchesModel(s, i + 1);
-    if s[i] == '.' && s[i + 1] == '.' { assert Worktrees.DotPairAt(s, i); }
+    if s[i] == '.' && s[i + 1] == '.' { assert Worktrees.PN.DotPairAt(s, i); }
   }
 }
 
+// The code's worktree name is augur-formal's folder name.
 lemma IsWorktreeNameMatchesModel(s: string)
-  ensures isWorktreeName(s) == Worktrees.ValidName(s)
+  ensures isWorktreeName(s) == Worktrees.PN.IsFolderName(s)
 {
   DotPairFromMatchesModel(s, 0);
   if |s| > 0 {
     WtRunEndMatchesModel(s, 1);
-    Text.ScanReaches(s, 1, |s|, isNameUnit);
-    assert forall c :: isNameUnit(c) == Worktrees.NameChar(c);
+    AugurFormal.Scans.ScanReaches(s, 1, |s|, isNameUnit);
+    assert forall c :: isNameUnit(c) == Worktrees.PN.FolderNameCode(c);
   }
 }
 
@@ -149,7 +150,7 @@ lemma ShellSafeMatchesModel(a: string)
   ensures shellSafe(a) == Worktrees.ShellSafe(a)
 {
   WtRunEndMatchesModel(a, 0);
-  Text.ScanReaches(a, 0, |a|, isShellSafeUnit);
+  AugurFormal.Scans.ScanReaches(a, 0, |a|, isShellSafeUnit);
   assert forall c :: isShellSafeUnit(c) == Worktrees.ShellSafeUnit(c);
 }
 
@@ -158,8 +159,8 @@ lemma RunPlanMatchesModel(platform: string, command: string, args: seq<string>)
 {
   forall a: string ensures shellSafe(a) == Worktrees.ShellSafe(a) { ShellSafeMatchesModel(a); }
   WtListEndMatchesModel(args, 0);
-  Text.ListEndExt(args, args, 0);
-  Text.ListReaches(args, 0, |args|, (a: string) => shellSafe(a));
+  AugurFormal.Scans.ListEndExt(args, args, 0);
+  AugurFormal.Scans.ListReaches(args, 0, |args|, (a: string) => shellSafe(a));
 }
 
 lemma BesideRepoMatchesModel(l: Layout)
@@ -171,7 +172,7 @@ lemma ModeOfMatchesModel(values: seq<string>)
   ensures AsBase(modeOf(values)) == Worktrees.ModeOf(values)
 {
   WtListEndMatchesModel(values, 0);
-  Text.ListEndExt(values, values, 0);
+  AugurFormal.Scans.ListEndExt(values, values, 0);
 }
 
 lemma RemoteDefaultMatchesModel(headExit: int, head: string, mainExit: int, masterExit: int)
@@ -227,7 +228,7 @@ lemma RestoresHooksMatchesModel(configs: seq<bool>, hasNodeModules: bool)
   ensures restoresHooks(configs, hasNodeModules) == Worktrees.RestoresHooks(configs, hasNodeModules)
 {
   WtListEndMatchesModel(configs, 0);
-  Text.ListEndExt(configs, configs, 0);
+  AugurFormal.Scans.ListEndExt(configs, configs, 0);
 }
 
 // ---------------------------------------------------------------- what a worktree holds, and removing
@@ -303,12 +304,12 @@ lemma IsLinkedWorktreeMatchesModel(lines: seq<string>, path: string)
   var paths := linkedPaths(lines);
   var ok := (p: string) => p != path;
   WtListEndMatchesModel(paths, 0);
-  Text.ListEndExt(paths, paths, 0);
-  var e := Text.ListEnd(paths, 0, ok);
+  AugurFormal.Scans.ListEndExt(paths, paths, 0);
+  var e := AugurFormal.Scans.ListEnd(paths, 0, ok);
   if e < |paths| { assert paths[e] == path; }
   if path in paths {
     var k :| 0 <= k < |paths| && paths[k] == path;
-    Text.ListReaches(paths, 0, |paths|, ok);
+    AugurFormal.Scans.ListReaches(paths, 0, |paths|, ok);
     assert !ok(paths[k]);
   }
 }

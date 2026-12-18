@@ -49,8 +49,8 @@ export function isTrackedIssue(
 }
 
 // ---------------------------------------------------------------- scans
-// Every scan here is one of these three, each proved once for any test (model: Text.ScanEnd,
-// Text.RunStart, Text.ListEnd). Named apart from work-rules.ts' runEnd, runStart and listEnd:
+// Every scan here is one of these three, each proved once for any test (model: augur-formal's
+// Scans.ScanEnd, RunStart, ListEnd). Named apart from work-rules.ts' runEnd, runStart and listEnd:
 // every proved file is one Dafny program.
 
 /** Where the run of code units passing `ok` that starts at `i` ends. */
@@ -229,32 +229,38 @@ export function nextRetries(notLoaded: boolean, retries: number): number {
   return retries;
 }
 
-/** What the pane says about changes waiting for a Sync. */
-export type Pending = "not-checked" | "never-synced" | "up-to-date" | "changed";
+/** What the pane says about changes waiting for a Sync. A count that could not be read is
+    unknown, never 0: "up to date" needs both counts read and both zero. */
+export type Pending = "not-checked" | "never-synced" | "up-to-date" | "changed" | "unknown";
 
 export function pendingOf(
   checked: boolean,
   neverSynced: boolean,
+  basecampKnown: boolean,
   basecamp: number,
+  githubKnown: boolean,
   github: number,
 ): Pending {
   //@ verify
   if (!checked) return "not-checked";
   if (neverSynced) return "never-synced";
-  if (basecamp > 0 || github > 0) return "changed";
+  if ((basecampKnown && basecamp > 0) || (githubKnown && github > 0)) return "changed";
+  if (!basecampKnown || !githubKnown) return "unknown";
   return "up-to-date";
 }
 
-/** There is something to sync (and auto_sync starts one). */
+/** There is something to sync (and auto_sync starts one); an unknown count is not a change. */
 export function hasChanges(
   checked: boolean,
   neverSynced: boolean,
+  basecampKnown: boolean,
   basecamp: number,
+  githubKnown: boolean,
   github: number,
 ): boolean {
   //@ verify
-  //@ ensures \result <==> (checked && (neverSynced || basecamp > 0 || github > 0))
-  return checked && (neverSynced || basecamp > 0 || github > 0);
+  //@ ensures \result <==> (checked && (neverSynced || (basecampKnown && basecamp > 0) || (githubKnown && github > 0)))
+  return checked && (neverSynced || (basecampKnown && basecamp > 0) || (githubKnown && github > 0));
 }
 
 /** What a `work refresh` report means. */
@@ -988,11 +994,29 @@ export function siteFeedback(
   return { read: false, count: 0 };
 }
 
-/** The site list is read a page at a time: a full page means there may be another. */
-export function readsNextPage(rows: number, limit: number): boolean {
+// Paged lists, read as augur-formal's UtilsPages reads a paged route (model: WorkPane "paged
+// lists"): on while a page held rows and the cap of 50 calls leaves another; the next offset past
+// the rows that page held; a read that ended on the cap may be missing rows, so is not complete.
+
+/** Read another page: the last one held rows, and fewer than 50 pages have been read. */
+export function readsOn(pageLength: number, pagesRead: number): boolean {
   //@ verify
-  //@ ensures \result <==> (limit > 0 && rows >= limit)
-  return limit > 0 && rows >= limit;
+  //@ ensures \result <==> (pageLength > 0 && pagesRead < 50)
+  return pageLength > 0 && pagesRead < 50;
+}
+
+/** The next page's offset: past the rows the last page held, never page × size. */
+export function nextOffset(offset: number, pageLength: number): number {
+  //@ verify
+  //@ ensures \result === offset + pageLength
+  return offset + pageLength;
+}
+
+/** A read is complete unless it ended on the cap: its 50th page still held rows. */
+export function listComplete(lastPageLength: number, pagesRead: number): boolean {
+  //@ verify
+  //@ ensures \result <==> !(lastPageLength > 0 && pagesRead >= 50)
+  return !(lastPageLength > 0 && pagesRead >= 50);
 }
 
 /** A table's column by name: the first so named, or -1 when there is none (GH #81: augur_list

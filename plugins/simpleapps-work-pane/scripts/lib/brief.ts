@@ -11,12 +11,14 @@ import {
   markersInOrder,
   projectInUrl,
   trimText,
+  whenMs,
 } from "../work-rules.ts";
 import { serializeYaml } from "./frontmatter.ts";
 import type { Api, GitHubRecord } from "./github.ts";
 import { ghApi } from "./github.ts";
 import type { Doc } from "./tree.ts";
 import { list, listHubs, listWorkFiles, loadWorkFile, text, workOrg } from "./tree.ts";
+import { localDay, localTime } from "./when.ts";
 
 const FM_KEYS = ["id", "title", "type", "hub", "written", "updated"];
 const SUMMARY = [
@@ -57,7 +59,8 @@ interface BriefState {
 export const briefPath = (root: string, hub: string) => join(root, "briefs", `brief-${hub}.md`);
 const statePath = (root: string, hub: string) => join(root, "briefs", `brief-${hub}.json`);
 
-const day = (when: string | null | undefined) => String(when ?? "").slice(0, 10);
+/** A stamp the brief stores (`YYYY-MM-DD HH:MM`, UTC) as the person's machine shows it. */
+const shownStamp = (stamp: string) => localTime(`${stamp.replace(" ", "T")}:00Z`);
 
 const listBriefs = (root: string) =>
   listWorkFiles(root)
@@ -71,8 +74,8 @@ const fromTodo = (todo: ProjectTodo): BriefItem => ({
   // hubTodos keeps only records whose URL names a project, so it is always there
   url: String(todo.app_url),
   owner: todo.assignee?.name ?? "",
-  updated: day(todo.updated_at),
-  due: day(todo.due_on ?? todo.due_at),
+  updated: localDay(todo.updated_at),
+  due: localDay(todo.due_on ?? todo.due_at),
 });
 
 const fromIssue =
@@ -83,7 +86,7 @@ const fromIssue =
     title: issue.title ?? "",
     url: issue.html_url ?? "",
     owner: (issue.assignees ?? []).map((a) => a.login).join(", "),
-    updated: day(issue.updated_at),
+    updated: localDay(issue.updated_at),
     due: "",
   });
 
@@ -145,8 +148,7 @@ function sinceSection(
 }
 
 function openSection(items: BriefItem[], today: string, asOf: string): string[] {
-  const quiet = (i: BriefItem) =>
-    isQuiet(i.updated !== "", Date.parse(today), Date.parse(i.updated));
+  const quiet = (i: BriefItem) => isQuiet(whenMs(i.updated), whenMs(today));
   const rows = [...items]
     .sort((a, b) => compareText(b.updated, a.updated))
     .map((i) => {
@@ -185,11 +187,11 @@ function render({ hub, written, updated, summary, items, state, today }: RenderI
     updated,
   };
   const bc = state.basecamp?.at
-    ? `Basecamp as of ${state.basecamp.at} UTC`
+    ? `Basecamp as of ${shownStamp(state.basecamp.at)}`
     : "Basecamp not read yet";
   const facts = [
     ...sinceSection(items, state, written),
-    ...openSection(items, today, `${bc} · GitHub as of ${updated} UTC.`),
+    ...openSection(items, today, `${bc} · GitHub as of ${shownStamp(updated)}.`),
   ];
   return [
     `---\n${serializeYaml(data, FM_KEYS)}\n---`,

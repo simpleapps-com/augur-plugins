@@ -3,6 +3,8 @@
 
 datatype BranchStep = force_delete | safe_delete | keep
 
+datatype BranchReason = merged_head | listed_merged | dirty | default_or_checked_out | unmerged
+
 function tipIsMergedHead(heads: seq<string>, tip: string): bool
 {
   headsHoldFrom(heads, tip, 0)
@@ -51,6 +53,28 @@ function branchStep(dirty: bool, name: string, tip: string, mergedHeads: seq<str
     BranchStep.keep
   else
     decide(name, tip, mergedHeads, listedMerged, defaultBranch, onBranch)
+}
+
+function branchReason(dirty: bool, name: string, tip: string, mergedHeads: seq<string>, listedMerged: bool, defaultBranch: string, onBranch: string): BranchReason
+{
+  if dirty then
+    BranchReason.dirty
+  else
+    if ((name == defaultBranch) || (name == onBranch)) then
+      BranchReason.default_or_checked_out
+    else
+      if tipIsMergedHead(mergedHeads, tip) then
+        BranchReason.merged_head
+      else
+        if listedMerged then
+          BranchReason.listed_merged
+        else
+          BranchReason.unmerged
+}
+
+function isRefName(s: string): bool
+{
+  ((|s| > 0) && ((s[0] as int) != 45))
 }
 
 function headsHoldFrom_fun_spec(heads: seq<string>, tip: string, i: nat): bool

@@ -100,3 +100,32 @@ export function branchStep(
   //@ verify
   return dirty ? "keep" : decide(name, tip, mergedHeads, listedMerged, defaultBranch, onBranch);
 }
+
+/** Why a branch gets its step, in the same order of tests as `branchStep` (model: Repo.ReasonFor,
+    proved to name the step), so the report cannot contradict what was done. */
+export type BranchReason =
+  "merged-head" | "listed-merged" | "dirty" | "default-or-checked-out" | "unmerged";
+
+export function branchReason(
+  dirty: boolean,
+  name: string,
+  tip: string,
+  mergedHeads: string[],
+  listedMerged: boolean,
+  defaultBranch: string,
+  onBranch: string,
+): BranchReason {
+  //@ verify
+  if (dirty) return "dirty";
+  if (name === defaultBranch || name === onBranch) return "default-or-checked-out";
+  if (tipIsMergedHead(mergedHeads, tip)) return "merged-head";
+  if (listedMerged) return "listed-merged";
+  return "unmerged";
+}
+
+/** A branch or commit name the skill may hand to git: non-empty, never starting with `-`, so git
+    cannot read it as an option (model: Repo.IsRefName). */
+export function isRefName(s: string): boolean {
+  //@ verify
+  return s.length > 0 && s.charCodeAt(0) !== 45;
+}

@@ -33,19 +33,19 @@ lemma IsTrackedIssueMatchesModel(isOpen: bool, isGithub: bool, isIssue: bool, wa
 
 // ---------------------------------------------------------------- the three shared scans
 // The only scan inductions in this file: the code's paneRunEnd, paneRunStart and paneListEnd are
-// Text's ScanEnd, RunStart and ListEnd for every test. Each scan below links in a call to one of
-// these and, where the code passes its own test or its own records, Text's Ext lemma.
+// augur-formal's Scans.ScanEnd, RunStart and ListEnd for every test. Each scan below links in a
+// call to one of these and, where the code passes its own test or its own records, the Ext lemma.
 
 lemma PaneRunEndMatchesModel(s: string, i: nat)
   requires i <= |s|
-  ensures forall ok: int -> bool :: paneRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures forall ok: int -> bool :: paneRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
 {
-  forall ok: int -> bool ensures paneRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok) { PaneRunEndIs(s, i, ok); }
+  forall ok: int -> bool ensures paneRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok) { PaneRunEndIs(s, i, ok); }
 }
 
 lemma PaneRunEndIs(s: string, i: nat, ok: int -> bool)
   requires i <= |s|
-  ensures paneRunEnd(s, i, ok) == Text.ScanEnd(s, i, ok)
+  ensures paneRunEnd(s, i, ok) == AugurFormal.Scans.ScanEnd(s, i, ok)
   decreases |s| - i
 {
   if i < |s| { PaneRunEndIs(s, i + 1, ok); }
@@ -53,7 +53,7 @@ lemma PaneRunEndIs(s: string, i: nat, ok: int -> bool)
 
 lemma PaneRunStartMatchesModel(s: string, lo: nat, e: nat)
   requires lo <= e <= |s|
-  ensures forall ok: int -> bool :: paneRunStart(s, lo, e, ok) == Text.RunStart(s, lo, e, ok)
+  ensures forall ok: int -> bool :: paneRunStart(s, lo, e, ok) == AugurFormal.Scans.RunStart(s, lo, e, ok)
   decreases e - lo
 {
   if lo < e { PaneRunStartMatchesModel(s, lo, e - 1); }
@@ -61,7 +61,7 @@ lemma PaneRunStartMatchesModel(s: string, lo: nat, e: nat)
 
 lemma PaneListEndMatchesModel<T>(xs: seq<T>, i: nat)
   requires i <= |xs|
-  ensures forall ok: T -> bool :: paneListEnd(xs, i, ok) == Text.ListEnd(xs, i, ok)
+  ensures forall ok: T -> bool :: paneListEnd(xs, i, ok) == AugurFormal.Scans.ListEnd(xs, i, ok)
   decreases |xs| - i
 {
   if i < |xs| { PaneListEndMatchesModel(xs, i + 1); }
@@ -74,7 +74,7 @@ lemma IsIssueIdOfMatchesModel(id: string, prefix: string)
     var t := id[|prefix|..];
     assert id[|prefix|..|id|] == t;
     PaneRunEndMatchesModel(t, 0);
-    Text.ScanReaches(t, 0, |t|, isIdDigitUnit);
+    AugurFormal.Scans.ScanReaches(t, 0, |t|, isIdDigitUnit);
     assert idDigitsFrom(t, 0) <==> forall k :: 0 <= k < |t| ==> isIdDigitUnit(t[k] as int);
   }
 }
@@ -90,7 +90,14 @@ lemma HasOwnerMatchesModel(repo: string)
 lemma IsBasecampUrlMatchesModel(url: string)
   ensures isBasecampUrl(url) == WorkPane.IsBasecampUrl(url)
 {
-  assert BASECAMP_ORIGIN == WorkPane.BasecampOrigin;
+  var o := WorkPane.BasecampOrigin;
+  assert BASECAMP_ORIGIN == o;
+  if |url| > |o| && url[..|o|] == o && url[|o|] == '/' {
+    assert url[..|o| + 1] == o + "/";
+  }
+  if WorkPane.U.StartsWithAt(url, o + "/", 0) {
+    assert url[..|o|] == (o + "/")[..|o|] == o;
+  }
 }
 
 lemma IsProjectIdMatchesModel(id: int)
@@ -141,16 +148,17 @@ lemma NextRetriesMatchesModel(notLoaded: bool, retries: int)
 
 // ---------------------------------------------------------------- pending changes
 
-lemma PendingOfMatchesModel(checked: bool, neverSynced: bool, basecamp: int, github: int)
-  ensures pendingOf(checked, neverSynced, basecamp, github) == Pending.not_checked <==> WorkPane.PendingOf(checked, neverSynced, basecamp, github) == WorkPane.NotChecked
-  ensures pendingOf(checked, neverSynced, basecamp, github) == Pending.never_synced <==> WorkPane.PendingOf(checked, neverSynced, basecamp, github) == WorkPane.NeverSynced
-  ensures pendingOf(checked, neverSynced, basecamp, github) == Pending.up_to_date <==> WorkPane.PendingOf(checked, neverSynced, basecamp, github) == WorkPane.UpToDate
-  ensures pendingOf(checked, neverSynced, basecamp, github) == Pending.changed <==> WorkPane.PendingOf(checked, neverSynced, basecamp, github) == WorkPane.Changed
+lemma PendingOfMatchesModel(checked: bool, neverSynced: bool, bk: bool, basecamp: int, gk: bool, github: int)
+  ensures pendingOf(checked, neverSynced, bk, basecamp, gk, github) == Pending.not_checked <==> WorkPane.PendingOf(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.NotChecked
+  ensures pendingOf(checked, neverSynced, bk, basecamp, gk, github) == Pending.never_synced <==> WorkPane.PendingOf(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.NeverSynced
+  ensures pendingOf(checked, neverSynced, bk, basecamp, gk, github) == Pending.up_to_date <==> WorkPane.PendingOf(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.UpToDate
+  ensures pendingOf(checked, neverSynced, bk, basecamp, gk, github) == Pending.changed <==> WorkPane.PendingOf(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.Changed
+  ensures pendingOf(checked, neverSynced, bk, basecamp, gk, github) == Pending.unknown <==> WorkPane.PendingOf(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.Unknown
 {
 }
 
-lemma HasChangesMatchesModel(checked: bool, neverSynced: bool, basecamp: int, github: int)
-  ensures hasChanges(checked, neverSynced, basecamp, github) == WorkPane.HasChanges(checked, neverSynced, basecamp, github)
+lemma HasChangesMatchesModel(checked: bool, neverSynced: bool, bk: bool, basecamp: int, gk: bool, github: int)
+  ensures hasChanges(checked, neverSynced, bk, basecamp, gk, github) == WorkPane.HasChanges(checked, neverSynced, bk, basecamp, gk, github)
 {
 }
 
@@ -275,18 +283,14 @@ lemma AsClosedCons(c: ClosedTodo, rest: seq<ClosedTodo>)
 {
 }
 
-lemma NameStartBeforeMatchesModel(repo: string, i: nat)
-  requires i <= |repo|
-  ensures nameStartBefore(repo, i) == WorkPane.NameStart(repo, i)
-{
-  PaneRunStartMatchesModel(repo, 0, i);
-  Text.RunStartExt(repo, 0, i);
-}
-
+// A repo's name, after its last "/", is augur-formal's AfterLastCode at 47.
 lemma RepoNameMatchesModel(repo: string)
-  ensures repoName(repo) == WorkPane.RepoName(repo)
+  ensures repoName(repo) == WorkPane.SG.AfterLastCode(repo, 47)
 {
-  NameStartBeforeMatchesModel(repo, |repo|);
+  PaneRunStartMatchesModel(repo, 0, |repo|);
+  FormalFacts.LastIndexOfCodeFacts(repo, 47, |repo|);
+  var r := WorkPane.U.LastIndexOfCode(repo, 47, |repo|);
+  AugurFormal.Scans.RunStartIs(repo, 0, r + 1, |repo|, (c: int) => (c != 47));
 }
 
 lemma WatchedFromMatchesModel(id: string, names: seq<string>, i: nat)
@@ -295,7 +299,7 @@ lemma WatchedFromMatchesModel(id: string, names: seq<string>, i: nat)
 {
   PaneListEndMatchesModel(names, i);
   forall n: string { IsIssueIdOfMatchesModel(id, "gh-" + n + "-"); }
-  Text.ListEndExt(names, names, i);
+  AugurFormal.Scans.ListEndExt(names, names, i);
 }
 
 lemma InWatchedNamesMatchesModel(id: string, names: seq<string>)
@@ -342,22 +346,29 @@ lemma FailedPartsMatchesModel(countFailed: bool, countProblem: string, indexFail
   UnreadReposFromMatchesModel(repos, read, 0);
 }
 
-lemma TodoAtMatchesModel(todos: seq<IndexTodo>, id: int, i: nat)
-  requires i <= |todos|
-  ensures todoAt(todos, id, i) == WorkPane.TodoAt(AsRemotes(todos), id, i)
+// The code's todoAt is augur-formal's Lists.KeyIndex by TodoId, with -1 for "not there" where
+// KeyIndex gives the end.
+lemma TodoAtMatchesModel(acc: seq<IndexTodo>, t: IndexTodo)
+  ensures var k := WorkPane.L.KeyIndex(AsRemotes(acc), WorkPane.TodoId, AsRemote(t));
+    (todoAt(acc, t.id, 0) < 0 <==> k == |acc|) && (todoAt(acc, t.id, 0) >= 0 ==> todoAt(acc, t.id, 0) == k)
 {
-  PaneListEndMatchesModel(todos, i);
-  Text.ListEndExt(todos, AsRemotes(todos), i);
+  PaneListEndMatchesModel(acc, 0);
+  var rs := AsRemotes(acc);
+  var k := WorkPane.L.KeyIndex(rs, WorkPane.TodoId, AsRemote(t));
+  forall j | 0 <= j < k ensures acc[j].id != t.id { assert rs[j].id == acc[j].id; }
+  if k < |acc| { assert rs[k].id == acc[k].id; }
+  AugurFormal.Scans.ListEndIs(acc, 0, k, (x: IndexTodo) => (x.id != t.id));
 }
 
 lemma UniqueTodosFromMatchesModel(acc: seq<IndexTodo>, todos: seq<IndexTodo>, i: nat)
-  ensures AsRemotes(uniqueTodosFrom(acc, todos, i)) == WorkPane.UniqueFrom(AsRemotes(acc), AsRemotes(todos), i)
+  ensures AsRemotes(uniqueTodosFrom(acc, todos, i)) == WorkPane.L.KeepEachKey(AsRemotes(acc), AsRemotes(todos), WorkPane.TodoId, i)
   decreases |todos| - i
 {
   if i < |todos| {
     var t := todos[i];
-    TodoAtMatchesModel(acc, t.id, 0);
+    TodoAtMatchesModel(acc, t);
     var k := todoAt(acc, t.id, 0);
+    assert AsRemotes(todos)[i] == AsRemote(t);
     if k < 0 {
       AsRemotesAppend(acc, t);
       UniqueTodosFromMatchesModel(acc + [t], todos, i + 1);
@@ -370,7 +381,7 @@ lemma UniqueTodosFromMatchesModel(acc: seq<IndexTodo>, todos: seq<IndexTodo>, i:
 }
 
 lemma UniqueTodosMatchesModel(todos: seq<IndexTodo>)
-  ensures AsRemotes(uniqueTodos(todos)) == WorkPane.UniqueFrom([], AsRemotes(todos), 0)
+  ensures AsRemotes(uniqueTodos(todos)) == WorkPane.L.KeepEachKey([], AsRemotes(todos), WorkPane.TodoId, 0)
 {
   UniqueTodosFromMatchesModel([], todos, 0);
 }
@@ -404,7 +415,7 @@ lemma RemoteHasFromMatchesModel(remote: seq<IndexTodo>, id: int, i: nat)
   ensures remoteHasFrom(remote, id, i) == WorkPane.RemoteHasFrom(AsRemotes(remote), id, i)
 {
   PaneListEndMatchesModel(remote, i);
-  Text.ListEndExt(remote, AsRemotes(remote), i);
+  AugurFormal.Scans.ListEndExt(remote, AsRemotes(remote), i);
 }
 
 lemma LeftFromMatchesModel(local: seq<LocalTodo>, remote: seq<IndexTodo>, linked: bool, i: nat)
@@ -492,7 +503,7 @@ lemma IdFromMatchesModel(ids: seq<int>, id: int, i: nat)
   ensures idFrom(ids, id, i) == WorkPane.IdFrom(ids, id, i)
 {
   PaneListEndMatchesModel(ids, i);
-  Text.ListEndExt(ids, ids, i);
+  AugurFormal.Scans.ListEndExt(ids, ids, i);
 }
 
 lemma KeptFromMatchesModel(closed: seq<ClosedTodo>, ids: seq<int>, now: int, i: nat)
@@ -616,10 +627,12 @@ lemma NextFilterMatchesModel(current: string, clicked: string)
 
 lemma KeyFromMatchesModel(keys: seq<string>, key: string, i: nat)
   requires i <= |keys|
-  ensures keyFrom(keys, key, i) == WorkPane.KeyFrom(keys, key, i)
+  ensures keyFrom(keys, key, i) == WorkPane.U.HasItemFrom(keys, key, i)
 {
   PaneListEndMatchesModel(keys, i);
-  Text.ListEndExt(keys, keys, i);
+  FormalFacts.ItemIndexFromFacts(keys, key, i);
+  var r := WorkPane.U.ItemIndexFrom(keys, key, i);
+  AugurFormal.Scans.ListEndIs(keys, i, if r == -1 then |keys| else r, (x: string) => (x != key));
 }
 
 lemma ShowsGroupMatchesModel(filter: string, key: string, keys: seq<string>)
@@ -664,18 +677,34 @@ lemma SiteFeedbackMatchesModel(intRead: bool, intCount: int, siteRead: bool, sit
 {
 }
 
-lemma ReadsNextPageMatchesModel(rows: int, limit: int)
-  ensures readsNextPage(rows, limit) == WorkPane.ReadsNextPage(rows, limit)
+// The paged reads are augur-formal's UtilsPages decisions, with its cap (WorkPane "paged lists").
+lemma ReadsOnMatchesModel(pageLength: int, pagesRead: int)
+  requires pageLength >= 0 && pagesRead >= 0
+  ensures readsOn(pageLength, pagesRead) == AugurFormal.UtilsPages.Continues(pageLength, pagesRead, AugurFormal.UtilsPages.PageCap)
+{
+}
+
+lemma NextOffsetMatchesModel(offset: int, pageLength: int)
+  requires offset >= 0 && pageLength >= 0
+  ensures nextOffset(offset, pageLength) == AugurFormal.UtilsPages.NextOffset(offset, pageLength)
+{
+}
+
+lemma ListCompleteMatchesModel(lastPageLength: int, pagesRead: int)
+  requires lastPageLength >= 0 && pagesRead >= 0
+  ensures listComplete(lastPageLength, pagesRead) == WorkPane.ListComplete(lastPageLength, pagesRead)
 {
 }
 
 // ---------------------------------------------------------------- augur_list's table (GH81)
 
 lemma ColumnIndexMatchesModel(columns: seq<string>, name: string)
-  ensures columnIndex(columns, name) == WorkPane.ColumnIndex(columns, name)
+  ensures columnIndex(columns, name) == WorkPane.U.ItemIndexFrom(columns, name, 0)
 {
   PaneListEndMatchesModel(columns, 0);
-  Text.ListEndExt(columns, columns, 0);
+  FormalFacts.ItemIndexFromFacts(columns, name, 0);
+  var r := WorkPane.U.ItemIndexFrom(columns, name, 0);
+  AugurFormal.Scans.ListEndIs(columns, 0, if r == -1 then |columns| else r, (x: string) => (x != name));
 }
 
 lemma WithFeedbackSkippedMatchesModel(r: PaneSync, read: bool, why: string, skipped: int, sites: string)

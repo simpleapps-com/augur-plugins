@@ -250,7 +250,8 @@ test("follow: closed, moved, unread, owned, projectless and pruned references", 
       "bc-todo-1",
       "site",
       [],
-      "\ntool#1 tool#2 tool#3 tool#4 site#5 BC1234567\n",
+      // The last, an issue URL past 15 significant digits: no issue has that number; nothing fetched
+      `\ntool#1 tool#2 tool#3 tool#4 site#5 BC1234567 https://github.com/${ORG}/tool/issues/1234567890123456\n`,
     ),
   });
   const api: Api = (p) => {

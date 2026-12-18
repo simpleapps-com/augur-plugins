@@ -4,14 +4,16 @@ export type Count = { open: number; complete: boolean; fingerprint?: string };
 /** Open Basecamp todos assigned to you and open issues in watched repos. */
 export type Tracked = { basecamp: number; github: number };
 
-/** What changed since the last sync, as the timer last saw it. */
-export type Pending = { basecamp: number; github: number; neverSynced: boolean };
+/** What changed since the last sync, as the timer last saw it; null when that count could not be
+    read (unknown, never 0). */
+export type Pending = { basecamp: number | null; github: number | null; neverSynced: boolean };
 
 /** The outcome of the last Sync, in words for the pane. */
 export type SyncResult = { at: number; ok: boolean; detail: string };
 
 export type Snapshot = {
-  count?: Count;
+  // null when the last check could not read it
+  count?: Count | null;
   // One entry per watched repo; null when its count could not be read
   issues?: Record<string, number | null>;
   tracked?: Tracked;
