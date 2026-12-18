@@ -13,6 +13,7 @@ import {
   pruneOf,
   resetForm,
   usageCommand,
+  windowLevel,
 } from "../../plugins/simpleapps-statusline/scripts/usage-rules.ts";
 
 test("ghRepoOf is the old ghRepo regex on every URL of up to 5 pieces", () => {
@@ -54,6 +55,39 @@ test("levelOf is the old percentColor: red at 90 and over, yellow at 75", () => 
     const old = percent >= 90 ? "high" : percent >= 75 ? "warn" : "calm";
     assert.equal(levelOf(percent), old, String(percent));
   }
+});
+
+test("windowLevel: red over the pace, yellow over 80% of it, never better than levelOf", () => {
+  const HOUR = 3_600_000;
+  const WEEK = 168 * HOUR;
+  const reset = 1e12 + WEEK;
+  // The week opened at 1e12; 16 hours in, the pace is 9.52%
+  const at16h = 1e12 + 16 * HOUR;
+  assert.equal(windowLevel(14, reset, at16h, WEEK), "high");
+  assert.equal(windowLevel(9, reset, at16h, WEEK), "warn");
+  assert.equal(windowLevel(5, reset, at16h, WEEK), "calm");
+  // At the window's first instant no use is calm and any use is over the pace
+  assert.equal(windowLevel(0, reset, 1e12, WEEK), "calm");
+  assert.equal(windowLevel(1, reset, 1e12, WEEK), "high");
+  // Late in the week under the pace, but near the cap: levelOf wins
+  assert.equal(windowLevel(80, reset, reset - HOUR, WEEK), "warn");
+  assert.equal(windowLevel(92, reset, reset - HOUR, WEEK), "high");
+  // A reset already past bounds the pace to 100; a window not yet open to 0
+  assert.equal(windowLevel(60, reset, reset + WEEK, WEEK), "calm");
+  assert.equal(windowLevel(1, reset, 1e12 - WEEK, WEEK), "high");
+  // Against the rule stated directly, over a grid of uses and times
+  for (let h = 0; h <= 168; h += 4)
+    for (let percent = 0; percent <= 100; percent += 2.5) {
+      const expected = (h / 168) * 100;
+      const pace = percent > expected ? "high" : percent > expected * 0.8 ? "warn" : "calm";
+      const full = levelOf(percent);
+      const want = [pace, full].includes("high")
+        ? "high"
+        : [pace, full].includes("warn")
+          ? "warn"
+          : "calm";
+      assert.equal(windowLevel(percent, reset, 1e12 + h * HOUR, WEEK), want, `${h}h ${percent}%`);
+    }
 });
 
 test("meterFill is the old meter: Math.round of a tenth, at least 1 for any use, at most 10", () => {

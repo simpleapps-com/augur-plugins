@@ -15,6 +15,7 @@ import {
   firstLine,
   rootPath,
   whereLabel,
+  limitColor,
   limitName,
   meter,
   meterColor,
@@ -26,6 +27,7 @@ import {
   parts,
   percentColor,
   resetLabel,
+  resetMs,
   rows,
   toReading,
 } from "../hooks/register";
@@ -114,6 +116,62 @@ test("limit names, reset times and colours", async () => {
     "yellow",
     "red",
   ]);
+});
+
+test("the 5-hour and weekly limits are coloured against their pace; others by how full they are", async () => {
+  const HOUR = 3_600_000;
+  // The week reset 16 hours ago, so the pace is 9.5%
+  const resetsAt = new Date(NOW + (168 - 16) * HOUR).toISOString();
+  const week = (percent: number) => ({ kind: "seven_day", percent, resetsAt });
+  expect([week(14), week(9), week(5)].map((l) => limitColor(l, NOW))).toEqual([
+    "red",
+    "yellow",
+    undefined,
+  ]);
+  // Every name Claude Code uses for the weekly limit, and its reset as epoch seconds
+  const seconds = String(Math.floor((NOW + (168 - 16) * HOUR) / 1000));
+  for (const kind of ["sevenDay", "weekly"])
+    expect(limitColor({ kind, percent: 14, resetsAt: seconds }, NOW)).toBe("red");
+  // The 5-hour window reset 2 hours ago, so its pace is 40%, under every name for it
+  const in3h = new Date(NOW + 3 * HOUR).toISOString();
+  const fiveHour = (kind: string, percent: number) =>
+    limitColor({ kind, percent, resetsAt: in3h }, NOW);
+  expect([fiveHour("five_hour", 45), fiveHour("five_hour", 35), fiveHour("five_hour", 20)]).toEqual(
+    ["red", "yellow", undefined],
+  );
+  expect([fiveHour("fiveHour", 45), fiveHour("session", 45)]).toEqual(["red", "red"]);
+  // No window, or no readable reset: how full it is, as before
+  expect(limitColor({ kind: "monthly", percent: 14, resetsAt }, NOW)).toBeUndefined();
+  expect(limitColor({ kind: "seven_day", percent: 14, resetsAt: "nonsense" }, NOW)).toBeUndefined();
+  expect(limitColor({ kind: "seven_day", percent: 80 }, NOW)).toBe("yellow");
+  expect(limitColor({ kind: "seven_day" }, NOW)).toBeUndefined();
+  expect([resetMs(undefined), resetMs("nonsense"), resetMs("1000")]).toEqual([
+    undefined,
+    undefined,
+    1_000_000,
+  ]);
+  // In the bar: the meter's colour, green when calm
+  const reading = toReading(
+    {
+      rateLimits: [
+        { kind: "seven_day", percentUsed: 14, resetsAt },
+        { kind: "monthly", percentUsed: 5, resetsAt },
+      ],
+    },
+    NOW,
+  );
+  expect(parts(reading, NOW).map((p) => p.color)).toEqual([undefined, "red", "green"]);
+  expect(rows(reading, NOW).map(([, color]) => color)).toEqual([undefined, "red", undefined]);
+});
+
+test("the weekly meter is drawn red when over its pace", async ($, on) => {
+  const resetsAt = new Date(NOW + 152 * 3_600_000).toISOString();
+  stubs(on, () => ({ ...USAGE, rateLimits: [{ kind: "seven_day", percentUsed: 14, resetsAt }] }));
+  await $.session.start(START);
+  const ui = await $.ui.mount({ ...HINT, surface: "terminal" });
+  const value = JSON.stringify(await ui.find({ type: "Text", text: "14%" }));
+  expect(value).toContain('"color":"red"');
+  await ui.unmount();
 });
 
 test("rows and the check text", async () => {

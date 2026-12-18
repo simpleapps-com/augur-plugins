@@ -14,7 +14,9 @@ import {
   pruneOf,
   resetForm,
   usageCommand,
+  windowLevel,
 } from "../scripts/usage-rules";
+import type { Level } from "../scripts/usage-rules";
 import type { Limit, Reading, UsageSnapshot } from "../types";
 
 const COMMAND = "plan-usage";
@@ -81,18 +83,24 @@ export function limitName(kind: string): string {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** When a limit resets: the time today, else the weekday, else the date (proved isEpochSeconds
-    and resetForm; the local date is read here). */
-export function resetLabel(resetsAt: string | undefined, now: number): string {
-  if (resetsAt === undefined) return "";
+/** When a limit resets, in ms since the epoch, from seconds or milliseconds since the epoch or an
+    ISO date (proved isEpochSeconds); undefined when unreadable. */
+export function resetMs(resetsAt: string | undefined): number | undefined {
+  if (resetsAt === undefined) return undefined;
   const asNumber = Number(resetsAt);
-  // Seconds or milliseconds since the epoch, or an ISO date
   const ms = Number.isNaN(asNumber)
     ? Date.parse(resetsAt)
     : isEpochSeconds(asNumber)
       ? asNumber * 1000
       : asNumber;
-  if (Number.isNaN(ms)) return "";
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
+/** When a limit resets: the time today, else the weekday, else the date (proved resetForm; the
+    local date is read here). */
+export function resetLabel(resetsAt: string | undefined, now: number): string {
+  const ms = resetMs(resetsAt);
+  if (ms === undefined) return "";
   const d = new Date(ms);
   const form = resetForm(ms, now, d.getDate() === new Date(now).getDate());
   if (form === "time") return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -100,12 +108,37 @@ export function resetLabel(resetsAt: string | undefined, now: number): string {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+const levelColor = (level: Level) =>
+  level === "high" ? "red" : level === "warn" ? "yellow" : undefined;
+
 /** Red at 90% and over, yellow at 75% (proved levelOf). */
 export function percentColor(percent: number | undefined) {
-  if (percent === undefined) return undefined;
-  const level = levelOf(percent);
-  if (level === "high") return "red";
-  return level === "warn" ? "yellow" : undefined;
+  return percent === undefined ? undefined : levelColor(levelOf(percent));
+}
+
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The limits whose window is known, so they have a pace: the 5-hour and weekly ones, under every
+    name NAMES gives them. */
+const WINDOWS: Record<string, number> = {
+  five_hour: FIVE_HOURS_MS,
+  fiveHour: FIVE_HOURS_MS,
+  session: FIVE_HOURS_MS,
+  seven_day: WEEK_MS,
+  sevenDay: WEEK_MS,
+  weekly: WEEK_MS,
+};
+
+/** A limit's colour: against its pace when its window and reset are known (red over the pace,
+    yellow over 80% of it, and never better than percentColor; proved windowLevel), else
+    percentColor. */
+export function limitColor(l: Limit, now: number) {
+  if (l.percent === undefined) return undefined;
+  const window = WINDOWS[l.kind];
+  const ms = resetMs(l.resetsAt);
+  if (window === undefined || ms === undefined) return percentColor(l.percent);
+  return levelColor(windowLevel(l.percent, ms, now, window));
 }
 
 const pct = (p: number | undefined) => (p === undefined ? "?" : `${Math.round(p)}%`);
@@ -120,7 +153,7 @@ export function rows(r: Reading | undefined, now: number): Row[] {
   const limits = r.limits.map((l): Row => {
     const reset = resetLabel(l.resetsAt, now);
     const text = `${limitName(l.kind)} ${pct(l.percent)}${reset ? ` resets ${reset}` : ""}`;
-    return [text, percentColor(l.percent)];
+    return [text, limitColor(l, now)];
   });
   const none: Row = ["No plan limits reported", undefined];
   return [session, ...(limits.length ? limits : [none])];
@@ -131,6 +164,7 @@ const SHORT: Record<string, string> = { five_hour: "5h", seven_day: "week" };
 /**
  * One labelled figure in the bar; `percent` draws a meter. `pending` is a figure Claude Code has
  * not reported yet (context, before the session's first response): an empty meter, no value.
+ * `color` overrides the meter's colour (a limit against its pace).
  */
 export type Part = {
   label: string;
@@ -138,6 +172,7 @@ export type Part = {
   percent?: number;
   note?: string;
   pending?: boolean;
+  color?: string;
 };
 
 /** The session's own figures: cost, then context. */
@@ -161,6 +196,7 @@ export function limitParts(r: Reading, now: number): Part[] {
       value: pct(l.percent),
       percent: l.percent,
       note: reset ? `↻ ${reset}` : undefined,
+      ...(l.percent === undefined ? {} : { color: limitColor(l, now) ?? "green" }),
     };
   });
 }
@@ -458,7 +494,7 @@ export const register: Register = (on) => {
     const drawPart = (p: Part) => {
       const [filled, empty] =
         p.percent === undefined ? [0, p.pending ? WIDTH : 0] : meter(p.percent);
-      const color = p.percent === undefined ? undefined : meterColor(p.percent);
+      const color = p.percent === undefined ? undefined : (p.color ?? meterColor(p.percent));
       return (
         <Box flexDirection="row" flexShrink={0} columnGap={1}>
           <Text dimColor>{p.label}</Text>
