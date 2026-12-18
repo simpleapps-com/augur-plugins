@@ -79,6 +79,14 @@ lemma LevelOfMatchesModel(percent: real)
 {
 }
 
+lemma WindowLevelMatchesModel(percent: real, resetMs: real, now: real, windowMs: real)
+  requires windowMs > 0.0
+  ensures windowLevel(percent, resetMs, now, windowMs) == Level.high <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.High
+  ensures windowLevel(percent, resetMs, now, windowMs) == Level.warn <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.Warn
+  ensures windowLevel(percent, resetMs, now, windowMs) == Level.calm <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.Calm
+{
+}
+
 lemma IsFreshMatchesModel(now: int, at: int, ttl: int)
   ensures isFresh(now, at, ttl) == StatusLine.IsFresh(now, at, ttl)
 {

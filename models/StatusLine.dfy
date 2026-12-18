@@ -71,6 +71,64 @@ module StatusLine {
   {
   }
 
+  // ---------------------------------------------------------------- pace
+  // A limit with a known window (the 5-hour one, and the weekly one: 7 days) also has a pace: the percent it would
+  // be at now if used evenly over its window, which opened one window before it resets. Use over
+  // the pace is High (red); over 80% of it is Warn (yellow); else Calm (green). At the window's
+  // first instant the pace is 0, and no use is Calm. A reset already past or a window not yet
+  // open bound the pace to 0..100.
+  const WeekMs: real := 604800000.0
+
+  function PaceExpected(resetMs: real, now: real, windowMs: real): real
+    requires windowMs > 0.0
+  {
+    var p := (now - (resetMs - windowMs)) / windowMs * 100.0;
+    if p < 0.0 then 0.0 else if p > 100.0 then 100.0 else p
+  }
+
+  function PaceLevel(percent: real, resetMs: real, now: real, windowMs: real): Level
+    requires windowMs > 0.0
+  {
+    var expected := PaceExpected(resetMs, now, windowMs);
+    if percent > expected then High
+    else if percent * 5.0 > expected * 4.0 then Warn
+    else Calm
+  }
+
+  // The colour shown is the worse of pace and fullness, so a limit near its cap is never green
+  // however late in the window.
+  function Worse(a: Level, b: Level): Level
+  {
+    if a == High || b == High then High else if a == Warn || b == Warn then Warn else Calm
+  }
+
+  function WindowLevel(percent: real, resetMs: real, now: real, windowMs: real): Level
+    requires windowMs > 0.0
+  {
+    Worse(LevelOf(percent), PaceLevel(percent, resetMs, now, windowMs))
+  }
+
+  // The owner's case, 2026-12-18: the week reset Thursday 18:00; Friday 10:00 is 16 hours in,
+  // a pace of 9.5%, and 14% used is over it.
+  lemma PaceExamples()
+    ensures PaceLevel(14.0, 7.0 * 86400000.0, 16.0 * 3600000.0, WeekMs) == High
+    ensures PaceLevel(9.0, 7.0 * 86400000.0, 16.0 * 3600000.0, WeekMs) == Warn
+    ensures PaceLevel(5.0, 7.0 * 86400000.0, 16.0 * 3600000.0, WeekMs) == Calm
+    ensures PaceLevel(0.0, 7.0 * 86400000.0, 0.0, WeekMs) == Calm
+    ensures WindowLevel(92.0, 7.0 * 86400000.0, 7.0 * 86400000.0, WeekMs) == High
+    ensures WindowLevel(80.0, 7.0 * 86400000.0, 7.0 * 86400000.0, WeekMs) == Warn
+  {
+  }
+
+  // Over the pace is always red; at most 80% of the pace and under 75% full is always green.
+  lemma WindowLevelBounds(percent: real, resetMs: real, now: real, windowMs: real)
+    requires windowMs > 0.0
+    ensures percent > PaceExpected(resetMs, now, windowMs) ==> WindowLevel(percent, resetMs, now, windowMs) == High
+    ensures percent * 5.0 <= PaceExpected(resetMs, now, windowMs) * 4.0 && percent < 75.0 ==>
+      WindowLevel(percent, resetMs, now, windowMs) == Calm
+  {
+  }
+
   // ---------------------------------------------------------------- the meter
   // A meter is 10 cells: the percent to the nearest cell (a half rounds up), at least one for any
   // use above 0, at most all 10; none at 0 or below.

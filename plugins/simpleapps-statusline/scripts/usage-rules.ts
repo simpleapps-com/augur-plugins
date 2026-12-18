@@ -104,6 +104,32 @@ export function levelOf(percent: number): Level {
   return "calm";
 }
 
+/** How a limit with a window (5 hours, or the weekly one: 7 days) stands against its pace, the
+    percent it would be at now if used evenly since the window opened, one window before it resets
+    (bounded to 0..100): over the pace high (red), over 80% of it warn (yellow), else calm; then the
+    worse of that and levelOf, so a limit near its cap is never calm (model:
+    StatusLine.WindowLevel). */
+export function windowLevel(
+  percent: number,
+  resetMs: number,
+  now: number,
+  windowMs: number,
+): Level {
+  //@ verify
+  //@ type percent real
+  //@ type resetMs real
+  //@ type now real
+  //@ type windowMs real
+  //@ requires windowMs > 0
+  //@ type expected real
+  const p = ((now - (resetMs - windowMs)) / windowMs) * 100;
+  const expected = p < 0 ? 0 : p > 100 ? 100 : p;
+  const pace: Level = percent > expected ? "high" : percent * 5 > expected * 4 ? "warn" : "calm";
+  const full = levelOf(percent);
+  if (pace === "high" || full === "high") return "high";
+  return pace === "warn" || full === "warn" ? "warn" : "calm";
+}
+
 /** A meter's filled cells of 10: the percent to the nearest cell (a half rounds up), at least one
     for any use above 0, at most 10 (model: StatusLine.MeterFill). */
 export function meterFill(percent: number): number {
