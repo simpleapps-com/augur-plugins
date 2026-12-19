@@ -92,11 +92,23 @@ function levelOf(percent: real): Level
       Level.calm
 }
 
-function windowLevel(percent: real, resetMs: real, now: real, windowMs: real): Level
+function windowElapsed(resetMs: real, now: real, windowMs: real): real
   requires (windowMs > (0 as real))
 {
   var p := (((now - (resetMs - windowMs)) / windowMs) * (100 as real));
-  var expected := (if (p < (0 as real)) then (0 as real) else (if (p > (100 as real)) then (100 as real) else p));
+  if (p < (0 as real)) then
+    (0 as real)
+  else
+    if (p > (100 as real)) then
+      (100 as real)
+    else
+      p
+}
+
+function windowLevel(percent: real, resetMs: real, now: real, windowMs: real): Level
+  requires (windowMs > (0 as real))
+{
+  var expected := windowElapsed(resetMs, now, windowMs);
   var pace := (if (percent > expected) then Level.high else (if ((percent * (5 as real)) > (expected * (4 as real))) then Level.warn else Level.calm));
   var full := levelOf(percent);
   if (pace.high? || full.high?) then

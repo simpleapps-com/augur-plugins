@@ -79,6 +79,12 @@ lemma LevelOfMatchesModel(percent: real)
 {
 }
 
+lemma WindowElapsedMatchesModel(resetMs: real, now: real, windowMs: real)
+  requires windowMs > 0.0
+  ensures windowElapsed(resetMs, now, windowMs) == StatusLine.PaceExpected(resetMs, now, windowMs)
+{
+}
+
 lemma WindowLevelMatchesModel(percent: real, resetMs: real, now: real, windowMs: real)
   requires windowMs > 0.0
   ensures windowLevel(percent, resetMs, now, windowMs) == Level.high <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.High
