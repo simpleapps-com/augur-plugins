@@ -14,6 +14,7 @@ import {
   pruneOf,
   resetForm,
   usageCommand,
+  windowElapsed,
   windowLevel,
 } from "../scripts/usage-rules";
 import type { Level } from "../scripts/usage-rules";
@@ -143,6 +144,23 @@ export function limitColor(l: Limit, now: number) {
 
 const pct = (p: number | undefined) => (p === undefined ? "?" : `${Math.round(p)}%`);
 
+/** For a red weekly limit whose reset is known, how far its week has run, so red can be read
+    against it: `12% of week` (proved windowElapsed); else undefined. The 5-hour one is left out:
+    its elapsed share is easy to work out from its reset time. */
+export function elapsedLabel(l: Limit, now: number): string | undefined {
+  const ms = resetMs(l.resetsAt);
+  if (WINDOWS[l.kind] !== WEEK_MS || ms === undefined || limitColor(l, now) !== "red")
+    return undefined;
+  return `${pct(windowElapsed(ms, now, WEEK_MS))} of week`;
+}
+
+/** A limit's note: its reset, then how far a red limit's window has run. */
+function limitNote(l: Limit, now: number, resetWord: string): string | undefined {
+  const reset = resetLabel(l.resetsAt, now);
+  const notes = [reset ? `${resetWord} ${reset}` : "", elapsedLabel(l, now) ?? ""];
+  return notes.filter(Boolean).join(" · ") || undefined;
+}
+
 type Row = [string, string | undefined];
 
 /** The bar's parts (and `/plan-usage`'s lines) as [text, color]. */
@@ -151,8 +169,8 @@ export function rows(r: Reading | undefined, now: number): Row[] {
   const cost = r.cost === undefined ? "" : `$${r.cost.toFixed(2)} · `;
   const session: Row = [`Session ${cost}ctx ${pct(r.contextPercent)}`, undefined];
   const limits = r.limits.map((l): Row => {
-    const reset = resetLabel(l.resetsAt, now);
-    const text = `${limitName(l.kind)} ${pct(l.percent)}${reset ? ` resets ${reset}` : ""}`;
+    const note = limitNote(l, now, "resets");
+    const text = `${limitName(l.kind)} ${pct(l.percent)}${note ? ` ${note}` : ""}`;
     return [text, limitColor(l, now)];
   });
   const none: Row = ["No plan limits reported", undefined];
@@ -189,13 +207,12 @@ export function figureParts(r: Reading): Part[] {
 /** Each plan limit with its reset. Drawn as one group, so the limits wrap together. */
 export function limitParts(r: Reading, now: number): Part[] {
   return r.limits.map((l): Part => {
-    const reset = resetLabel(l.resetsAt, now);
     const label = SHORT[l.kind] ?? limitName(l.kind).toLowerCase();
     return {
       label,
       value: pct(l.percent),
       percent: l.percent,
-      note: reset ? `↻ ${reset}` : undefined,
+      note: limitNote(l, now, "↻"),
       ...(l.percent === undefined ? {} : { color: limitColor(l, now) ?? "green" }),
     };
   });

@@ -1252,7 +1252,7 @@ lemma DaysFromCivilMatchesModel(y: int, m: int, d: int)
 }
 
 lemma MaxDayMatchesModel(y: nat, m: nat)
-  ensures maxDay(y, m) == WorkLog.T.MaxDay(y, m)
+  ensures maxDay(y, m) == WorkLog.SH.DaysIn(m, y)
 {
 }
 

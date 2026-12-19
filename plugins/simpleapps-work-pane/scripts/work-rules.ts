@@ -2189,7 +2189,7 @@ function twoAt(s: string, i: number): number {
   return (s.charCodeAt(i) - 48) * 10 + (s.charCodeAt(i + 1) - 48);
 }
 
-/** The days in month `m` of year `y` (augur-formal's Timestamps.MaxDay). */
+/** The days in month `m` of year `y` (augur-formal's UtilsShapes.DaysIn). */
 function maxDay(y: number, m: number): number {
   //@ verify
   //@ type y nat

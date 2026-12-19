@@ -10,13 +10,14 @@ module WorkLog {
   import T = AugurFormal.Timestamps
   import C = AugurFormal.UtilsClock
   import U = AugurFormal.Utils
+  import SH = AugurFormal.UtilsShapes
 
   // An item's `related` is written in augur-formal's Utils.SortedTexts order, JavaScript's default
   // `sort`, so a Sync that finds the same references writes the same list.
 
   // A log line's time is the stamp the scripts write, `YYYY-MM-DDTHH:MM:SSZ` (`toISOString` to the
   // second), and nothing else: 20 code units, a real date from 1970 on (augur-formal's
-  // `Timestamps.MaxDay`), then a space. Its moment, in milliseconds after 1970-01-01T00:00:00Z,
+  // `UtilsShapes.DaysIn`), then a space. Its moment, in milliseconds after 1970-01-01T00:00:00Z,
   // is augur-formal's `UtilsClock.DaysFromCivil`; -1 when the line holds no stamp.
   const StampTemplate: string := "dddd-dd-ddTdd:dd:ddZ"
 
@@ -33,7 +34,7 @@ module WorkLog {
     IsStampShape(s) &&
     var y := T.Four(s, 0);
     var m := T.Two(s, 5);
-    y >= 1970 && 1 <= m <= 12 && 1 <= T.Two(s, 8) <= T.MaxDay(y, m) &&
+    y >= 1970 && 1 <= m <= 12 && 1 <= T.Two(s, 8) <= SH.DaysIn(m, y) &&
     T.Two(s, 11) < 24 && T.Two(s, 14) < 60 && T.Two(s, 17) < 60
   }
 
@@ -120,7 +121,7 @@ module WorkLog {
   {
     var y := T.Four(s, 0);
     var m := T.Two(s, 5);
-    y >= 1970 && 1 <= m <= 12 && 1 <= T.Two(s, 8) <= T.MaxDay(y, m) &&
+    y >= 1970 && 1 <= m <= 12 && 1 <= T.Two(s, 8) <= SH.DaysIn(m, y) &&
     T.Two(s, 11) < 24 && T.Two(s, 14) < 60 && T.Two(s, 17) < 60
   }
 

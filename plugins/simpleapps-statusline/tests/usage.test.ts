@@ -12,6 +12,7 @@ import {
   checkText,
   accountLabel,
   costUsd,
+  elapsedLabel,
   firstLine,
   rootPath,
   whereLabel,
@@ -162,6 +163,31 @@ test("the 5-hour and weekly limits are coloured against their pace; others by ho
   );
   expect(parts(reading, NOW).map((p) => p.color)).toEqual([undefined, "red", "green"]);
   expect(rows(reading, NOW).map(([, color]) => color)).toEqual([undefined, "red", undefined]);
+});
+
+test("a red weekly limit shows how far its week has run; the 5-hour one does not", async () => {
+  const HOUR = 3_600_000;
+  // The week reset 42 hours ago: 25% of it has run
+  const resetsAt = new Date(NOW + (168 - 42) * HOUR).toISOString();
+  expect(elapsedLabel({ kind: "seven_day", percent: 27, resetsAt }, NOW)).toBe("25% of week");
+  // Not red, no window, or no readable reset: nothing
+  expect(elapsedLabel({ kind: "seven_day", percent: 10, resetsAt }, NOW)).toBeUndefined();
+  expect(elapsedLabel({ kind: "monthly", percent: 95, resetsAt }, NOW)).toBeUndefined();
+  expect(elapsedLabel({ kind: "seven_day", percent: 95 }, NOW)).toBeUndefined();
+  // A red 5-hour limit (reset 2 hours ago, 45% over its 40% pace): nothing
+  const in3h = new Date(NOW + 3 * HOUR).toISOString();
+  expect(elapsedLabel({ kind: "five_hour", percent: 45, resetsAt: in3h }, NOW)).toBeUndefined();
+  // In the bar's note after the reset, and in the /plan-usage line
+  const reading = toReading(
+    { rateLimits: [{ kind: "seven_day", percentUsed: 27, resetsAt }] },
+    NOW,
+  );
+  expect(parts(reading, NOW)[1]?.note).toMatch(/^↻ [A-Z][a-z]{2} · 25% of week$/);
+  expect(rows(reading, NOW)[1]?.[0]).toMatch(/^Weekly 27% resets [A-Z][a-z]{2} · 25% of week$/);
+  // Red with no readable reset (full): no note at all
+  expect(
+    parts(toReading({ rateLimits: [{ kind: "monthly", percentUsed: 95 }] }, NOW), NOW)[1]?.note,
+  ).toBeUndefined();
 });
 
 test("the weekly meter is drawn red when over its pace", async ($, on) => {

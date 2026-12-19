@@ -104,11 +104,23 @@ export function levelOf(percent: number): Level {
   return "calm";
 }
 
-/** How a limit with a window (5 hours, or the weekly one: 7 days) stands against its pace, the
-    percent it would be at now if used evenly since the window opened, one window before it resets
-    (bounded to 0..100): over the pace high (red), over 80% of it warn (yellow), else calm; then the
-    worse of that and levelOf, so a limit near its cap is never calm (model:
-    StatusLine.WindowLevel). */
+/** How far a window (5 hours, or the weekly one: 7 days) has run, as a percent: the time since it
+    opened, one window before it resets, bounded to 0..100. It is also the limit's pace, the
+    percent it would be at now if used evenly (model: StatusLine.PaceExpected). */
+export function windowElapsed(resetMs: number, now: number, windowMs: number): number {
+  //@ verify
+  //@ type resetMs real
+  //@ type now real
+  //@ type windowMs real
+  //@ requires windowMs > 0
+  //@ type \result real
+  const p = ((now - (resetMs - windowMs)) / windowMs) * 100;
+  return p < 0 ? 0 : p > 100 ? 100 : p;
+}
+
+/** How a limit with a window stands against its pace (windowElapsed): over the pace high (red),
+    over 80% of it warn (yellow), else calm; then the worse of that and levelOf, so a limit near
+    its cap is never calm (model: StatusLine.WindowLevel). */
 export function windowLevel(
   percent: number,
   resetMs: number,
@@ -122,8 +134,7 @@ export function windowLevel(
   //@ type windowMs real
   //@ requires windowMs > 0
   //@ type expected real
-  const p = ((now - (resetMs - windowMs)) / windowMs) * 100;
-  const expected = p < 0 ? 0 : p > 100 ? 100 : p;
+  const expected = windowElapsed(resetMs, now, windowMs);
   const pace: Level = percent > expected ? "high" : percent * 5 > expected * 4 ? "warn" : "calm";
   const full = levelOf(percent);
   if (pace === "high" || full === "high") return "high";
