@@ -144,21 +144,20 @@ export function limitColor(l: Limit, now: number) {
 
 const pct = (p: number | undefined) => (p === undefined ? "?" : `${Math.round(p)}%`);
 
-/** For a red weekly limit whose reset is known, how far its week has run, so red can be read
-    against it: `12% of week` (proved windowElapsed); else undefined. The 5-hour one is left out:
-    its elapsed share is easy to work out from its reset time. */
-export function elapsedLabel(l: Limit, now: number): string | undefined {
+/** A limit's figure: the % used; for the weekly limit with a known reset, the % used over how far
+    its week has run, `36%/35%` (proved windowElapsed), so it reads against its pace. The 5-hour
+    one is left out: its elapsed share is easy to work out from its reset time. */
+export function limitValue(l: Limit, now: number): string {
   const ms = resetMs(l.resetsAt);
-  if (WINDOWS[l.kind] !== WEEK_MS || ms === undefined || limitColor(l, now) !== "red")
-    return undefined;
-  return `${pct(windowElapsed(ms, now, WEEK_MS))} of week`;
+  if (WINDOWS[l.kind] !== WEEK_MS || ms === undefined || l.percent === undefined)
+    return pct(l.percent);
+  return `${pct(l.percent)}/${pct(windowElapsed(ms, now, WEEK_MS))}`;
 }
 
-/** A limit's note: its reset, then how far a red limit's window has run. */
+/** A limit's note: its reset. */
 function limitNote(l: Limit, now: number, resetWord: string): string | undefined {
   const reset = resetLabel(l.resetsAt, now);
-  const notes = [reset ? `${resetWord} ${reset}` : "", elapsedLabel(l, now) ?? ""];
-  return notes.filter(Boolean).join(" · ") || undefined;
+  return reset ? `${resetWord} ${reset}` : undefined;
 }
 
 type Row = [string, string | undefined];
@@ -170,7 +169,7 @@ export function rows(r: Reading | undefined, now: number): Row[] {
   const session: Row = [`Session ${cost}ctx ${pct(r.contextPercent)}`, undefined];
   const limits = r.limits.map((l): Row => {
     const note = limitNote(l, now, "resets");
-    const text = `${limitName(l.kind)} ${pct(l.percent)}${note ? ` ${note}` : ""}`;
+    const text = `${limitName(l.kind)} ${limitValue(l, now)}${note ? ` ${note}` : ""}`;
     return [text, limitColor(l, now)];
   });
   const none: Row = ["No plan limits reported", undefined];
@@ -210,7 +209,7 @@ export function limitParts(r: Reading, now: number): Part[] {
     const label = SHORT[l.kind] ?? limitName(l.kind).toLowerCase();
     return {
       label,
-      value: pct(l.percent),
+      value: limitValue(l, now),
       percent: l.percent,
       note: limitNote(l, now, "↻"),
       ...(l.percent === undefined ? {} : { color: limitColor(l, now) ?? "green" }),
