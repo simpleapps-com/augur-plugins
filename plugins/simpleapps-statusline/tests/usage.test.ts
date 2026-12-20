@@ -12,7 +12,7 @@ import {
   checkText,
   accountLabel,
   costUsd,
-  elapsedLabel,
+  limitValue,
   firstLine,
   rootPath,
   whereLabel,
@@ -165,25 +165,27 @@ test("the 5-hour and weekly limits are coloured against their pace; others by ho
   expect(rows(reading, NOW).map(([, color]) => color)).toEqual([undefined, "red", undefined]);
 });
 
-test("a red weekly limit shows how far its week has run; the 5-hour one does not", async () => {
+test("the weekly limit shows its % used over how far its week has run; the 5-hour one does not", async () => {
   const HOUR = 3_600_000;
   // The week reset 42 hours ago: 25% of it has run
   const resetsAt = new Date(NOW + (168 - 42) * HOUR).toISOString();
-  expect(elapsedLabel({ kind: "seven_day", percent: 27, resetsAt }, NOW)).toBe("25% of week");
-  // Not red, no window, or no readable reset: nothing
-  expect(elapsedLabel({ kind: "seven_day", percent: 10, resetsAt }, NOW)).toBeUndefined();
-  expect(elapsedLabel({ kind: "monthly", percent: 95, resetsAt }, NOW)).toBeUndefined();
-  expect(elapsedLabel({ kind: "seven_day", percent: 95 }, NOW)).toBeUndefined();
-  // A red 5-hour limit (reset 2 hours ago, 45% over its 40% pace): nothing
+  expect(limitValue({ kind: "seven_day", percent: 27, resetsAt }, NOW)).toBe("27%/25%");
+  expect(limitValue({ kind: "seven_day", percent: 10, resetsAt }, NOW)).toBe("10%/25%");
+  // No window, no readable reset, or no % used: the % alone
+  expect(limitValue({ kind: "monthly", percent: 95, resetsAt }, NOW)).toBe("95%");
+  expect(limitValue({ kind: "seven_day", percent: 95 }, NOW)).toBe("95%");
+  expect(limitValue({ kind: "seven_day", resetsAt }, NOW)).toBe("?");
+  // The 5-hour limit (reset 2 hours ago): the % alone
   const in3h = new Date(NOW + 3 * HOUR).toISOString();
-  expect(elapsedLabel({ kind: "five_hour", percent: 45, resetsAt: in3h }, NOW)).toBeUndefined();
-  // In the bar's note after the reset, and in the /plan-usage line
+  expect(limitValue({ kind: "five_hour", percent: 45, resetsAt: in3h }, NOW)).toBe("45%");
+  // In the bar's figure, with only the reset in the note, and in the /plan-usage line
   const reading = toReading(
     { rateLimits: [{ kind: "seven_day", percentUsed: 27, resetsAt }] },
     NOW,
   );
-  expect(parts(reading, NOW)[1]?.note).toMatch(/^↻ [A-Z][a-z]{2} · 25% of week$/);
-  expect(rows(reading, NOW)[1]?.[0]).toMatch(/^Weekly 27% resets [A-Z][a-z]{2} · 25% of week$/);
+  expect(parts(reading, NOW)[1]?.value).toBe("27%/25%");
+  expect(parts(reading, NOW)[1]?.note).toMatch(/^↻ [A-Z][a-z]{2}$/);
+  expect(rows(reading, NOW)[1]?.[0]).toMatch(/^Weekly 27%\/25% resets [A-Z][a-z]{2}$/);
   // Red with no readable reset (full): no note at all
   expect(
     parts(toReading({ rateLimits: [{ kind: "monthly", percentUsed: 95 }] }, NOW), NOW)[1]?.note,
@@ -195,7 +197,7 @@ test("the weekly meter is drawn red when over its pace", async ($, on) => {
   stubs(on, () => ({ ...USAGE, rateLimits: [{ kind: "seven_day", percentUsed: 14, resetsAt }] }));
   await $.session.start(START);
   const ui = await $.ui.mount({ ...HINT, surface: "terminal" });
-  const value = JSON.stringify(await ui.find({ type: "Text", text: "14%" }));
+  const value = JSON.stringify(await ui.find({ type: "Text", text: "14%/10%" }));
   expect(value).toContain('"color":"red"');
   await ui.unmount();
 });
@@ -283,7 +285,7 @@ test("parts and meters", async () => {
     ["session", "$4.12", undefined],
     ["ctx", "38%", 38],
     ["5h", "62%", 62],
-    ["week", "91%", 91],
+    ["week", "91%/57%", 91],
   ]);
   expect(p[2]?.note).toMatch(/^↻ \d\d:\d\d$/);
   // Context Claude Code has not reported yet is pending: no `?`, an empty meter when drawn
@@ -407,7 +409,7 @@ test("the line under the prompt shows meters, keeps the hint, and updates after 
   await $.session.measure(turn);
   const again = await $.ui.mount({ ...HINT, surface: "terminal" });
   expect(await again.find({ type: "Text", text: "week" })).toBeDefined();
-  expect(await again.find({ type: "Text", text: "91%" })).toBeDefined();
+  expect(await again.find({ type: "Text", text: "91%/57%" })).toBeDefined();
   expect(await again.find({ type: "Text", text: "━".repeat(9) })).toBeDefined();
   // Model starts the meters line; version ends the first line
   expect(await again.find({ type: "Text", text: "Opus 5.5" })).toBeDefined();
@@ -516,7 +518,7 @@ test("in a narrow terminal every part is still drawn whole", async ($, on) => {
     "Opus 5.5",
     "5h",
     "week",
-    "91%",
+    "91%/57%",
   ])
     expect(await ui.find({ type: "Text", text })).toBeDefined();
   await ui.unmount();
