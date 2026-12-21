@@ -3,10 +3,11 @@
 // functions: the models use those functions directly, and these lemmas let a proof pin what they
 // return.
 
+include "Library.dfy"
+
 module FormalFacts {
   import U = AugurFormal.Utils
   import F = AugurFormal.Foundation
-  import S = AugurFormal.Scans
 
   // ---------------------------------------------------------------- trim
   // Trimming the start drops the leading run of spaces, to a.
@@ -83,15 +84,6 @@ module FormalFacts {
     decreases |s| - i
   {
     if i < |s| && F.JsSpace(s[i]) { SpaceRunEndSpaces(s, i + 1); }
-  }
-
-  // The whitespace run is the general scan over JsSpaceCode.
-  lemma SpaceRunEndIsScan(s: string, i: nat)
-    requires i <= |s|
-    ensures U.SpaceRunEnd(s, i) == S.ScanEnd(s, i, F.JsSpaceCode)
-  {
-    SpaceRunEndSpaces(s, i);
-    S.ScanEndIs(s, i, U.SpaceRunEnd(s, i), F.JsSpaceCode);
   }
 
   lemma WordEndStops(s: string, i: nat)

@@ -3,6 +3,7 @@
 // `scripts/work-rules.ts` is proved with LemmaScript and linked to it in
 // `models/links/work-data-rules.dfy`. Its own module, apart from WorkData, so augur-formal's date
 // definitions stay out of WorkData's proofs.
+include "Library.dfy"
 include "WorkData.dfy"
 
 module WorkLog {

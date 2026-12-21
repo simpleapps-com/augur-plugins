@@ -14,6 +14,7 @@ import {
   isAdded,
   listedFile,
   sharedBlocks,
+  markersPaired,
   sharedMarkers,
   skillNameOf,
   skillRefs,
@@ -326,7 +327,7 @@ test("listedFile is line.trim().split(/\\s+/)[0]", () => {
     assert.equal(listedFile(line), String(line.trim().split(/\s+/)[0]), JSON.stringify(line));
 });
 
-test("sharedBlocks and sharedMarkers are the two regexes validate.ts had", () => {
+test("sharedBlocks, sharedMarkers and markersPaired are the regexes validate.ts had", () => {
   const BLOCK = /<!-- shared:([a-z-]+) -->([\s\S]*?)<!-- \/shared:\1 -->/g;
   const MARKER = /<!--\s*\/?shared:/g;
   const pieces = [
@@ -348,7 +349,11 @@ test("sharedBlocks and sharedMarkers are the two regexes validate.ts had", () =>
     const old = [...text.matchAll(BLOCK)].map((m) => ({ name: String(m[1]), body: String(m[2]) }));
     assert.deepEqual(sharedBlocks(text), old, JSON.stringify(text));
     assert.equal(sharedMarkers(text), [...text.matchAll(MARKER)].length, JSON.stringify(text));
+    const paired = old.length * 2 === [...text.matchAll(MARKER)].length;
+    assert.equal(markersPaired(text), paired, JSON.stringify(text));
   }
+  assert.equal(markersPaired("<!-- shared:x --><!-- /shared:x -->"), true);
+  assert.equal(markersPaired("<!-- shared:x -->"), false);
 });
 
 test("escapesProof is the old escape regex on a line with no literal", () => {

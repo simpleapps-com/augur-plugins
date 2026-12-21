@@ -8,9 +8,12 @@
 // (lemmascript.json "javascript-utf16"). The lemmas at the end of each section are the guarantees
 // work/ relies on. Every scan is a case of augur-formal's general ones (`Scans`), proved once there.
 
+include "Library.dfy"
 include "FormalFacts.dfy"
+include "Basecamp.dfy"
 
 module WorkData {
+  import Basecamp
   import opened Scans = AugurFormal.Scans
   import FF = FormalFacts
   import F = AugurFormal.Foundation
@@ -21,7 +24,7 @@ module WorkData {
   import DT = AugurFormal.DigitTexts
   import D = AugurFormal.Digits
   import L = AugurFormal.Lists
-  import SI = AugurFormal.ScanInstances
+  import SI = AugurFormal.UtilsScanInstances
   import TS = AugurFormal.Timestamps
   import Du = AugurFormal.Durations
 
@@ -38,7 +41,7 @@ module WorkData {
   {
   }
 
-  // `.` (not a line end) is augur-formal's ScanInstances.NotLineTerminatorCode.
+  // `.` (not a line end) is augur-formal's UtilsScanInstances.NotLineTerminatorCode.
 
   // Where the run of characters of a class that starts at i ends: the greedy `[...]*`, each the
   // shared scan with its class.
@@ -1378,6 +1381,24 @@ module WorkData {
 
   function IssueKind(isPull: bool): string { if isPull then "pull" else "issue" }
   function StatusOf(closed: bool): string { if closed then "closed" else "open" }
+
+  // GH102 c1: a fetched Basecamp todo's status: closed when it came back completed or trashed
+  // (Basecamp.TodoClosed), so the import removes its item from work/ (ImportStepOf).
+  function TodoStatus(completed: bool, trashed: bool): string { StatusOf(Basecamp.TodoClosed(completed, trashed)) }
+
+  lemma TrashedTodoImportsClosed()
+    ensures TodoStatus(false, true) == "closed" && TodoStatus(true, false) == "closed"
+    ensures TodoStatus(false, false) == "open"
+  {
+  }
+
+  // The old import read `completed` alone, so a deleted todo came back open (GH102).
+  function OldTodoStatus(completed: bool, trashed: bool): string { StatusOf(completed) }
+
+  lemma OldTodoStatusKeepsTrashedOpen()
+    ensures OldTodoStatus(false, true) == "open" && TodoStatus(false, true) == "closed"
+  {
+  }
 
   // A synced repo's item that is no longer open: `<prefix><digits>`, not among the open ones.
   predicate IsClosedItem(id: string, prefix: string, open: bool)

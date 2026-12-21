@@ -1551,6 +1551,16 @@ function statusOf(closed: bool): string
     "open"
 }
 
+function todoStatus(completed: bool, trashed: bool): string
+{
+  statusOf((completed || trashed))
+}
+
+lemma todoStatus_ensures(completed: bool, trashed: bool)
+  ensures (todoStatus(completed, trashed) == (if (completed || trashed) then "closed" else "open"))
+{
+}
+
 function isClosedItem(id: string, prefix: string, open: bool): bool
 {
   (((hasAt(id, 0, prefix) && (|id| > |prefix|)) && allDigitsFrom(id[|prefix|..|id|], 0)) && !(open))

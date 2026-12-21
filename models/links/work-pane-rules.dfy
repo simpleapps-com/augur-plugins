@@ -252,7 +252,7 @@ function AsLinked(s: seq<LinkedTodo>): seq<WorkPane.LinkedTodo>
 }
 function AsFetched(s: seq<FetchedTodo>): seq<WorkPane.FetchedTodo>
 {
-  seq(|s|, k requires 0 <= k < |s| => WorkPane.FetchedTodo(s[k].hasId, s[k].id, s[k].completed))
+  seq(|s|, k requires 0 <= k < |s| => WorkPane.FetchedTodo(s[k].hasId, s[k].id, s[k].completed, s[k].trashed))
 }
 function AsClosedOne(c: ClosedTodo): WorkPane.ClosedTodo { WorkPane.ClosedTodo(c.id, c.at) }
 function AsClosed(s: seq<ClosedTodo>): seq<WorkPane.ClosedTodo> { seq(|s|, k requires 0 <= k < |s| => AsClosedOne(s[k])) }

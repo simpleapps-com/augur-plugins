@@ -348,6 +348,11 @@ function sharedMarkers(text: string): int
   markerCountFrom(text, 0)
 }
 
+function markersPaired(text: string): bool
+{
+  (markerCountFrom(text, 0) == (2 * |sharedFrom(text, 0)|))
+}
+
 function isAugurUrl(u: string): bool
 {
   if ((|u| < 8) || (u[0..8] != "https://")) then
@@ -783,8 +788,11 @@ by method {
     }
     var end := i_branch2;
     if (end >= 0) {
+      assert noInlineFrom_fun_spec(s, j) == noInlineFrom_fun_spec(s, end + 1);
       j := (end + 1);
     } else {
+      assert noInlineFrom_fun_spec(s, j) == s[j..j + 1] + noInlineFrom_fun_spec(s, j + 1);
+      assert (out + s[j..j + 1]) + noInlineFrom_fun_spec(s, j + 1) == out + (s[j..j + 1] + noInlineFrom_fun_spec(s, j + 1));
       out := (out + s[j..(j + 1)]);
       j := (j + 1);
     }

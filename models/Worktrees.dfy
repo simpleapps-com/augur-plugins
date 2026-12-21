@@ -4,6 +4,8 @@
 // to it in `models/links/worktree-rules.dfy`; `scripts/worktree.ts` gathers the facts (files, git)
 // and acts on what these decide. Ported from augur-skills GH #77 (`hooks/worktree.mjs`).
 
+include "Library.dfy"
+
 module Worktrees {
   import Scans = AugurFormal.Scans
   import F = AugurFormal.Foundation

@@ -5,8 +5,10 @@ include "../../plugins/simpleapps-work-pane/scripts/work-rules.dfy"
 include "../WorkData.dfy"
 include "../WorkLog.dfy"
 
-// augur-formal, loaded from its `.doo` by `pnpm proofs` (wiki Proofs).
+// augur-formal, from the sources the models include (wiki Proofs).
 import Fnd = AugurFormal.Foundation
+import FormalUtils = AugurFormal.Utils
+import FormalScanInstances = AugurFormal.UtilsScanInstances
 
 // ---------------------------------------------------------------- numbers in text
 // The code reads digits by code unit and builds the value; the model is augur-formal's
@@ -499,6 +501,24 @@ lemma GithubUrlAtMatchesModel(s: string, i: nat)
   }
 }
 
+// The code's `hasAt` is augur-formal's StartsWithAt for a word of one character or more: past the
+// end, StartsWithAt clamps the position and still fails.
+lemma HasAtIsStartsWithAt(s: string, i: nat, w: string)
+  requires |w| > 0
+  ensures hasAt(s, i, w) == FormalUtils.StartsWithAt(s, w, i)
+{
+}
+
+// The record path after `/projects/<id>/`: `todos/` or `messages/`, as the model writes it inline.
+lemma AfterRecordPathMatchesModel(s: string, i: nat)
+  ensures afterRecordPath(s, i) ==
+    (if FormalUtils.StartsWithAt(s, "todos/", i) then i + 6
+     else if FormalUtils.StartsWithAt(s, "messages/", i) then i + 9 else -1)
+{
+  HasAtIsStartsWithAt(s, i, "todos/");
+  HasAtIsStartsWithAt(s, i, "messages/");
+}
+
 lemma BasecampUrlAtMatchesModel(s: string, i: nat)
   requires i <= |s|
   ensures AsHit(basecampUrlAt(s, i)) == WorkData.BasecampUrlAt(s, i)
@@ -506,21 +526,36 @@ lemma BasecampUrlAtMatchesModel(s: string, i: nat)
   var j := afterScheme(s, i);
   if j >= 0 {
     var b := if hasAt(s, j, "3.") then j + 2 else j;
+    HasAtIsStartsWithAt(s, j, "3.");
+    HasAtIsStartsWithAt(s, b, "basecamp.com/");
     if hasAt(s, b, "basecamp.com/") {
       var a := b + 13;
       DigitRunEndMatchesModel(s, a);
       var d1 := digitRunEnd(s, a);
+      HasAtIsStartsWithAt(s, d1, "/projects/");
       if d1 != a && hasAt(s, d1, "/projects/") {
         var p := d1 + 10;
         DigitRunEndMatchesModel(s, p);
         var d2 := digitRunEnd(s, p);
-        if d2 != p && hasAt(s, d2, "/") {
-          var n := afterRecordPath(s, d2 + 1);
-          if n >= 0 { DigitRunEndMatchesModel(s, n); }
-        }
+        HasAtIsStartsWithAt(s, d2, "/");
+        if d2 != p && hasAt(s, d2, "/") { BasecampRecordMatchesModel(s, p, d2); }
       }
     }
   }
+}
+
+// The tail of a Basecamp link, from `/projects/<id>/` on: the record kind and its id.
+lemma BasecampRecordMatchesModel(s: string, p: nat, d2: nat)
+  requires p < d2 < |s|
+  ensures var n := afterRecordPath(s, d2 + 1);
+    n >= 0 ==> digitRunEnd(s, n) == FormalUtils.DigitRunEnd(s, n)
+  ensures afterRecordPath(s, d2 + 1) ==
+    (if FormalUtils.StartsWithAt(s, "todos/", d2 + 1) then d2 + 7
+     else if FormalUtils.StartsWithAt(s, "messages/", d2 + 1) then d2 + 10 else -1)
+{
+  AfterRecordPathMatchesModel(s, d2 + 1);
+  var n := afterRecordPath(s, d2 + 1);
+  if n >= 0 { DigitRunEndMatchesModel(s, n); }
 }
 
 lemma IssueRefAtMatchesModel(s: string, q: nat)
@@ -1262,7 +1297,11 @@ lemma StampMsMatchesModel(s: string)
   StampShapeMatchesModel(s);
   if WorkLog.IsStampShape(s) {
     assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> '0' <= s[k] <= '9' by {
-      assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> WorkLog.StampTemplate[k] == 'd';
+      // Each digit slot of the template, spelled out: the solver does not unfold the literal by index.
+      var t := WorkLog.StampTemplate;
+      assert t[0] == 'd' && t[1] == 'd' && t[2] == 'd' && t[3] == 'd' && t[5] == 'd' && t[6] == 'd';
+      assert t[8] == 'd' && t[9] == 'd' && t[11] == 'd' && t[12] == 'd' && t[14] == 'd';
+      assert t[15] == 'd' && t[17] == 'd' && t[18] == 'd';
     }
     TwoAtMatchesModel(s, 0);
     TwoAtMatchesModel(s, 2);
@@ -1426,7 +1465,11 @@ lemma DateTimeMsMatchesModel(s: string)
   DateTimeHeadMatchesModel(s);
   if WorkLog.IsDateTimeHead(s) {
     assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> '0' <= s[k] <= '9' by {
-      assert forall k :: k in {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18} ==> WorkLog.DateTimeTemplate[k] == 'd';
+      // Each digit slot of the template, spelled out: the solver does not unfold the literal by index.
+      var t := WorkLog.DateTimeTemplate;
+      assert t[0] == 'd' && t[1] == 'd' && t[2] == 'd' && t[3] == 'd' && t[5] == 'd' && t[6] == 'd';
+      assert t[8] == 'd' && t[9] == 'd' && t[11] == 'd' && t[12] == 'd' && t[14] == 'd';
+      assert t[15] == 'd' && t[17] == 'd' && t[18] == 'd';
     }
     TwoAtMatchesModel(s, 0);
     TwoAtMatchesModel(s, 2);
@@ -1538,7 +1581,7 @@ lemma TableCellFromMatchesModel(s: string, i: nat)
 {
   if i < |s| {
     SpaceRunEndMatchesModel(s, i);
-    FormalFacts.SpaceRunEndIsScan(s, i);
+    FormalScanInstances.SpaceRunEndIsScanEnd(s, i);
     if Fnd.JsSpaceCode(s[i] as int) { TableCellFromMatchesModel(s, spaceRunEnd(s, i)); }
     else { TableCellFromMatchesModel(s, i + 1); }
   }
@@ -1832,6 +1875,11 @@ lemma ItemWordsMatchModel(isPull: bool, closed: bool, name: string)
 {
 }
 
+lemma TodoStatusMatchesModel(completed: bool, trashed: bool)
+  ensures todoStatus(completed, trashed) == WorkData.TodoStatus(completed, trashed)
+{
+}
+
 lemma IsClosedItemMatchesModel(id: string, prefix: string, open: bool)
   ensures isClosedItem(id, prefix, open) == WorkData.IsClosedItem(id, prefix, open)
 {
@@ -1872,7 +1920,7 @@ lemma BrEndMatchesModel(s: string, i: nat)
   if i + 3 <= |s| {
     LowerMatchesModel(s[i..i + 3]);
     SpaceRunEndMatchesModel(s, i + 3);
-    FormalFacts.SpaceRunEndIsScan(s, i + 3);
+    FormalScanInstances.SpaceRunEndIsScanEnd(s, i + 3);
   }
 }
 

@@ -18,8 +18,9 @@ How to organise a model and write lemmas that are worth having, for any prover.
 
 "Lower" here means fewer dependencies (included by more files), not less general: the most general facts belong lowest, because everything can use them.
 
-- **Each fact is defined once, at the lowest layer it belongs to.** A typical order: foundation (option and result types), utilities (characters, strings, lists, dates), platform (facts every part of the system shares), each area, and a system file for properties that span areas.
-- **An area reuses a lower fact or proves its own definition equal to it; it never restates it.** Two definitions of one fact drift.
+- **augur-formal is the lowest layers.** Its foundation (option and result types, characters, strings, lists, numbers, durations), standards (JSON, URIs, HTTP, timestamps and more) and utilities sit under every model ([augur-formal.md](augur-formal.md)). A repo's own layers start above it: platform (facts every part of the system shares), each area, and a system file for properties that span areas.
+- **Each fact is defined once, at the lowest layer it belongs to.** A general fact (a string scan, a date format, a list property) belongs in augur-formal: use the package's, and when it is missing, keep a local one only until the package has it, and ask for it upstream.
+- **An area reuses a lower fact; it never restates it,** and never proves a local copy equal to the package's (an alias or bridge lemma is a copy). Two definitions of one fact drift.
 - **A file includes only the lowest layer it needs,** and a fact that rarely changes gets its own file. One edit to a widely included file re-verifies everything that includes it.
 - **One option type for the whole model,** with one conversion per link from the code's generated type to it.
 - **Model names must not clash** with the names the code's translation generates.
@@ -36,6 +37,7 @@ How to organise a model and write lemmas that are worth having, for any prover.
 
 A proof that moves up a level, from one case to every case of its shape, is better than the cases proved apart.
 
+- **Look in augur-formal first.** Its general scans (`Scans.ScanEnd`, `RunStart`, `ListEnd`, with their lemmas) and list rules (`Lists.KeysDistinct`, `KeepEachKey`) are the general proof for most walks over text and lists: each case is a call to the package's.
 - **Look for the shape before writing a second proof.** Two functions that differ only in a test, a type or a bound are one function with a parameter. Prove the general one; each case is a call.
 - **Prove the general lemmas once,** beside the general definition: what it returns, a uniqueness lemma, and one that turns a result into the forall a caller wants. A case then needs no induction of its own.
 - **Let code pass its own test.** Prove that two tests agreeing on every input give the same result, so the code's test function links to the model's predicate without a lemma per case. Make it pointwise over two lists, and it also links code records to the model's mapped records.
@@ -43,7 +45,7 @@ A proof that moves up a level, from one case to every case of its shape, is bett
 - **Pass functions where the tool translates them.** LemmaScript translates a function-typed parameter (`ok: (c: number) => boolean`) and a lambda to Dafny `int -> bool`, and a generic `xs: T[]` scan too, if each lambda passed to it types its parameter. Where a tool cannot, keep the general definition in the model and link each loop to it.
 - **Go up again when a shape repeats.** A text is a sequence, so the text scan can be the list scan over code units: one definition, one set of lemmas, for both.
 - **Generalising finds duplicates.** Folding scans into one shows when two names are one fact (a "trim start" that was the whitespace-run end); keep one definition and delete the other.
-- **Example:** augur-plugins had about 30 hand-written scan and search loops across three proved files, each with its own spec, invariants and link induction. Three general loops (forward text scan, backward text scan, list search) in a shared lowest model layer replaced them; each case is now one call, each link two lemma calls, and a new scan costs nothing.
+- **Example:** augur-plugins had about 30 hand-written scan and search loops across three proved files, each with its own spec, invariants and link induction. Three general loops (forward text scan, backward text scan, list search), now augur-formal's `Scans`, replaced them; each case is now one call, each link two lemma calls, and a new scan costs nothing.
 
 ## Bugs as lemmas
 
@@ -54,7 +56,7 @@ A proof that moves up a level, from one case to every case of its shape, is bett
 
 - **Make a constant a proved function** in the code (a timeout, a default, a limit), so the link checks the number. A constant copied into the model by hand drifts.
 - **Model stored values from the code that writes them** (the setter or data object), not from the last conversion seen on the way in.
-- **Model a third party's behaviour from its source or documentation, each fact beside its quote,** and check it live where you can: one assertion per fact, in an end-to-end facts file. Re-check on every upgrade of that dependency.
+- **Model a third party's behaviour from its source or documentation, each fact beside its quote,** and check it live where you can: one assertion per fact, in an end-to-end facts file. Re-check on every upgrade of that dependency. augur-formal already models several (the Basecamp 2 API, GitHub Actions, Next.js, Cloudflare, SQL Server, React Query, Radix UI): use its model before writing one.
 
 ## Keeping it small
 

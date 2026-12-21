@@ -15,8 +15,8 @@ importers:
         specifier: ^2026.11.9
         version: 2026.11.9(@trivago/prettier-plugin-sort-imports@6.0.2(prettier@3.10.1))(eslint@10.15.0(jiti@2.7.0))(prettier@3.10.1)(typescript@6.0.3)
       '@simpleapps-com/augur-formal':
-        specifier: ^2026.12.11
-        version: 2026.12.11(typescript@6.0.3)
+        specifier: ^2026.12.17
+        version: 2026.12.17(typescript@6.0.3)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -665,8 +665,8 @@ packages:
       typescript:
         optional: true
 
-  '@simpleapps-com/augur-formal@2026.12.11':
-    resolution: {integrity: sha512-iTst+H5NrP74pFK2W8qIkv5Z/iZxlisnBkTs+cGr0Xy/rxtmZTuVUwniH0g+whnpMtmIhoi1DPXtMs145kwH7Q==}
+  '@simpleapps-com/augur-formal@2026.12.17':
+    resolution: {integrity: sha512-guNk2KKbO+zu3fQd2kg0zlWz27iMXjlxDkzBW8/wPz3IzVmEHU0DbWadmY4hIURsB5XNdKoF5zw8Ib+IQulumA==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -2410,7 +2410,7 @@ snapshots:
       - prettier-plugin-svelte
       - supports-color
 
-  '@simpleapps-com/augur-formal@2026.12.11(typescript@6.0.3)':
+  '@simpleapps-com/augur-formal@2026.12.17(typescript@6.0.3)':
     optionalDependencies:
       typescript: 6.0.3
 

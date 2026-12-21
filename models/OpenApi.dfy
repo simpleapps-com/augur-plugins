@@ -4,6 +4,8 @@
 // `models/links/openapi-rules.dfy`. JSON Pointer is RFC 6901, on augur-formal's encoding of it
 // (`Utils.PointerToken`); the shell keeps the JSON walk and the output.
 
+include "Library.dfy"
+
 module OpenApi {
   import U = AugurFormal.Utils
 

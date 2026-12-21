@@ -24,7 +24,7 @@ A model folder per workflow typically holds: types, steps (one per unit of work)
 
 1. **Questions first.** Before reading any code, list what the model must answer ("can two workers process the same order?"). Each question becomes a lemma, an explorer property, or a stated gap, so a missing one shows.
 2. **Inventory the code, not the docs.** Record every writer, caller, filter and lock of the data, with its file. Docs and architecture diagrams miss writers; re-read the code behind any claim that surprises you, including a subagent's.
-3. **Translate** each piece of code into steps, by the rules below.
+3. **Translate** each piece of code into steps, by the rules below, on augur-formal's models of the language and its data ([augur-formal.md](augur-formal.md)): PHP 8.3's strings, numbers, numeric strings, mbstring and comments, JSON, CSV, HTTP, dates. A built-in the code calls is the package's definition of it, never a local guess at it.
 4. **State the properties** as lemmas, and add witnesses and the explorer.
 5. **Review.** Someone other than the author checks the model against the code.
 
