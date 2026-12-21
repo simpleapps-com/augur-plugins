@@ -2,7 +2,7 @@
   "name": "simpleapps-worktrees",
   "displayName": "SimpleApps Worktrees",
   "description": "Claude Code only. Worktree hooks: places worktrees at {project}/worktrees/<name> in the SimpleApps layout (or <repo>/.claude/worktrees/<name>), detached; never removes one that holds work git can see, and never forces; session end removes that session's empty worktrees.",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "author": {
     "name": "SimpleApps",
     "email": "info@simpleapps.com",
