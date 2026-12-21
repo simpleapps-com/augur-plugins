@@ -701,6 +701,13 @@ export function sharedMarkers(text: string): number {
   return markerCountFrom(text, 0);
 }
 
+/** Every shared-block marker belongs to a matched block: the markers are twice the blocks
+    (model: Marketplace.MarkersPaired). */
+export function markersPaired(text: string): boolean {
+  //@ verify
+  return markerCountFrom(text, 0) === 2 * sharedFrom(text, 0).length;
+}
+
 /** `u` is `https://<label>.augur-mcp.com/...` (model: Marketplace.IsAugurUrl). */
 function isAugurUrl(u: string): boolean {
   //@ verify

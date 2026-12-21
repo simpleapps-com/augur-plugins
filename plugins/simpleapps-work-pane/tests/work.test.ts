@@ -227,8 +227,12 @@ test("change detection: edited, new and departed todos, linked ones, closed ones
       { id: 1, basecamp: { completed: true } },
       { id: 2, basecamp: {} },
       { basecamp: { completed: true } },
+      // GH #102: a deleted todo comes back trashed, not completed, and is remembered too
+      { id: 3, basecamp: { completed: false, trashed: true } },
+      { id: 4, basecamp: { completed: false, trashed: false } },
+      { basecamp: { trashed: true } },
     ]),
-  ).toEqual([1]);
+  ).toEqual([1, 3]);
   const targets = [
     { id: 1, project_id: 1, project_name: "", list: "" },
     { id: 2, project_id: 1, project_name: "", list: "" },
@@ -377,7 +381,10 @@ const REFRESHED = {
   ok: true,
   locked: false,
   failed: null,
-  basecamp: [{ id: "bc-todo-5", project: "22" }],
+  basecamp: [
+    { id: "bc-todo-5", project: "22" },
+    { id: "bc-todo-7", project: "22" },
+  ],
   steps: [],
 };
 
@@ -519,7 +526,14 @@ function stubs(on: On, overrides: Partial<World> = {}): World & { clock: MockClo
       return { value: text({ open: 1, complete: true, fingerprint: "f1" }) };
     if (e.tool === "list_my_todo_index") return { value: text(INDEX) };
     if (e.tool === "list_todos") return { value: text({ items: [] }) };
-    return { value: text({ id: e.args?.todo_id, completed: e.args?.todo_id === 5 }) };
+    // Todo 5 comes back completed; todo 7 was deleted, so it comes back trashed, not completed
+    return {
+      value: text({
+        id: e.args?.todo_id,
+        completed: e.args?.todo_id === 5,
+        trashed: e.args?.todo_id === 7,
+      }),
+    };
   });
   on("session.start", () => ({ cwd: "/p" }));
   on("command.register", () => ({ value: { command: "work" } }));
@@ -778,8 +792,9 @@ test("/work sync fetches what changed, refreshes work/, and fetches the linked t
   const refreshes = world.runs.filter((argv) => argv.includes("refresh"));
   expect(refreshes.length).toBe(2);
   expect(refreshes[1]).toContain("command+linked");
-  // The linked todo came back completed: it is remembered and skipped for a week
-  expect(world.store.get("closedLinked")).toEqual({ "5": NOW });
+  // The linked todos that came back completed (5) or trashed (7, GH #102) are remembered and
+  // skipped for a week
+  expect(world.store.get("closedLinked")).toEqual({ "5": NOW, "7": NOW });
   expect(world.store.get("lastSyncAt")).toBe(new Date(NOW).toISOString());
 });
 

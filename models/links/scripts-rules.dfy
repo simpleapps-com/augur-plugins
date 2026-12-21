@@ -4,13 +4,14 @@
 include "../../scripts/rules.dfy"
 include "../Marketplace.dfy"
 
-// augur-formal, loaded from its `.doo` by `pnpm proofs` (wiki Proofs).
+// augur-formal, from the sources the models include (wiki Proofs).
 import FormalUtils = AugurFormal.Utils
 import FormalCode = AugurFormal.CodeScans
 import FormalWords = AugurFormal.WordScan
 import FormalValues = AugurFormal.Values
 import FormalDigits = AugurFormal.Digits
 import FormalF = AugurFormal.Foundation
+import FormalScanInstances = AugurFormal.UtilsScanInstances
 
 // ---------------------------------------------------------------- words, lines, added lines
 
@@ -184,26 +185,34 @@ lemma FieldsFromMatchesModel(body: string, j: nat)
   ensures AsFields(fieldsFrom(body, j)) == Marketplace.FieldsOf(FormalUtils.SplitCodeFrom(body, 10, j))
   decreases |body| - j
 {
+  // Only the definitions this step walks through; each line's field comes from the lemmas above.
+  hide *;
+  reveal fieldsFrom, fieldsFrom_fun_spec, Marketplace.FieldsOf, FormalUtils.SplitCodeFrom, FormalUtils.IndexOfCode, AsFields;
   CodeIndexFromIsPackages(body, 10, j);
   var k := FormalUtils.IndexOfCode(body, 10, j);
   var end := if k < 0 then |body| else k;
   var line := body[j..end];
   LineFieldMatchesModel(line);
   FieldColonMatchesModel(line);
-  var c := Marketplace.FieldColon(line);
-  var here: seq<FmField> := if c >= 0 then [fieldAt(line, c)] else [];
+  var here: seq<FmField> := if fieldColon(line) >= 0 then [fieldAt(line, fieldColon(line))] else [];
+  var modelHere := if Marketplace.FieldColon(line) >= 0 then [Marketplace.FieldAt(line, Marketplace.FieldColon(line))] else [];
+  assert AsFields(here) == modelHere;
   var rest := FormalUtils.SplitCodeFrom(body, 10, j);
-  assert rest[0] == line;
+  // Each side unfolds one line: the code's spec, then the split and FieldsOf.
+  assert fieldsFrom(body, j) == here + fieldsFrom(body, end + 1);
   if k < 0 {
+    assert line == body[j..];
     assert rest == [line];
-    assert fieldsFrom(body, j) == here + fieldsFrom(body, |body| + 1);
     assert fieldsFrom(body, |body| + 1) == [];
-    assert here + [] == here;
+    assert Marketplace.FieldsOf(rest) == modelHere + Marketplace.FieldsOf(rest[1..]);
     assert rest[1..] == [];
+    assert here + [] == here;
   } else {
+    var after := FormalUtils.SplitCodeFrom(body, 10, k + 1);
+    assert rest == [line] + after;
+    assert rest[1..] == after;
+    assert Marketplace.FieldsOf(rest) == modelHere + Marketplace.FieldsOf(after);
     FieldsFromMatchesModel(body, k + 1);
-    assert rest[1..] == FormalUtils.SplitCodeFrom(body, 10, k + 1);
-    assert fieldsFrom(body, j) == here + fieldsFrom(body, k + 1);
     AsFieldsAppends(here, fieldsFrom(body, k + 1));
   }
 }
@@ -421,7 +430,7 @@ lemma SpaceEndMatchesModel(s: string, i: nat)
   ensures spaceEnd(s, i) == FormalUtils.SpaceRunEnd(s, i)
 {
   SpaceEndIsScan(s, i);
-  FormalFacts.SpaceRunEndIsScan(s, i);
+  FormalScanInstances.SpaceRunEndIsScanEnd(s, i);
 }
 
 lemma SpaceEndIsScan(s: string, i: nat)
@@ -458,6 +467,21 @@ lemma SharedMarkersMatchesModel(text: string)
   ensures sharedMarkers(text) == Marketplace.MarkerCountFrom(text, 0)
 {
   MarkerCountFromMatchesModel(text, 0);
+}
+
+lemma AsSharedKeepsLength(bs: seq<SharedBlock>)
+  ensures |AsShared(bs)| == |bs|
+  decreases |bs|
+{
+  if |bs| > 0 { AsSharedKeepsLength(bs[1..]); }
+}
+
+lemma MarkersPairedMatchesModel(text: string)
+  ensures markersPaired(text) == Marketplace.MarkersPaired(text)
+{
+  MarkerCountFromMatchesModel(text, 0);
+  SharedFromMatchesModel(text, 0);
+  AsSharedKeepsLength(sharedFrom(text, 0));
 }
 
 lemma IsAddedMatchesModel(line: string, generated: seq<string>)

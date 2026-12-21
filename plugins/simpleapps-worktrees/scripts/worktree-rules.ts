@@ -3,7 +3,7 @@
 /* The worktree hooks plugin's decisions, each a small pure function proved with LemmaScript → Dafny
    (`pnpm proofs`; model: models/Worktrees.dfy; link: models/links/worktree-rules.dfy).
    `worktree.ts` gathers the facts (files, git) and calls these for every decision. Names are
-   apart from the other proved files': every proved file is one Dafny program. */
+   apart from the other proved files', so any of them can be verified together (wiki Proofs). */
 
 /** Where the repo is: the project folder itself, `{project}/repo`, a repo above, or none. */
 export type Layout = "own-repo" | "project-repo" | "enclosing-repo" | "no-repo";

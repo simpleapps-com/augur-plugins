@@ -422,6 +422,35 @@ test("log-check writes one capped line per check; status reports the last check 
   assert.equal(at(T0, ["log-check", "--trigger", "timer", "--outcome", "maybe"]).code, 2);
 });
 
+test("import-bc removes a todo that comes back trashed, though not completed (GH #102)", () => {
+  const { root, tmp } = project({ "README.md": INDEX, "hubs/site/README.md": HUB });
+  const item = join(root, "hubs/site/items/bc-todo-500000011.md");
+  // The cart todo, as get_todo returns it with the given completed and trashed fields
+  const fetched = (completed: boolean, trashed?: boolean) => {
+    const raw = JSON.parse(JSON.stringify(FETCHED[0])) as {
+      basecamp: { completed?: boolean; trashed?: boolean };
+    };
+    raw.basecamp.completed = completed;
+    if (trashed !== undefined) raw.basecamp.trashed = trashed;
+    return raw;
+  };
+  const importOne = (name: string, raw: object) => {
+    writeFileSync(join(tmp, name), JSON.stringify(raw));
+    return run(root, ["import-bc", join(tmp, name)]).out;
+  };
+  assert.match(importOne("open.json", fetched(false)), /1 written/);
+  assert.ok(existsSync(item));
+  // Deleted in Basecamp: trashed, not completed. It is closed, and its item leaves work/
+  assert.match(importOne("trashed.json", fetched(false, true)), /1 closed removed/);
+  assert.ok(!existsSync(item));
+  // trashed: false is as before: open, written again
+  assert.match(importOne("kept.json", fetched(false, false)), /1 written/);
+  assert.ok(existsSync(item));
+  // Completed and trashed: closed
+  assert.match(importOne("both.json", fetched(true, true)), /1 closed removed/);
+  assert.ok(!existsSync(item));
+});
+
 test("import-bc and brief work on their own; errors and usage are reported", () => {
   const { root, tmp } = project({ "README.md": INDEX, "hubs/site/README.md": HUB });
   writeFileSync(join(tmp, "one.json"), JSON.stringify(FETCHED[0]));

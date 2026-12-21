@@ -99,6 +99,7 @@ import {
   slug,
   splitSegments,
   statusOf,
+  todoStatus,
   syncMinutesOf,
   todoLabel,
   todoNumberOf,
@@ -1173,6 +1174,15 @@ test("follow, GitHub and Basecamp item decisions", () => {
     const html = draw(["<br>", "<BR/>", "<br />", "<br", " ", "/", ">", "x", "\n"], 6);
     assert.equal(plainText(html), html.replace(/<br\s*\/?>/gi, "\n"), JSON.stringify(html));
   }
+});
+
+test("todoStatus: a todo is closed when it came back completed or trashed (GH #102)", () => {
+  // Basecamp 2 keeps a deleted todo in the trash: get_todo returns it trashed, not completed
+  for (const completed of [false, true])
+    for (const trashed of [false, true])
+      assert.equal(todoStatus(completed, trashed), completed || trashed ? "closed" : "open");
+  assert.equal(todoStatus(false, true), "closed");
+  assert.equal(todoStatus(false, false), "open");
 });
 
 test("decimalValue, todoNumberOf and minutesSetting read only String(n)'s own text", () => {

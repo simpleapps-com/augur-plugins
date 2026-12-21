@@ -4,7 +4,7 @@
 include "../../plugins/augur-build/skills/augur-services/scripts/openapi-rules.dfy"
 include "../OpenApi.dfy"
 
-// augur-formal, loaded from its `.doo` by `pnpm proofs` (wiki Proofs).
+// augur-formal, from the sources the models include (wiki Proofs).
 import OpenApiUtils = AugurFormal.Utils
 
 lemma IsLocalRefMatchesModel(ref: string)

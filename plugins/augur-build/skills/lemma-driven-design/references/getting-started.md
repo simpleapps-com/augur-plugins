@@ -1,6 +1,6 @@
 # Getting started with LemmaScript and Dafny
 
-From an empty TypeScript repo to a first proved rule, with every file shown. The examples verify as written (LemmaScript 0.6, Dafny 4.11). Read this first; [lemmascript-and-dafny.md](lemmascript-and-dafny.md) has the patterns and gaps for after.
+From an empty TypeScript repo to a first proved rule, with every file shown. The examples' Dafny verifies as written (LemmaScript 0.6, Dafny 4.11). Read this first; [augur-formal.md](augur-formal.md) has the library and the proof gate, and [lemmascript-and-dafny.md](lemmascript-and-dafny.md) the patterns and gaps for after.
 
 ## Contents
 
@@ -18,7 +18,7 @@ From an empty TypeScript repo to a first proved rule, with every file shown. The
 
 ## 1. Set up
 
-1. Install the tools: `pnpm add -D lemmascript` (pin the exact version in `package.json`), and Dafny (`brew install dafny`). Record the Dafny and Z3 versions in the repo (for example `.dafny-version`, `.z3-version`) and keep them pinned.
+1. Install the tools: `pnpm add -D lemmascript` (pin the exact version in `package.json`), `pnpm add -D @simpleapps-com/augur-formal` (its latest release), and Dafny (`brew install dafny`). Pin Dafny and Z3 at the root, `.dafny-version` holding `4.11.0` and `.z3-version` holding `5.1.0`, and write `augur-formal.json` ([augur-formal.md](augur-formal.md#set-up)).
 2. `lemmascript.json` at the repo root:
 
    ```json
@@ -29,15 +29,17 @@ From an empty TypeScript repo to a first proved rule, with every file shown. The
    ```
 
 3. `LemmaScript-files.txt` at the repo root: each proved `.ts`, one per line, relative to the root (`src/percent.ts`).
-4. Folders: `models/` for the model, `models/links/` for the links.
+4. Folders: `models/` for the model, `models/links/` for the links, and `models/Library.dfy` holding the augur-formal files the models include ([augur-formal.md](augur-formal.md#loading-the-library)).
 5. Scripts in `package.json`:
 
    ```json
-   "proofs": "lsc check --backend=dafny && dafny verify --unicode-char:false --allow-deprecation models/*.dfy models/links/*.dfy",
+   "proofs": "lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-verify",
+   "proofs:model": "augur-formal-verify models/*.dfy",
+   "proofs:z3": "augur-formal-z3",
    "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='**/*.test.ts' 'src/**/*.test.ts'"
    ```
 
-   `--allow-deprecation` is needed: Dafny warns that `--unicode-char` is deprecated, and a warning fails the run. Any test runner works; the coverage MUST be 100% lines, branches and functions.
+   The gate passes Dafny the options it needs (`--unicode-char:false --allow-deprecation`, the pinned Z3, the resource limit), so the scripts name none. Run `pnpm proofs:z3` once per clone to install the pinned Z3. Any test runner works; the coverage MUST be 100% lines, branches and functions.
 6. Commit the `.dfy.gen` and `.dfy` files with the `.ts`. A `.dfy` is never shipped in a package.
 7. Keep a findings log (for example `models/PROCESS.md`): every lesson, translation surprise and finding, as it happens. It becomes the repo's own guide.
 
@@ -124,7 +126,9 @@ lemma ClampPercentMatchesModel(n: int)
 }
 ```
 
-**Red.** The code still caps at 100. `dafny verify --unicode-char:false --allow-deprecation models/links/percent.dfy`:
+This model needs nothing from augur-formal. A model that does includes `Library.dfy` before its module and imports what it uses (`import U = AugurFormal.Utils`); search the package first ([augur-formal.md](augur-formal.md#augur-formal-first)).
+
+**Red.** The code still caps at 100. `pnpm exec augur-formal-verify models/links/percent.dfy` prints Dafny's error:
 
 ```
 percent.dfy(6,0): Error: a postcondition could not be proved on this return path
@@ -169,11 +173,11 @@ lemma clampPercent_ensures(n: int)
 }
 ```
 
-**Green.** The link again: `Dafny program verifier finished with 1 verified, 0 errors`. Then `pnpm proofs`, the tests, and the break-it step (change `99` to `100` in the code and watch the link go red).
+**Green.** The link again passes. Then `pnpm proofs`, the tests, and the break-it step (change `99` to `100` in the code and watch the link go red).
 
 How the link reaches both sides: it `include`s the code's `.dfy` (top-level names, no module, so `clampPercent`) and the model file (everything inside `module Percent`, so `Percent.Clamp`). A qualified name needs no `import`. When the code and the model each have a datatype for the same thing, the link writes a small converter from one to the other (section 10).
 
-A link verifies only itself: the files it includes are trusted, so the code's own proof stays in `lsc check` and the model's lemmas in a run over `models/*.dfy`.
+A link verifies only itself: the files it includes are trusted, so the code's own proof stays in `augur-formal-lsc-check` and each model's lemmas in the gate's run of that model.
 
 ## 5. A loop
 
@@ -227,9 +231,9 @@ A loop that builds a result uses `acc + f_fun_spec(s, j) == f_fun_spec(s, i)`; o
 | To check | Run |
 |----------|-----|
 | One code file's proof | `pnpm exec lsc check --backend=dafny src/percent.ts` |
-| One link | `dafny verify --unicode-char:false --allow-deprecation models/links/percent.dfy` |
-| The model alone | `dafny verify --unicode-char:false --allow-deprecation models/Percent.dfy` |
-| Everything | `pnpm proofs` |
+| One link | `pnpm exec augur-formal-verify models/links/percent.dfy` |
+| The models alone | `pnpm proofs:model` |
+| Everything | `pnpm proofs`: only what changed since it last passed is verified again |
 
 | Message | Means |
 |---------|-------|
@@ -237,20 +241,20 @@ A loop that builds a result uses `acc + f_fun_spec(s, j) == f_fun_spec(s, i)`; o
 | `this loop invariant could not be proved on entry` (or `maintained by the loop`) | The invariant is wrong, or too weak to carry itself round the loop: fix it, or add the bound it needs (`0 <= j`, the spec equation) |
 | `value does not satisfy the subset constraints of 'nat'` | An `int` used where a `nat` is needed: add a bound (`invariant 0 <= j`) or a `requires` |
 | `unresolved identifier` | A name the link uses does not exist: the function is not written yet (red), or the include path is wrong |
-| `timed out` | The proof needs work, not the spec: split cases, name the steps ([lemmascript-and-dafny.md](lemmascript-and-dafny.md#when-a-proof-is-slow-or-fails)) |
+| `timed out`, or `out of resource` | The proof needs work, not the spec: split cases, name the steps ([lemmascript-and-dafny.md](lemmascript-and-dafny.md#when-a-proof-is-slow-or-fails), [augur-formal.md](augur-formal.md#when-only-the-gate-fails)). Never raise the limit |
 | lsc `WARNING: <file>.dfy has modifications to generated lines` | The `.dfy` still holds the old generated code after a `.ts` change: copy the new `.dfy.gen` to `.dfy` and re-add the hand additions |
 
 Dafny names the clause and the return path, not an input. To find the input:
 
 1. Read the failing clause against the return path it names, and work out by hand which input reaches that path and breaks it.
-2. Ask Dafny: `--extract-counterexample` prints values for the first failing assertion. It is experimental: a hint to check, not a receipt.
-3. Narrow it: `--filter-symbol=ClampPercentMatchesModel` verifies one lemma; an `assert` of each step you expect, placed before the failing line, shows where your reasoning and the prover's part.
+2. Ask Dafny: `--extract-counterexample` (on a `dafny verify` run) prints values for the first failing assertion. It is experimental: a hint to check, not a receipt.
+3. Narrow it: `dafny verify` with the gate's options (`--unicode-char:false --allow-deprecation --manual-lemma-induction --resource-limit:200000000`, and `--solver-path` to the pinned Z3) and `--filter-symbol=ClampPercentMatchesModel` verifies one lemma; an `assert` of each step you expect, placed before the failing line, shows where your reasoning and the prover's part.
 4. Make the input a test, watch it fail, then fix the code or the spec.
 
 **A link that stays green after a model change** (the red step did not go red):
 
 - Check the link names the model function you changed, and includes the model file you edited (not an older copy).
-- Check the lemma is not vacuous: `--analyze-proofs` warns when a proof holds only because its assumptions contradict each other, and when a `requires` was not needed.
+- Check the lemma is not vacuous: `augur-formal-verify --analyze-proofs` warns when a proof holds only because its assumptions contradict each other, and when a `requires` was not needed.
 - Break the model on purpose (return a constant); if the link still passes, it does not reach that function.
 
 ## 7. Tests
@@ -275,7 +279,7 @@ One test per clause of the rule, each against an oracle (here `Math.min`/`Math.m
 A skill loads only when the task matches its description, so add one line to the repo's `CLAUDE.md` (or an always-loaded rule) so every session follows the pattern:
 
 ```markdown
-- Code MUST follow lemma-driven design (skill `lemma-driven-design`): the model and its lemma before any code; `pnpm proofs` MUST pass before submitting.
+- Code MUST follow lemma-driven design (skill `lemma-driven-design`): the model and its lemma before any code; models MUST use augur-formal's definitions and lemmas over local ones; `pnpm proofs` MUST pass before submitting.
 ```
 
 ## 9. What TypeScript translates

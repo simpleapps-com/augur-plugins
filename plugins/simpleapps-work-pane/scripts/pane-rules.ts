@@ -50,8 +50,8 @@ export function isTrackedIssue(
 
 // ---------------------------------------------------------------- scans
 // Every scan here is one of these three, each proved once for any test (model: augur-formal's
-// Scans.ScanEnd, RunStart, ListEnd). Named apart from work-rules.ts' runEnd, runStart and listEnd:
-// every proved file is one Dafny program.
+// Scans.ScanEnd, RunStart, ListEnd). Named apart from work-rules.ts' runEnd, runStart and listEnd,
+// so any proved files can be verified together.
 
 /** Where the run of code units passing `ok` that starts at `i` ends. */
 function paneRunEnd(s: string, i: number, ok: (c: number) => boolean): number {
@@ -682,14 +682,17 @@ export function linkedTargets(found: LinkedTodo[]): PaneTarget[] {
   return linkedFrom(found, 0);
 }
 
-/** A fetched get_todo record: whether it has a numeric id, and whether it came back completed. */
+/** A fetched get_todo record: whether it has a numeric id, and whether it came back completed or
+    trashed (Basecamp 2 keeps a deleted todo in the trash, `trashed: true`). */
 export interface FetchedTodo {
   hasId: boolean;
   id: number;
   completed: boolean;
+  trashed: boolean;
 }
 
-/** The ids from `i` on of records that came back completed. */
+/** The ids from `i` on of records that came back closed: completed or trashed
+    (model: WorkPane.CompletedFrom, Basecamp.TodoClosed). */
 function completedFrom(records: FetchedTodo[], i: number): number[] {
   //@ verify
   //@ pure
@@ -700,13 +703,13 @@ function completedFrom(records: FetchedTodo[], i: number): number[] {
     //@ invariant i <= j
     //@ decreases records.length - j
     const r = records[j]!;
-    if (r.hasId && r.completed) acc = [...acc, r.id];
+    if (r.hasId && (r.completed || r.trashed)) acc = [...acc, r.id];
     j = j + 1;
   }
   return acc;
 }
 
-/** Ids of fetched records that came back completed. */
+/** Ids of fetched records that came back completed or trashed. */
 export function completedIds(records: FetchedTodo[]): number[] {
   //@ verify
   return completedFrom(records, 0);

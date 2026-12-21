@@ -10,9 +10,12 @@
 // does today. Every scan and search is a case of augur-formal's general ones (`Scans`), proved once
 // there.
 
+include "Library.dfy"
 include "FormalFacts.dfy"
+include "Basecamp.dfy"
 
 module WorkPane {
+  import Basecamp
   import opened Scans = AugurFormal.Scans
   import F = AugurFormal.Foundation
   import U = AugurFormal.Utils
@@ -798,13 +801,18 @@ module WorkPane {
     else (if found[i].hasProject then [Target(found[i].num, found[i].projectId, "", "")] else []) + LinkedFrom(found, i + 1)
   }
 
-  datatype FetchedTodo = FetchedTodo(hasId: bool, id: int, completed: bool)
+  // A fetched get_todo record: a numeric id or not, and whether it came back completed or trashed.
+  datatype FetchedTodo = FetchedTodo(hasId: bool, id: int, completed: bool, trashed: bool)
 
+  // GH102 c2: the ids remembered for the 7-day skip are those of records that came back closed,
+  // completed or trashed (Basecamp.TodoClosed).
   function CompletedFrom(records: seq<FetchedTodo>, i: nat): seq<int>
     decreases |records| - i
   {
     if i >= |records| then []
-    else (if records[i].hasId && records[i].completed then [records[i].id] else []) + CompletedFrom(records, i + 1)
+    else
+      (if records[i].hasId && Basecamp.TodoClosed(records[i].completed, records[i].trashed) then [records[i].id] else [])
+      + CompletedFrom(records, i + 1)
   }
 
   datatype ClosedTodo = ClosedTodo(id: int, at: int)
@@ -961,10 +969,37 @@ module WorkPane {
 
   lemma CompletedFromAreCompleted(records: seq<FetchedTodo>, i: nat)
     ensures forall x :: x in CompletedFrom(records, i) ==>
-      exists k :: i <= k < |records| && records[k].hasId && records[k].completed && records[k].id == x
+      exists k :: i <= k < |records| && records[k].hasId &&
+        Basecamp.TodoClosed(records[k].completed, records[k].trashed) && records[k].id == x
     decreases |records| - i
   {
     if i < |records| { CompletedFromAreCompleted(records, i + 1); }
+  }
+
+  // GH102 c2, the other direction: every closed record with an id is remembered, a trashed one
+  // included, so it is not fetched again within the 7 days.
+  lemma ClosedRecordsAreRemembered(records: seq<FetchedTodo>, i: nat, k: nat)
+    requires i <= k < |records| && records[k].hasId
+    requires Basecamp.TodoClosed(records[k].completed, records[k].trashed)
+    ensures records[k].id in CompletedFrom(records, i)
+    decreases k - i
+  {
+    if i < k { ClosedRecordsAreRemembered(records, i + 1, k); }
+  }
+
+  // The old design remembered only completed records, so a trashed linked todo was fetched again
+  // on every Sync (GH102).
+  function OldCompletedFrom(records: seq<FetchedTodo>, i: nat): seq<int>
+    decreases |records| - i
+  {
+    if i >= |records| then []
+    else (if records[i].hasId && records[i].completed then [records[i].id] else []) + OldCompletedFrom(records, i + 1)
+  }
+
+  lemma OldCompletedFromForgetsTrashed()
+    ensures var r := [FetchedTodo(true, 5, false, true)];
+            OldCompletedFrom(r, 0) == [] && CompletedFrom(r, 0) == [5]
+  {
   }
 
   lemma DuplicatesAreOnUrl(servers: seq<Server>, i: nat)

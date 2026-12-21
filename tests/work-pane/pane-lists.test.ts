@@ -163,7 +163,7 @@ test("todosToFetch is the edited ones, then those that left your list", () => {
   }
 });
 
-test("linkedTargets keeps those with a project; completedIds those with an id that completed", () => {
+test("linkedTargets keeps those with a project; completedIds those with an id that completed or were trashed", () => {
   for (let n = 0; n < N; n++) {
     const found = list(() => ({ num: pick([1, 2]), hasProject: bool(), projectId: 22 }));
     assert.deepEqual(
@@ -172,10 +172,15 @@ test("linkedTargets keeps those with a project; completedIds those with an id th
         .filter((f) => f.hasProject)
         .map((f) => ({ id: f.num, projectId: 22, projectName: "", list: "" })),
     );
-    const records = list(() => ({ hasId: bool(), id: pick([1, 2]), completed: bool() }));
+    const records = list(() => ({
+      hasId: bool(),
+      id: pick([1, 2]),
+      completed: bool(),
+      trashed: bool(),
+    }));
     assert.deepEqual(
       completedIds(records),
-      records.filter((r) => r.hasId && r.completed).map((r) => r.id),
+      records.filter((r) => r.hasId && (r.completed || r.trashed)).map((r) => r.id),
     );
   }
 });

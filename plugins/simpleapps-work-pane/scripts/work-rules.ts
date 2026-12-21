@@ -5,8 +5,8 @@
    The work scripts read files, call `gh`, and write work/; every decision about a value is one of
    these. Text is UTF-16 code units, as in JavaScript. Each scanner here replaces a regex of the
    scripts it ports (GH #14) and keeps its behaviour; work-rules.test.ts pins it to that regex.
-   Self-contained: an installed plugin has only its own folder, and every proved file is verified
-   as one Dafny program, so no top-level name here repeats one in pane-rules.ts or rules.ts. */
+   Self-contained: an installed plugin has only its own folder, and no top-level name here repeats
+   one in pane-rules.ts or rules.ts, so any proved files can be verified together (wiki Proofs). */
 
 // ---------------------------------------------------------------- characters
 
@@ -89,7 +89,7 @@ function isInLineUnit(c: number): boolean {
 // ---------------------------------------------------------------- scans
 // Every scan here is one of these three, each proved once for any test (model: augur-formal's
 // Scans.ListEnd, ScanEnd, RunStart). A named scan below is one call with its own test. Named apart
-// from rules.ts' scanEnd and pane-rules.ts' pane scans: every proved file is one Dafny program.
+// from rules.ts' scanEnd and pane-rules.ts' pane scans, so any proved files can be verified together.
 
 /** Where the run of code units passing `ok` that starts at `i` ends: the first index from `i`
     whose code unit fails `ok`, or the end. */
@@ -2045,6 +2045,14 @@ export function issueKind(isPull: boolean): string {
 export function statusOf(closed: boolean): string {
   //@ verify
   return closed ? "closed" : "open";
+}
+
+/** A fetched Basecamp todo's status: `closed` when it came back completed or trashed, since
+    Basecamp 2 keeps a deleted todo in the trash (model: WorkData.TodoStatus, Basecamp.TodoClosed). */
+export function todoStatus(completed: boolean, trashed: boolean): string {
+  //@ verify
+  //@ ensures \result === (completed || trashed ? "closed" : "open")
+  return statusOf(completed || trashed);
 }
 
 /** A synced repo's item file that is no longer open: its id is `<prefix><n>` and not among the open ones. */

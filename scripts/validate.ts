@@ -52,8 +52,8 @@ import {
   isSkillKey,
   isSkillName,
   listedFile,
+  markersPaired,
   sharedBlocks,
-  sharedMarkers,
   skillNameOf,
   skillRefs,
   wordCount,
@@ -272,12 +272,11 @@ async function checkSkill(
 }
 
 /** Record a SKILL.md's shared blocks; every marker MUST belong to a matched block (proved
-    sharedBlocks and sharedMarkers). */
+    markersPaired). */
 function collectShared(run: Run, rel: string, text: string): void {
-  const blocks = sharedBlocks(text);
-  if (blocks.length * 2 !== sharedMarkers(text))
+  if (!markersPaired(text))
     run.errors.push(`Shared-block marker outside a matched block in ${rel}`);
-  for (const b of blocks) run.shared.push({ name: b.name, rel, block: b.body });
+  for (const b of sharedBlocks(text)) run.shared.push({ name: b.name, rel, block: b.body });
 }
 
 /** Every shared block has at least two copies, and every copy matches the first one found. */

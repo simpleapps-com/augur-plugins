@@ -11,6 +11,7 @@ import {
   orUnknown,
   plainText,
   statusOf,
+  todoStatus,
 } from "../work-rules.ts";
 import { serializeYaml } from "./frontmatter.ts";
 import { writeIfChanged } from "./github.ts";
@@ -135,13 +136,15 @@ export function importBasecamp(root: string, todos: Todo[]) {
   return report;
 }
 
-/** A raw `get_todo` record with the names it lacks, as the Work pane writes it. */
+/** A raw `get_todo` record with the names it lacks, as the Work pane writes it. A deleted todo
+    comes back `trashed: true`: Basecamp 2 keeps it in the trash. */
 export interface FetchedTodo {
   basecamp: {
     id: number;
     content: string;
     app_url: string;
     completed?: boolean;
+    trashed?: boolean;
     creator?: { name?: string };
     assignee?: { name?: string } | null;
     created_at: string;
@@ -168,7 +171,7 @@ function fromBasecamp({
     list: listName ?? "",
     title: todo.content,
     url: todo.app_url,
-    status: statusOf(todo.completed === true),
+    status: todoStatus(todo.completed === true, todo.trashed === true),
     author: todo.creator?.name ?? "",
     assignees: todo.assignee?.name ? [todo.assignee.name] : [],
     created: todo.created_at,

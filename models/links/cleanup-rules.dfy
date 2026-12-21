@@ -29,7 +29,7 @@ lemma TipIsMergedHeadMatchesModel(heads: seq<string>, tip: string)
 lemma MoveMatchesModel(dirty: bool, current: string, defaultBranch: string, currentOpenPr: bool)
   ensures var s := Repo.Start(dirty, current, defaultBranch, currentOpenPr);
           staysOnBranch(current, defaultBranch, currentOpenPr) == Repo.Stays(s) &&
-          fastForwards(dirty, current, defaultBranch, currentOpenPr) == Repo.FastForwards(s) &&
+          fastForwards(dirty, current, defaultBranch, currentOpenPr) == Repo.Moves(s) &&
           switchesToDefault(dirty, current, defaultBranch, currentOpenPr) == Repo.Switches(s) &&
           endsOn(dirty, current, defaultBranch, currentOpenPr) == Repo.EndsOn(s)
 {

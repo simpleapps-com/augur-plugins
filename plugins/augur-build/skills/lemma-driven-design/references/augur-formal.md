@@ -1,0 +1,164 @@
+# augur-formal
+
+[`@simpleapps-com/augur-formal`](https://www.npmjs.com/package/@simpleapps-com/augur-formal) is the proved Dafny library every model builds on, and the proof gate every project runs. Its README (`node_modules/@simpleapps-com/augur-formal/README.md`, once installed) is the reference for what it holds and how its commands behave; this file is how to use it in lemma-driven design. Where they disagree, the README of the installed version wins.
+
+Key words MUST, SHOULD, MAY per RFC 2119.
+
+## Contents
+
+- [What it gives you](#what-it-gives-you)
+- [augur-formal first](#augur-formal-first)
+- [Set up](#set-up)
+- [Loading the library](#loading-the-library)
+- [The commands](#the-commands)
+- [What the gate checks](#what-the-gate-checks)
+- [When only the gate fails](#when-only-the-gate-fails)
+- [Upgrading](#upgrading)
+- [What goes upstream](#what-goes-upstream)
+
+## What it gives you
+
+- **Proved definitions and lemmas**, in four layers (the README, "Using it"): `foundation/` (general helpers: JavaScript string scans as `Utils`, the general `Scans`, `Lists`, `Digits`, `Durations`, character classes in `Foundation`), `standards/` (public standards: JSON, URIs, HTTP, timestamps, UTF-8, robots.txt, WCAG and more), `patterns/` (State, CircuitBreaker, SingleFlight), and `utils/` (concrete rules on a standard or pattern: paging, path names, text forms). Every module is named `AugurFormal.<Name>`. The README's per-layer lists name every module and what it covers.
+- **Commands** that check a project's own models: the proof gate (`augur-formal-verify`), LemmaScript's check with a cache (`augur-formal-lsc-check`), a layers report (`augur-formal-layers`), proof coverage (`augur-formal-coverage`), and the pinned Z3 (`augur-formal-z3`).
+
+## augur-formal first
+
+A model and a link MUST use the package's definition or lemma wherever one states the same thing, never a local copy, alias or bridge lemma, and the link proves the code against the package's definition.
+
+1. **Search before writing any definition or lemma.** Read the README's module lists for the area, then search the sources for the name or the shape (`grep -rn "function IndexOfCode" node_modules/@simpleapps-com/augur-formal`). A JavaScript built-in the code calls (`slice`, `indexOf`, `trim`, `startsWith`) almost always has a `Utils` definition already.
+2. **Use it directly.** Import the module by its full name and give it a short alias: `import U = AugurFormal.Utils`. A model names only its own rules, built on the package's.
+3. **A fact the package does not state** about its own definition goes in one local file of such facts (a `FormalFacts.dfy` model), never beside a copy of the definition. A local lemma means the package does not prove it yet.
+4. **Exact, not nearly.** A package lemma replaces a local one only when it states the same thing. One that is weaker (one direction of an equivalence, a `char` where yours takes an `int`) does not; keep yours until the package states it, and say so upstream ([What goes upstream](#what-goes-upstream)).
+5. **A swap that slows a proof** gets the steps it needs; the copy does not come back.
+
+## Set up
+
+Once per repo, for a TypeScript repo proved with LemmaScript (the README, "Commands: checking your own models"; [getting-started.md](getting-started.md) has the LemmaScript half):
+
+1. Install it as a devDependency, on its latest release: `pnpm add -D @simpleapps-com/augur-formal`.
+2. Pin the tools at the repo root: `.dafny-version` holding `4.11.0` and `.z3-version` holding `5.1.0` (the versions `doo/manifest.json` names). Every command refuses another Dafny.
+3. Write `augur-formal.json` at the root:
+
+   ```json
+   {
+     "models": "models",
+     "links": "links",
+     "scopes": ["@your-scope/"],
+     "lemmascript": { "lists": "root", "linkNames": "free" }
+   }
+   ```
+
+   `models` is the models folder from the root, `links` the links folder inside it, `scopes` the package scopes counted as your own code. `lemmascript.lists` is `root` for one `LemmaScript-files.txt` at the root, or `workspaces` for one per workspace; `linkNames` is `free` for any link name, or `workspace` for `<workspace>-<path under src>.dfy`. Add `"coverage": { "baseline": "proof-coverage.json" }` to measure coverage.
+
+4. The scripts in `package.json`:
+
+   ```json
+   "proofs": "lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-verify",
+   "proofs:model": "augur-formal-verify models/*.dfy",
+   "proofs:z3": "augur-formal-z3"
+   ```
+
+5. Install the pinned Z3 once per clone: `pnpm proofs:z3`. It unpacks Z3 into `<git common dir>/augur-formal/z3/`, beside the gate's store of passes, where every worktree of the clone finds it. The gate needs a git checkout for both.
+6. `models/Library.dfy`, holding every library file the models use ([Loading the library](#loading-the-library)).
+7. Add the rule to the repo's always-loaded instructions (`CLAUDE.md` or a rule): models MUST use augur-formal's definitions and lemmas over local ones, and `pnpm proofs` MUST pass before submitting.
+
+## Loading the library
+
+The package ships its sources and one prebuilt `.doo` per layer, and loads one way or the other, never both: both together fail with "Duplicate module name" (the README, "Using it").
+
+- **Under the gate, include the sources.** `augur-formal-verify` runs Dafny on each model and link alone and passes no `--library`, so a model reaches the package by `include`.
+- **One file holds the includes.** `models/Library.dfy` includes every package file the models use, by its path from `models/`, and each model includes `Library.dfy` and nothing from `node_modules` itself:
+
+  ```dafny
+  // models/Library.dfy: the augur-formal sources the models build on.
+  include "../node_modules/@simpleapps-com/augur-formal/foundation/Utils.dfy"
+  include "../node_modules/@simpleapps-com/augur-formal/foundation/Scans.dfy"
+  include "../node_modules/@simpleapps-com/augur-formal/standards/Timestamps.dfy"
+  ```
+
+  ```dafny
+  // models/Orders.dfy
+  include "Library.dfy"
+
+  module Orders {
+    import U = AugurFormal.Utils
+  }
+  ```
+
+  A file the package moves in a release (2026.12.17 moved `Utils.dfy` from `utils/` to `foundation/`) is then changed in one place. An included file is resolved, not verified again.
+
+- **A link reaches the package through the models it includes**, and imports the modules it names itself (`import FormalUtils = AugurFormal.Utils`). A link MUST include only its one code file and models, so the gate's one-code-file check holds.
+- **Generated code never names the package.** A proved `.ts`'s `.dfy` MUST NOT import an `AugurFormal` module: `augur-formal-lsc-check` verifies it without the library. The code proves its own scans; the link proves them equal to the package's.
+- **Without the gate**, a plain `dafny verify` can load the `.doo` files instead: one `--library` per layer, in the order `foundation`, `standards`, `patterns`, `utils`, with `--unicode-char:false --allow-deprecation` and the pinned Z3's `--solver-path`. A repo uses one way, not both.
+
+## The commands
+
+| Command | Does |
+|---------|------|
+| `pnpm proofs` | `lsc gen-check` (regenerate, check each `.dfy` adds only), `augur-formal-lsc-check` (verify each proved file's `.dfy`), then `augur-formal-verify` (the gate) |
+| `augur-formal-verify` | Structure checks, then every model and link, each in its own run, large links split by line range, under a resource limit. A run whose files have not changed since it passed is skipped |
+| `augur-formal-verify <files…>` | Only those files, without the structure checks: `models/*.dfy` for the models alone, one link while working on it |
+| `augur-formal-verify --no-cache` | Every run again: only after changing the proof setup itself (the versions, the flags, `Library.dfy`'s list) |
+| `augur-formal-verify --each` | Prints every run's line, not only failures |
+| `augur-formal-verify --analyze-proofs` | Audits for vacuous proofs: a `requires` nothing needs, a proof that holds only because its assumptions contradict |
+| `augur-formal-verify --resources` | The heaviest proofs by resource count, to find the one to split |
+| `augur-formal-lsc-check` | After `lsc gen-check`: verifies only the proved files whose generated Dafny changed |
+| `augur-formal-layers` | The layers report: counts, then `augur-formal-layers <report>` lists one (below) |
+| `augur-formal-coverage [--list] [--update]` | Proof coverage per folder of code, failing when a figure drops below the baseline |
+| `augur-formal-z3` | Installs the pinned Z3 for the clone |
+
+While working, run `pnpm proofs`: the cache makes it verify only what changed. One lemma alone: `dafny verify` with the gate's flags and `--filter-symbol <Name>` on its file.
+
+**The layers report** finds what belongs elsewhere. Its lists: `copies`, `renamed`, `bodies` (the same body under another contract), `shared`, `cited`, `backlog` (standards cited with no model), `agreements`, `patterns`, `wrappers` (a definition that only forwards to another), `unused`, `repeated` (one value defined twice), `includes`; any other word lists the declarations that fit a lower layer whose names contain it (`augur-formal-layers :` lists them all). `--check` fails when a count rises above `layers-baseline.json` beside the models; `--update` writes the baselines, only ever lower.
+
+Read each finding before acting on it:
+
+- A **wrapper** or **unused** helper is removed, or, when it states a rule the code checks in an unproved shell, linked: the shell then calls a proved rule.
+- **Same bodies** over different record types (`r.id` on three datatypes) are not one function: Dafny cannot share one over unrelated datatypes, and a key function passed to a package lemma must be named. Seen in use (augur-plugins, 2026-12-21).
+- A **repeated value** in two unrelated rules stays two values when joining them would tie one rule to the other's changes.
+- A declaration that **fits a lower layer** is first checked against the installed package; one it does not have goes upstream.
+
+## What the gate checks
+
+The gate is stricter than a plain `dafny verify` (the README, and its `augur-formal-verify` script):
+
+- **Structure**: no `assume`, `{:axiom}`, `{:verify false}` or `expect` in hand-written Dafny; one code include per link; every premise a link assumes is proved by some link lemma; no hand-added trusted construct in a generated `.dfy`; no local optional datatype (use `Foundation.Option`).
+- **The pinned Z3**, never the one bundled with Dafny.
+- **`--manual-lemma-induction`**: a lemma gets no automatic induction; a recursive proof calls itself.
+- **A resource limit of 2e8 per proof**, the same on every machine, unlike a time limit.
+- **LemmaScript's check keeps its 30 s limit** per function.
+- **A cache of passes** by a hash of each file, everything it includes and the tool versions, in the git common dir.
+- **A link over 60 s is reported as slow.**
+
+## When only the gate fails
+
+A proof that passes a plain `dafny verify` and fails the gate held only because the solver happened to find the step. The fix is always to give it the step, never a higher limit and never a weaker spec. Seen in use (augur-plugins, moving to the gate, 2026-12-21):
+
+- **A literal indexed through a set** (`forall k :: k in {0, 1, 3} ==> T[k] == 'd'`): assert the indexes one by one (`assert T[0] == 'd' && T[1] == 'd' && …`).
+- **A loop that builds a result** (`out + f_fun_spec(s, j) == f_fun_spec(s, i)`) over the 30 s limit: in each branch, assert the spec's one-step unfolding and the regrouping, `(out + x) + f_fun_spec(s, j') == out + (x + f_fun_spec(s, j'))`.
+- **A link that runs out of resources**: split it into a helper lemma per step, and prove once the small fact it needs again and again (the code's `hasAt` equal to `Utils.StartsWithAt` for a non-empty word).
+- **A link whose context drowns it** (the definitions it reaches unfold, though the lemmas it calls already state them): `hide *;` then `reveal` only the definitions the step walks through. Each fact it hid must then come from a lemma call or an `assert`.
+- **A package name that moved**: the error is `unresolved identifier`; find the name's new module in the installed sources and import that (2026.12.17 moved the `Utils` scan tests from `ScanInstances` to `UtilsScanInstances`).
+
+## Upgrading
+
+On each augur-formal release, in one change:
+
+1. Install the latest: `pnpm add -D @simpleapps-com/augur-formal@latest`.
+2. Run `pnpm proofs`, and fix every failure as [When only the gate fails](#when-only-the-gate-fails) says. A moved file changes in `Library.dfy` only.
+3. Compare the releases: what is new is in the README's module lists and the package's files (`npm pack @simpleapps-com/augur-formal@<old>` into a scratch folder, then `diff -rq` against `node_modules`).
+4. Check every local fact file and every `augur-formal-layers :` candidate against the new release, and replace each local lemma the package now proves with the package's, then delete the local one.
+5. Run `pnpm proofs` again, and `augur-formal-verify --no-cache` if the setup changed.
+
+A `.dafny-version` change waits for a release built with that Dafny: a `.doo` loads only in the Dafny that built it.
+
+## What goes upstream
+
+augur-formal's own repo is where a general fact belongs; a project never edits its installed copy. File an issue there (the `repo` skill's `/repo issue`) for:
+
+- a local lemma about a package definition that the package does not state, or states only nearly;
+- a helper the layers report places in a lower layer;
+- a standard a model cites that the package has no model of (the `backlog` report);
+- a defect in a command or report.
+
+Name the lemma, its statement, the file it lives in, and why the project needs it; until the release lands, the local lemma stays.

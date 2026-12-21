@@ -578,14 +578,17 @@ export function linkedTargets(report: RefreshReport | undefined): Target[] {
   return provedLinkedTargets(found).map(asTarget);
 }
 
-/** Ids of fetched `get_todo` records that came back completed. */
+/** Ids of fetched `get_todo` records that came back completed or trashed (proved completedIds). */
 export function completedIds(records: unknown[]): number[] {
   return provedCompletedIds(
-    (records as { id?: unknown; basecamp?: { completed?: unknown } }[]).map((r) => ({
-      hasId: typeof r.id === "number",
-      id: typeof r.id === "number" ? r.id : 0,
-      completed: r.basecamp?.completed === true,
-    })),
+    (records as { id?: unknown; basecamp?: { completed?: unknown; trashed?: unknown } }[]).map(
+      (r) => ({
+        hasId: typeof r.id === "number",
+        id: typeof r.id === "number" ? r.id : 0,
+        completed: r.basecamp?.completed === true,
+        trashed: r.basecamp?.trashed === true,
+      }),
+    ),
   );
 }
 

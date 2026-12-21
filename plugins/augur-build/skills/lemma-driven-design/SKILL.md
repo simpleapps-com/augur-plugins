@@ -1,6 +1,6 @@
 ---
 name: lemma-driven-design
-description: A coding design pattern like test-driven design, with machine-checked proofs. Model first, the property stated as a lemma; the proof fails against the old code (red); the least code that meets the model; the proof passes (green); then tests pin it and a deliberate break shows each check can fail. Also models code no prover can read, to understand it and find defects. Use when writing, fixing, importing or reviewing code that is proved or modelled, or when the user mentions lemma-driven design, model first, formal proofs, formal models, specs, lemmas, a prover, or a proof that fails or times out.
+description: A coding design pattern like test-driven design, with machine-checked proofs. Model first, the property stated as a lemma; the proof fails against the old code (red); the least code that meets the model; the proof passes (green); then tests pin it and a deliberate break shows each check can fail. Models build on augur-formal's proved Dafny library, and its proof gate checks them. Also models code no prover can read, to understand it and find defects. Use when writing, fixing, importing or reviewing code that is proved or modelled, when setting up or upgrading augur-formal, or when the user mentions lemma-driven design, model first, formal proofs, formal models, specs, lemmas, a prover, augur-formal, or a proof that fails or times out.
 license: MIT
 ---
 
@@ -23,6 +23,8 @@ Key words MUST, SHOULD, MAY per RFC 2119.
 | **Proved code** | The shipped code itself, each decision a small pure function with its spec (`requires`, `ensures`) beside it |
 | **Link** | One lemma per proved function, proving its real body equal to the model, not merely consistent with its spec |
 | **Tests** | Pin each rule to the runtime against an oracle (the regex or built-in it replaced), at 100% coverage |
+
+The model is built on [augur-formal](https://www.npmjs.com/package/@simpleapps-com/augur-formal), a proved Dafny library of general helpers and public standards: a model uses its definitions and lemmas, and states only its own rules. Read [references/augur-formal.md](references/augur-formal.md) before writing or changing a model, setting up a repo, or upgrading the package.
 
 How to organise and write the model (layers, one definition per fact, bugs as lemmas, complete specs): [references/writing-the-model.md](references/writing-the-model.md).
 
@@ -53,6 +55,7 @@ For an import, the model is written and verified first and lands as its own comm
 
 ## Rules
 
+- **augur-formal first.** Before writing a definition or lemma, search augur-formal for it. Where the package states the same thing, the model and the link MUST use the package's, never a local copy, alias or bridge lemma. A local lemma means the package does not prove it yet. On each augur-formal release, every local lemma the release now proves is replaced by the package's and deleted. What belongs in the package but is missing goes upstream ([references/augur-formal.md](references/augur-formal.md)).
 - **Prove by default.** The only reason to leave a function unproved is that the tool cannot translate it (async, exceptions, regex, parsing, clocks, classes, UI markup). Then pull its decisions out into proved functions. "Too simple" or "not load-bearing" are not reasons.
 - **Thin shells.** Every decision, including every refusal, lives in a small pure function that returns a result instead of throwing. I/O and parsing stay in thin unproved wrappers that only call the rules and act on the answer. A render function holds no decision: it draws what a proved rule returns.
 - **Ask whether the data can reach it.** Before handling an edge case, check whether a lemma, the code that writes the data, or the data itself rules it out. If it can't happen, report that and build nothing; a fallback that contradicts a stated fact is a defect.
@@ -64,7 +67,7 @@ For an import, the model is written and verified first and lands as its own comm
 - **Real dependencies in tests.** A hand-made mock of a library or service can hide its real errors; use its real error types, or run it in memory.
 - **Facts about the data become types.** A stated fact ("an id is at least 1") is a type made where the value enters, and proved functions still restate it as a precondition.
 - **General before specific.** When two proofs share a shape, prove it once over a parameter (a test, a type, a bound) and have each case use it; specific values are proved to satisfy the general rule. One general proof is less to maintain, verifies faster, and makes the next case free. See `references/writing-the-model.md` "General before specific".
-- **Pin the tools, and budget the time.** Pin the prover and its solver: a solver upgrade alone can make proofs time out. A full proof run SHOULD finish in minutes; one much slower than its last run is a defect.
+- **Pin the tools, and budget the time.** Pin the prover and its solver: a solver upgrade alone can make proofs time out. augur-formal's gate pins both and runs every proof under a fixed resource limit. A full proof run SHOULD finish in minutes; one much slower than its last run is a defect. A proof over its limit gets the step it needs, never a higher limit.
 - **Say what a proof says, no more.** A function is proved only for its clauses. Record what is left unproved.
 
 ## With a person
@@ -84,16 +87,18 @@ The model still pays: built from the code, it explains the logic, finds defects,
 The pattern needs a prover that reads the language the code ships in. For TypeScript and JavaScript:
 
 - New repo, or first proof: read [references/getting-started.md](references/getting-started.md): setup, the annotation grammar, what the translator generates, and a worked example from red to green.
+- The library and the gate: [references/augur-formal.md](references/augur-formal.md): setup, loading the library, the commands, what the gate checks, fixing a proof only the gate rejects, upgrading, and what goes upstream.
 - Then, before writing or proving code: [references/lemmascript-and-dafny.md](references/lemmascript-and-dafny.md): files, commands, proof patterns, checks and translation gaps.
 
 Running a prover needs a terminal. Without one, use this pattern to plan, write and review models, specs and code, and say that the proof has not been run.
 
 ## Before submitting
 
-1. The proofs pass (the repo's proof command), and its proof coverage check where it has one.
-2. Quality passes, tests at 100%.
-3. The break-it step was done for every new or changed proof.
-4. Comments that name a modelled rule or list still match it: nothing checks them.
+1. The proofs pass (the repo's proof command, augur-formal's gate), and its proof coverage check where it has one.
+2. No new local definition or lemma repeats one augur-formal states: each new one was searched for in the installed package.
+3. Quality passes, tests at 100%.
+4. The break-it step was done for every new or changed proof.
+5. Comments that name a modelled rule or list still match it: nothing checks them.
 
 <!-- shared:help -->
 ## Help

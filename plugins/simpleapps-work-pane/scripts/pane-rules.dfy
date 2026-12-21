@@ -21,7 +21,7 @@ datatype LocalTodo = LocalTodo(num: int, updatedKnown: bool, updatedMs: int, has
 
 datatype LinkedTodo = LinkedTodo(num: int, hasProject: bool, projectId: int)
 
-datatype FetchedTodo = FetchedTodo(hasId: bool, id: int, completed: bool)
+datatype FetchedTodo = FetchedTodo(hasId: bool, id: int, completed: bool, trashed: bool)
 
 datatype ClosedTodo = ClosedTodo(id: int, at: int)
 
@@ -971,7 +971,7 @@ function completedFrom_fun_spec(records: seq<FetchedTodo>, i: nat): seq<int>
   decreases |records| - i
 {
   if i >= |records| then []
-  else (if records[i].hasId && records[i].completed then [records[i].id] else []) + completedFrom_fun_spec(records, i + 1)
+  else (if records[i].hasId && (records[i].completed || records[i].trashed) then [records[i].id] else []) + completedFrom_fun_spec(records, i + 1)
 }
 
 function completedFrom(records: seq<FetchedTodo>, i: nat): seq<int>
@@ -988,7 +988,7 @@ by method {
     decreases (|records| - j)
   {
     var r := records[j];
-    if (r.hasId && r.completed) {
+    if (r.hasId && (r.completed || r.trashed)) {
       acc := (acc + [r.id]);
     }
     j := (j + 1);

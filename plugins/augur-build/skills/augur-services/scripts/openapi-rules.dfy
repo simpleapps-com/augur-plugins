@@ -74,12 +74,18 @@ by method {
   {
     var next := (if ((j + 1) < |t|) then (t[(j + 1)] as int) else -1);
     if (((t[j] as int) == 126) && (next == 49)) {
+      assert decodeFrom_fun_spec(t, j) == "/" + decodeFrom_fun_spec(t, j + 2);
+      assert (out + "/") + decodeFrom_fun_spec(t, j + 2) == out + ("/" + decodeFrom_fun_spec(t, j + 2));
       out := (out + "/");
       j := (j + 2);
     } else if (((t[j] as int) == 126) && (next == 48)) {
+      assert decodeFrom_fun_spec(t, j) == "~" + decodeFrom_fun_spec(t, j + 2);
+      assert (out + "~") + decodeFrom_fun_spec(t, j + 2) == out + ("~" + decodeFrom_fun_spec(t, j + 2));
       out := (out + "~");
       j := (j + 2);
     } else {
+      assert decodeFrom_fun_spec(t, j) == t[j..j + 1] + decodeFrom_fun_spec(t, j + 1);
+      assert (out + t[j..j + 1]) + decodeFrom_fun_spec(t, j + 1) == out + (t[j..j + 1] + decodeFrom_fun_spec(t, j + 1));
       out := (out + t[j..(j + 1)]);
       j := (j + 1);
     }

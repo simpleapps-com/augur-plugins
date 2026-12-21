@@ -1,0 +1,6 @@
+{
+  "models": "models",
+  "links": "links",
+  "scopes": ["@simpleapps-com/"],
+  "lemmascript": { "lists": "root", "linkNames": "free" }
+}

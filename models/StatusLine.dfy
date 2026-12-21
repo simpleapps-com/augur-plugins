@@ -3,6 +3,8 @@
 // LemmaScript and linked to it in `models/links/usage-rules.dfy`. The display labels (model,
 // account, counts) are not modelled (wiki Proofs, "Not yet proved").
 
+include "Library.dfy"
+
 module StatusLine {
   import U = AugurFormal.Utils
   import F = AugurFormal.Foundation

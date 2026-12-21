@@ -6,6 +6,7 @@
 // (skill frontmatter), which in turn cite Anthropic's docs. Scans are augur-formal's general ones
 // (`Scans`).
 
+include "Library.dfy"
 include "FormalFacts.dfy"
 
 module Marketplace {
@@ -452,7 +453,7 @@ module Marketplace {
   // ---------------------------------------------------------------- proofs
   // Hand-written Dafny MUST NOT escape the proof (wiki Proofs, "No escapes"): a line escapes it
   // when its code holds `assume`, `expect`, `{:axiom}`, `{:verify false}` or `{:trusted}`. Both
-  // halves are augur-formal's, loaded from its `.doo`: `CodePart` cuts the `//` comment and
+  // halves are augur-formal's, included through `Library.dfy`: `CodePart` cuts the `//` comment and
   // blanks string and character literals, and `Trusted` is the regex the validator used,
   // `/\bassume\b|\{:axiom\}|\{:verify false\}|\{:trusted\}|\bexpect\b/`.
   predicate EscapesProof(line: string)

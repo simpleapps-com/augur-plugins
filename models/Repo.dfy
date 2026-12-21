@@ -28,15 +28,14 @@ module Repo {
     s.current != s.defaultBranch && s.currentOpenPr
   }
 
-  // Uncommitted changes: nothing moves and nothing is deleted.
+  // Uncommitted changes: nothing moves and nothing is deleted. A move is `switch <default>` when
+  // on another branch (Switches), then always `merge --ff-only origin/<default>`.
   predicate Moves(s: Start)
   {
     !s.dirty && !Stays(s)
   }
 
-  // `switch <default>`, then `merge --ff-only origin/<default>`.
   predicate Switches(s: Start) { Moves(s) && s.current != s.defaultBranch }
-  predicate FastForwards(s: Start) { Moves(s) }
 
   // The branch checked out once the move is done.
   function EndsOn(s: Start): string
@@ -96,7 +95,7 @@ module Repo {
   // GH5 cleanup-4: uncommitted changes: no switch, no fast-forward, no delete.
   lemma DirtyTreeTouchesNothing(s: Start, b: Branch)
     requires s.dirty
-    ensures !Switches(s) && !FastForwards(s) && EndsOn(s) == s.current
+    ensures !Switches(s) && !Moves(s) && EndsOn(s) == s.current
     ensures BranchAction(s, b) == Keep
   {
   }
@@ -104,7 +103,7 @@ module Repo {
   // GH5 cleanup-5: a branch with an open PR stays checked out and is kept; nothing moves.
   lemma OpenPrStays(s: Start, b: Branch)
     requires Stays(s)
-    ensures !Switches(s) && !FastForwards(s) && EndsOn(s) == s.current
+    ensures !Switches(s) && !Moves(s) && EndsOn(s) == s.current
     ensures b.name == s.current ==> BranchAction(s, b) == Keep
   {
   }
@@ -112,7 +111,7 @@ module Repo {
   // GH5 cleanup-6: otherwise, with a clean tree, cleanup ends on the default branch.
   lemma EndsOnDefault(s: Start)
     requires !s.dirty && !Stays(s)
-    ensures EndsOn(s) == s.defaultBranch && FastForwards(s)
+    ensures EndsOn(s) == s.defaultBranch && Moves(s)
   {
   }
 
