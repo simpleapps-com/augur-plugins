@@ -8,52 +8,15 @@ include "../WorkLog.dfy"
 // augur-formal, from the sources the models include (wiki Proofs).
 import Fnd = AugurFormal.Foundation
 import FormalUtils = AugurFormal.Utils
+import FormalDecimals = AugurFormal.Decimals
 import FormalScanInstances = AugurFormal.UtilsScanInstances
+import FormalScans = AugurFormal.UtilsScans
+import FormalTexts = AugurFormal.UtilsTextFacts
 
 // ---------------------------------------------------------------- numbers in text
 // The code reads digits by code unit and builds the value; the model is augur-formal's
-// `Foundation.Decimal`. These steps say each digit the code adds is the next digit of the text.
-
-lemma DigitIsCode(d: nat)
-  requires d < 10
-  ensures Fnd.Digit(d) as int == 48 + d
-{
-  if d == 0 { assert Fnd.Digit(0) == '0'; }
-  else if d == 1 { assert Fnd.Digit(1) == '1'; }
-  else if d == 2 { assert Fnd.Digit(2) == '2'; }
-  else if d == 3 { assert Fnd.Digit(3) == '3'; }
-  else if d == 4 { assert Fnd.Digit(4) == '4'; }
-  else if d == 5 { assert Fnd.Digit(5) == '5'; }
-  else if d == 6 { assert Fnd.Digit(6) == '6'; }
-  else if d == 7 { assert Fnd.Digit(7) == '7'; }
-  else if d == 8 { assert Fnd.Digit(8) == '8'; }
-  else { assert Fnd.Digit(9) == '9'; }
-}
-
-// One more digit on a positive number is one more digit on its text.
-lemma DecimalStep(a: nat, d: nat)
-  requires a >= 1 && d < 10
-  ensures Fnd.Decimal(a * 10 + d) == Fnd.Decimal(a) + [Fnd.Digit(d)]
-{
-  var n := a * 10 + d;
-  assert n >= 10 && n / 10 == a && n % 10 == d;
-}
-
-// A positive number's text does not start with 0.
-lemma DecimalLeads(n: nat)
-  requires n >= 1
-  ensures Fnd.Decimal(n)[0] != '0'
-  decreases n
-{
-  Fnd.DecimalDigits(n);
-  if n < 10 {
-    DigitIsCode(n);
-  } else {
-    DecimalLeads(n / 10);
-    Fnd.DecimalDigits(n / 10);
-    assert Fnd.Decimal(n)[0] == Fnd.Decimal(n / 10)[0];
-  }
-}
+// `Foundation.Decimal`. Its `Decimals` lemmas say each digit the code adds is the next digit of the
+// text.
 
 // From i on, digits to the end give the number the whole text is; any other code unit gives -1.
 lemma DecimalFromReads(s: string, i: nat, acc: nat)
@@ -67,8 +30,8 @@ lemma DecimalFromReads(s: string, i: nat, acc: nat)
     assert s[..i] == s;
   } else if isDigitUnit(s[i] as int) {
     var d: nat := s[i] as int - 48;
-    DecimalStep(acc, d);
-    DigitIsCode(d);
+    FormalDecimals.DecimalStep(acc, d);
+    FormalDecimals.DigitIsCode(d);
     assert Fnd.Digit(d) == s[i];
     assert s[..i + 1] == s[..i] + [s[i]];
     DecimalFromReads(s, i + 1, acc * 10 + d);
@@ -86,14 +49,14 @@ lemma DecimalValueMatchesModel(s: string)
     Fnd.DecimalDigits(n);
   }
   forall n: nat | |Fnd.Decimal(n)| > 1 ensures Fnd.Decimal(n)[0] != '0' {
-    if n >= 1 { DecimalLeads(n); }
+    FormalDecimals.DecimalLeads(n);
   }
   if |s| == 0 || |s| > 15 || (|s| > 1 && s[0] as int == 48) {
   } else if !isDigitUnit(s[0] as int) {
     assert !('0' <= s[0] <= '9');
   } else {
     var d: nat := s[0] as int - 48;
-    DigitIsCode(d);
+    FormalDecimals.DigitIsCode(d);
     assert Fnd.Digit(d) == s[0];
     if d == 0 {
       // A leading 0 passed only as the whole text: "0", which is 0.
@@ -259,7 +222,7 @@ lemma SpaceRunEndMatchesModel(s: string, i: nat)
 {
   SpaceUnitIsJsSpace();
   RunEndMatchesModel(s, i);
-  FormalFacts.SpaceRunEndSpaces(s, i);
+  FormalScans.SpaceRunEndSpaces(s, i);
   AugurFormal.Scans.ScanEndIs(s, i, WorkData.U.SpaceRunEnd(s, i), isSpaceUnit);
 }
 
@@ -269,7 +232,7 @@ lemma SolidRunEndMatchesModel(s: string, i: nat)
 {
   SpaceUnitIsJsSpace();
   RunEndMatchesModel(s, i);
-  FormalFacts.WordEndStops(s, i);
+  FormalUtils.WordEndScan(s, i);
   AugurFormal.Scans.ScanEndIs(s, i, WorkData.U.WordEnd(s, i), isSolidUnit);
 }
 
@@ -339,7 +302,7 @@ lemma LastHyphenMatchesModel(s: string, i: nat)
   ensures lastHyphenBefore(s, i) == WorkData.U.LastIndexOfCode(s, 45, i)
 {
   RunStartMatchesModel(s, 0, i);
-  FormalFacts.LastIndexOfCodeFacts(s, 45, i);
+  FormalTexts.LastIndexOfCodeIsLast(s, 45, i);
   var r := WorkData.U.LastIndexOfCode(s, 45, i);
   AugurFormal.Scans.RunStartIs(s, 0, r + 1, i, (c: int) => (c != 45));
 }
@@ -852,8 +815,8 @@ lemma TrimMatchesModel(s: string)
   SpaceRunEndMatchesModel(s, 0);
   var a := WorkData.U.SpaceRunEnd(s, 0);
   SpaceStartMatchesModel(s, a, |s|);
-  FormalFacts.SpaceRunEndSpaces(s, 0);
-  FormalFacts.TrimIs(s, a, WorkData.SpaceStart(s, a, |s|));
+  FormalScans.SpaceRunEndSpaces(s, 0);
+  FormalScans.TrimOf(s, a, WorkData.SpaceStart(s, a, |s|));
 }
 
 lemma HasMarkFromMatchesModel(s: string, i: nat)
@@ -1827,7 +1790,7 @@ lemma OccursInMatchesModel(s: string, w: string, i: nat)
   ensures occursIn(s, w, i) == WorkData.U.IncludesFrom(s, w, i)
   decreases |s| - i
 {
-  FormalFacts.IncludesFromStep(s, w, i);
+  FormalTexts.IncludesFromStep(s, w, i);
   if i < |s| { OccursInMatchesModel(s, w, i + 1); }
 }
 

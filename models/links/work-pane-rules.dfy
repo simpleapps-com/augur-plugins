@@ -288,7 +288,7 @@ lemma RepoNameMatchesModel(repo: string)
   ensures repoName(repo) == WorkPane.SG.AfterLastCode(repo, 47)
 {
   PaneRunStartMatchesModel(repo, 0, |repo|);
-  FormalFacts.LastIndexOfCodeFacts(repo, 47, |repo|);
+  AugurFormal.UtilsTextFacts.LastIndexOfCodeIsLast(repo, 47, |repo|);
   var r := WorkPane.U.LastIndexOfCode(repo, 47, |repo|);
   AugurFormal.Scans.RunStartIs(repo, 0, r + 1, |repo|, (c: int) => (c != 47));
 }
@@ -630,7 +630,8 @@ lemma KeyFromMatchesModel(keys: seq<string>, key: string, i: nat)
   ensures keyFrom(keys, key, i) == WorkPane.U.HasItemFrom(keys, key, i)
 {
   PaneListEndMatchesModel(keys, i);
-  FormalFacts.ItemIndexFromFacts(keys, key, i);
+  WorkPane.U.ItemIndexFromIsInRange(keys, key, i);
+  WorkPane.U.ItemIndexFromIsFirst(keys, key, i);
   var r := WorkPane.U.ItemIndexFrom(keys, key, i);
   AugurFormal.Scans.ListEndIs(keys, i, if r == -1 then |keys| else r, (x: string) => (x != key));
 }
@@ -702,7 +703,8 @@ lemma ColumnIndexMatchesModel(columns: seq<string>, name: string)
   ensures columnIndex(columns, name) == WorkPane.U.ItemIndexFrom(columns, name, 0)
 {
   PaneListEndMatchesModel(columns, 0);
-  FormalFacts.ItemIndexFromFacts(columns, name, 0);
+  WorkPane.U.ItemIndexFromIsInRange(columns, name, 0);
+  WorkPane.U.ItemIndexFromIsFirst(columns, name, 0);
   var r := WorkPane.U.ItemIndexFrom(columns, name, 0);
   AugurFormal.Scans.ListEndIs(columns, 0, if r == -1 then |columns| else r, (x: string) => (x != name));
 }

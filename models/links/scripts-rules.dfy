@@ -12,6 +12,8 @@ import FormalValues = AugurFormal.Values
 import FormalDigits = AugurFormal.Digits
 import FormalF = AugurFormal.Foundation
 import FormalScanInstances = AugurFormal.UtilsScanInstances
+import FormalScans = AugurFormal.UtilsScans
+import FormalTexts = AugurFormal.UtilsTextFacts
 
 // ---------------------------------------------------------------- words, lines, added lines
 
@@ -66,7 +68,7 @@ lemma ListedFileMatchesModel(line: string)
   var a := AugurFormal.Scans.ScanEnd(line, 0, isWhiteUnit);
   Marketplace.ListedFileInPlace(line, a);
   ScanEndMatchesModel(line, a, isNotWhiteUnit);
-  FormalFacts.WordEndStops(line, a);
+  FormalUtils.WordEndScan(line, a);
   AugurFormal.Scans.ScanEndIs(line, a, FormalUtils.WordEnd(line, a), isNotWhiteUnit);
 }
 
@@ -89,7 +91,7 @@ lemma SpaceRunEndIsScan(s: string, i: nat)
   ensures scanEnd(s, i, isWhiteUnit) == FormalUtils.SpaceRunEnd(s, i)
 {
   WhiteIsJsSpace();
-  FormalFacts.SpaceRunEndSpaces(s, i);
+  FormalScans.SpaceRunEndSpaces(s, i);
   ScanEndMatchesModel(s, i, isWhiteUnit);
   AugurFormal.Scans.ScanEndIs(s, i, FormalUtils.SpaceRunEnd(s, i), isWhiteUnit);
 }
@@ -125,7 +127,7 @@ lemma TrimWhiteMatchesModel(s: string)
   ScanEndMatchesModel(s, 0, isWhiteUnit);
   var a := AugurFormal.Scans.ScanEnd(s, 0, isWhiteUnit);
   TrimEndFromFacts(s, |s|, a);
-  FormalFacts.TrimIs(s, a, trimEndFrom(s, |s|, a));
+  FormalScans.TrimOf(s, a, trimEndFrom(s, |s|, a));
 }
 
 lemma StripQuotesMatchesModel(v: string)
@@ -575,7 +577,7 @@ lemma OccursFromMatchesModel(s: string, w: string, i: nat)
   ensures occursFrom(s, w, i) == FormalUtils.IncludesFrom(s, w, i)
   decreases |s| - i
 {
-  FormalFacts.IncludesFromStep(s, w, i);
+  FormalTexts.IncludesFromStep(s, w, i);
   if i < |s| { OccursFromMatchesModel(s, w, i + 1); }
 }
 
