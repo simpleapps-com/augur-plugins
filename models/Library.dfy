@@ -4,6 +4,7 @@
 // (wiki Proofs); an included file is resolved, not re-verified.
 
 // foundation
+include "../node_modules/@simpleapps-com/augur-formal/foundation/Decimals.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/DigitTexts.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/Digits.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/Durations.dfy"
@@ -12,8 +13,10 @@ include "../node_modules/@simpleapps-com/augur-formal/foundation/Lists.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/Scans.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/Utils.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsScanInstances.dfy"
+include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsScans.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsSegments.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsShapes.dfy"
+include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsTextFacts.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/foundation/Values.dfy"
 
 // standards

@@ -7,7 +7,6 @@
 // (`Scans`).
 
 include "Library.dfy"
-include "FormalFacts.dfy"
 
 module Marketplace {
   import opened Scans = AugurFormal.Scans
@@ -16,7 +15,8 @@ module Marketplace {
   import CodeScans = AugurFormal.CodeScans
   import Words = AugurFormal.WordScan
   import U = AugurFormal.Utils
-  import FF = FormalFacts
+  import UScans = AugurFormal.UtilsScans
+  import UTexts = AugurFormal.UtilsTextFacts
 
   // ---------------------------------------------------------------- characters
   // Text is UTF-16 code units, as in JavaScript (lemmascript.json "javascript-utf16"). The
@@ -123,11 +123,11 @@ module Marketplace {
     requires a == |line| || !F.JsSpace(line[a])
     ensures ListedFile(line) == line[a..U.WordEnd(line, a)]
   {
-    FF.TrimStartSkips(line, a);
+    UScans.TrimStartOf(line, a);
     var u := line[a..];
-    var k := FF.TrimEndIsPrefix(u);
-    FF.WordEndInPrefix(u, k, 0);
-    FF.WordEndShift(line, a, 0);
+    var k := UScans.TrimEndIsPrefix(u);
+    UScans.WordEndInPrefix(u, k, 0);
+    UScans.WordEndShift(line, a, 0);
     var w := U.WordEnd(u, 0);
     assert u[..k][..w] == u[..w];
     assert u[..w] == line[a..a + w];
@@ -405,9 +405,9 @@ module Marketplace {
     var h := "[write | audit | help]";
     assert h[14..14 + |HelpHint|] == HelpHint && U.StartsWithAt(h, HelpHint, 14);
     assert U.StartsWithAt(HelpAlone, HelpAlone, 0);
-    FF.IncludesFromStep("[help", HelpHint, 0);
-    FF.IncludesFromStep("[help", HelpAlone, 0);
-    FF.IncludesFromStep("## Help", HelpHeading, 0);
+    UTexts.IncludesFromStep("[help", HelpHint, 0);
+    UTexts.IncludesFromStep("[help", HelpAlone, 0);
+    UTexts.IncludesFromStep("## Help", HelpHeading, 0);
   }
 
   // ---------------------------------------------------------------- commands

@@ -9,15 +9,15 @@
 // work/ relies on. Every scan is a case of augur-formal's general ones (`Scans`), proved once there.
 
 include "Library.dfy"
-include "FormalFacts.dfy"
 include "Basecamp.dfy"
 
 module WorkData {
   import Basecamp
   import opened Scans = AugurFormal.Scans
-  import FF = FormalFacts
   import F = AugurFormal.Foundation
   import U = AugurFormal.Utils
+  import UScans = AugurFormal.UtilsScans
+  import UTexts = AugurFormal.UtilsTextFacts
   import FT = AugurFormal.FoundationText
   import US = AugurFormal.UtilsShapes
   import TF = AugurFormal.TextForms
@@ -35,11 +35,6 @@ module WorkData {
   // [A-Za-z0-9] AlnumCode. Only the classes the scripts build from them are named here.
   predicate RepoChar(c: int) { F.WordCode(c) || c == 46 || c == 45 }                       // [\w.-]
   predicate Lead(c: int) { F.JsSpaceCode(c) || c == 40 || c == 91 }                        // [\s([]
-
-  lemma LineEndsAreSpace(c: int)
-    ensures F.LineTerminatorCode(c) ==> F.JsSpaceCode(c)
-  {
-  }
 
   // `.` (not a line end) is augur-formal's UtilsScanInstances.NotLineTerminatorCode.
 
@@ -119,14 +114,6 @@ module WorkData {
     if U.StartsWithAt(id, "bc-todo-", 0) then "BC" + id[8..] else id
   }
 
-  lemma FirstDotNone(s: string, i: nat)
-    requires i <= |s|
-    requires forall k :: i <= k < |s| ==> s[k] != '.'
-    ensures U.IndexOfCode(s, 46, i) == -1
-  {
-    U.IndexOfCodeIsFirst(s, 46, i);
-  }
-
   lemma LastHyphenIs(s: string, j: nat)
     requires j < |s| && s[j] == '-'
     requires forall k :: j < k < |s| ==> s[k] != '-'
@@ -140,7 +127,7 @@ module WorkData {
     requires forall k :: j < k < i ==> s[k] != '-'
     ensures U.LastIndexOfCode(s, 45, i) == j
   {
-    FF.LastIndexOfCodeFacts(s, 45, i);
+    UTexts.LastIndexOfCodeIsLast(s, 45, i);
   }
 
   // An org repo's id parses back: owner the org, the repo lowered, the number as it was.
@@ -162,7 +149,7 @@ module WorkData {
     NumberHasNoHyphen(id, j + 1, num);
     LastHyphenIs(id, j);
     LowerKeepsShape(repo);
-    FirstDotNone(name, 0);
+    UScans.IndexOfCodeNone(name, 46, 0);
     // ParseGithubId step by step, so the solver does not search for it
     assert U.StartsWithAt(id, "gh-", 0);
     assert U.LastIndexOfCode(id, 45, |id|) == j && j > 3;
@@ -744,22 +731,14 @@ module WorkData {
   }
 
   // String.prototype.trim is augur-formal's Utils.Trim. It leaves a text with no whitespace at
-  // either end as it is, and drops a single leading space.
-  lemma TrimSolid(t: string)
-    requires |t| > 0 && !F.JsSpaceCode(t[0] as int) && !F.JsSpaceCode(t[|t| - 1] as int)
-    ensures U.Trim(t) == t
-  {
-    FF.TrimIs(t, 0, |t|);
-    assert t[0..|t|] == t;
-  }
-
+  // either end as it is (UtilsScans.TrimKeepsText), and drops a single leading space.
   lemma TrimLeadingSpace(t: string)
     requires |t| > 0 && !F.JsSpaceCode(t[0] as int) && !F.JsSpaceCode(t[|t| - 1] as int)
     ensures U.Trim(" " + t) == t
   {
     var u := " " + t;
     assert u[0] == ' ' && u[1] == t[0] && u[|u| - 1] == t[|t| - 1];
-    FF.TrimIs(u, 1, |u|);
+    UScans.TrimOf(u, 1, |u|);
     assert u[1..|u|] == t;
   }
 
@@ -776,7 +755,7 @@ module WorkData {
   {
     var f := FormatScalar(t);
     FormattedIsSolid(t);
-    TrimSolid(f);
+    UScans.TrimKeepsText(f);
     if IsPlain(t) {
       assert t[0] != '"' && t[0] != '\'' by { assert !Mark(t[0] as int); }
     } else {
@@ -793,7 +772,7 @@ module WorkData {
     var f := FormatScalar(t);
     FormattedIsSolid(t);
     TrimLeadingSpace(f);
-    TrimSolid(f);
+    UScans.TrimKeepsText(f);
     ScalarRoundTrip(t);
     if IsPlain(t) { assert f[0] != '[' by { assert !Mark(f[0] as int); } }
   }
@@ -1560,7 +1539,8 @@ module WorkData {
     ensures FeedbackOrder(countA, countB, siteA, siteB) == -FeedbackOrder(countB, countA, siteB, siteA)
     ensures FeedbackOrder(countA, countB, siteA, siteB) == 0 <==> countA == countB && siteA == siteB
   {
-    FF.CompareFromFacts(siteA, siteB);
+    U.CompareFromIsAnOrder(siteA, siteB, 0);
+    UTexts.CompareZeroOnlyWhenSame(siteA, siteB);
   }
 
   function FeedbackTotalFrom(sites: seq<FeedbackSite>, i: nat): int

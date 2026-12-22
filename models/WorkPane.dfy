@@ -11,7 +11,6 @@
 // there.
 
 include "Library.dfy"
-include "FormalFacts.dfy"
 include "Basecamp.dfy"
 
 module WorkPane {
@@ -20,7 +19,6 @@ module WorkPane {
   import F = AugurFormal.Foundation
   import U = AugurFormal.Utils
   import SG = AugurFormal.UtilsSegments
-  import FF = FormalFacts
   import L = AugurFormal.Lists
   import D = AugurFormal.Digits
   import Du = AugurFormal.Durations
@@ -1284,7 +1282,8 @@ module WorkPane {
       0 <= U.ItemIndexFrom(columns, name, 0) < |columns| && columns[U.ItemIndexFrom(columns, name, 0)] == name
     ensures forall k :: 0 <= k < U.ItemIndexFrom(columns, name, 0) ==> columns[k] != name
   {
-    FF.ItemIndexFromFacts(columns, name, 0);
+    U.ItemIndexFromIsInRange(columns, name, 0);
+    U.ItemIndexFromIsFirst(columns, name, 0);
   }
 
   // The Sync result names what feedback could not be read: all of it (no connector, or the site
