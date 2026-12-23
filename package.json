@@ -47,7 +47,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@simpleapps-com/augur-config": "^2026.11.9",
-    "@simpleapps-com/augur-formal": "^2026.12.20",
+    "@simpleapps-com/augur-formal": "^2026.12.24",
     "@types/node": "^24.19.2",
     "eslint": "^10.15.0",
     "globals": "^17.13.0",
