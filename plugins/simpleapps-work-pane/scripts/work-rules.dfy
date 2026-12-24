@@ -52,7 +52,7 @@ datatype ImportStep = skip | remove | move | write
 
 datatype FeedbackSite = FeedbackSite(site: string, count: int)
 
-datatype FeedbackSource = kept | read | absent
+datatype FeedbackSource = read | kept | absent
 
 datatype ReportCheck = ok | site | date
 
@@ -2000,6 +2000,13 @@ by method {
   return j;
 }
 
+lemma runEnd_ensures(s: string, i: nat, ok: (int) -> bool)
+  requires (i <= |s|)
+  ensures (i <= runEnd(s, i, ok))
+  ensures (runEnd(s, i, ok) <= |s|)
+{
+}
+
 function runStart_fun_spec(s: string, lo: nat, e: nat, ok: (int) -> bool): int
   requires (lo <= e)
   requires (e <= |s|)
@@ -2030,6 +2037,14 @@ by method {
   return j;
 }
 
+lemma runStart_ensures(s: string, lo: nat, e: nat, ok: (int) -> bool)
+  requires (lo <= e)
+  requires (e <= |s|)
+  ensures (lo <= runStart(s, lo, e, ok))
+  ensures (runStart(s, lo, e, ok) <= e)
+{
+}
+
 function listEnd_fun_spec<T>(xs: seq<T>, i: nat, ok: (T) -> bool): int
   requires (i <= |xs|)
   ensures i <= listEnd_fun_spec(xs, i, ok) <= |xs|
@@ -2056,6 +2071,13 @@ by method {
     j := (j + 1);
   }
   return j;
+}
+
+lemma listEnd_ensures<T>(xs: seq<T>, i: nat, ok: (T) -> bool)
+  requires (i <= |xs|)
+  ensures (i <= listEnd(xs, i, ok))
+  ensures (listEnd(xs, i, ok) <= |xs|)
+{
 }
 
 function lowerFrom_fun_spec(s: string, i: nat): string
@@ -2121,7 +2143,9 @@ by method {
     var i_t0 := githubUrlAt(s, j);
     var h := i_t0;
     if h.ok {
-      acc := addRef(acc, githubId(h.owner, h.repo, h.num, ctx.org), closesBefore(s, j), "");
+      var i_t2 := githubId(h.owner, h.repo, h.num, ctx.org);
+      var i_t3 := closesBefore(s, j);
+      acc := addRef(acc, i_t2, i_t3, "");
       j := h.end;
     } else {
       j := (j + 1);
@@ -2160,13 +2184,14 @@ by method {
     invariant scanIssueRefs_fun_spec(s, j, ctx, acc) == scanIssueRefs_fun_spec(s, i, ctx, refs)
     decreases (|s| - j)
   {
-    var i_t1 := issueRefAt(s, j);
-    var h := i_t1;
+    var i_t4 := issueRefAt(s, j);
+    var h := i_t4;
     if h.ok {
-      var i_t2 := issueRefId(h, ctx);
-      var id := i_t2;
+      var i_t5 := issueRefId(h, ctx);
+      var id := i_t5;
       if (id != "") {
-        acc := addRef(acc, id, closesBefore(s, j), "");
+        var i_t7 := closesBefore(s, j);
+        acc := addRef(acc, id, i_t7, "");
       }
       j := h.end;
     } else {
@@ -2204,8 +2229,8 @@ by method {
     decreases (|refs| - j)
   {
     var id := refs[j].id;
-    var i_t3 := hasAt(id, 0, "gh-");
-    if ((i_t3 && (|id| >= |tail|)) && (id[(|id| - |tail|)..|id|] == tail)) {
+    var i_t8 := hasAt(id, 0, "gh-");
+    if ((i_t8 && (|id| >= |tail|)) && (id[(|id| - |tail|)..|id|] == tail)) {
       return id;
     }
     j := (j + 1);
@@ -2243,13 +2268,14 @@ by method {
     invariant scanBareRefs_fun_spec(s, j, ctx, acc) == scanBareRefs_fun_spec(s, i, ctx, refs)
     decreases (|s| - j)
   {
-    var i_t4 := bareRefAt(s, j);
-    var h := i_t4;
+    var i_t9 := bareRefAt(s, j);
+    var h := i_t9;
     if h.ok {
-      var i_t5 := bareRefId(acc, h.num, ctx);
-      var id := i_t5;
+      var i_t10 := bareRefId(acc, h.num, ctx);
+      var id := i_t10;
       if (id != "") {
-        acc := addRef(acc, id, closesBefore(s, j), "");
+        var i_t12 := closesBefore(s, j);
+        acc := addRef(acc, id, i_t12, "");
       }
       j := h.end;
     } else {
@@ -2288,10 +2314,12 @@ by method {
     invariant scanBasecampUrls_fun_spec(s, j, acc) == scanBasecampUrls_fun_spec(s, i, refs)
     decreases (|s| - j)
   {
-    var i_t6 := basecampUrlAt(s, j);
-    var h := i_t6;
+    var i_t13 := basecampUrlAt(s, j);
+    var h := i_t13;
     if h.ok {
-      acc := addRef(acc, basecampId(h.isMessage, h.num), closesBefore(s, j), h.project);
+      var i_t15 := basecampId(h.isMessage, h.num);
+      var i_t16 := closesBefore(s, j);
+      acc := addRef(acc, i_t15, i_t16, h.project);
       j := h.end;
     } else {
       j := (j + 1);
@@ -2328,10 +2356,12 @@ by method {
     invariant scanBcRefs_fun_spec(s, j, acc) == scanBcRefs_fun_spec(s, i, refs)
     decreases (|s| - j)
   {
-    var i_t7 := bcRefAt(s, j);
-    var h := i_t7;
+    var i_t17 := bcRefAt(s, j);
+    var h := i_t17;
     if h.ok {
-      acc := addRef(acc, basecampId(false, h.num), closesBefore(s, j), "");
+      var i_t19 := basecampId(false, h.num);
+      var i_t20 := closesBefore(s, j);
+      acc := addRef(acc, i_t19, i_t20, "");
       j := h.end;
     } else {
       j := (j + 1);
@@ -2377,25 +2407,32 @@ by method {
     invariant headFrom_fun_spec(s, a, k) == headFrom_fun_spec(s, a, m)
     decreases (|s| - k)
   {
-    var i_t8 := hasAt(s, k, " \u00B7 ");
-    if i_t8 {
-      var i_t9 := headTailEnd(s, (k + 3));
-      var end := i_t9;
+    var i_t21 := hasAt(s, k, " \u00B7 ");
+    if i_t21 {
+      var i_t22 := headTailEnd(s, (k + 3));
+      var end := i_t22;
       if (end >= 0) {
-        var i_t10 := solidRunEnd(s, (k + 3));
-        var tail := i_t10;
+        var i_t23 := solidRunEnd(s, (k + 3));
+        var tail := i_t23;
         return Head(true, end, s[a..k], s[(k + 3)..tail]);
       }
     }
-    var i_t11 := isLineEndUnit((s[k] as int));
-    if i_t11 {
-      var i_t12 := noHead();
-      return i_t12;
+    var i_t24 := isLineEndUnit((s[k] as int));
+    if i_t24 {
+      var i_t25 := noHead();
+      return i_t25;
     }
     k := (k + 1);
   }
-  var i_t13 := noHead();
-  return i_t13;
+  var i_t26 := noHead();
+  return i_t26;
+}
+
+lemma headFrom_ensures(s: string, a: nat, m: nat)
+  requires (a < m)
+  requires (m <= |s|)
+  ensures (headFrom(s, a, m).ok ==> ((m < headFrom(s, a, m).end) && (headFrom(s, a, m).end <= |s|)))
+{
 }
 
 function nextHead_fun_spec(s: string, i: nat): int
@@ -2432,6 +2469,14 @@ by method {
   return j;
 }
 
+lemma nextHead_ensures(s: string, i: nat)
+  requires (i <= |s|)
+  ensures (i <= nextHead(s, i))
+  ensures (nextHead(s, i) <= |s|)
+  ensures ((nextHead(s, i) == |s|) || headAt(s, nextHead(s, i)).ok)
+{
+}
+
 function commentsFrom_fun_spec(s: string, p: nat): seq<Segment>
   requires (p <= |s|)
   requires ((p == |s|) || headAt(s, p).ok)
@@ -2461,10 +2506,10 @@ by method {
     invariant acc + commentsFrom_fun_spec(s, q) == commentsFrom_fun_spec(s, p)
     decreases (|s| - q)
   {
-    var i_t14 := headAt(s, q);
-    var h := i_t14;
-    var i_t15 := nextHead(s, h.end);
-    var n := i_t15;
+    var i_t27 := headAt(s, q);
+    var h := i_t27;
+    var i_t28 := nextHead(s, h.end);
+    var n := i_t28;
     acc := (acc + [Segment(h.author, h.at, s[h.end..n])]);
     q := n;
   }
@@ -2497,8 +2542,8 @@ by method {
     invariant acc + formatItemsFrom_fun_spec(items, j) == formatItemsFrom_fun_spec(items, i)
     decreases (|items| - j)
   {
-    var i_t16 := formatScalar(items[j]);
-    acc := ((acc + i_t16) + (if ((j + 1) >= |items|) then "" else ", "));
+    var i_t29 := formatScalar(items[j]);
+    acc := ((acc + i_t29) + (if ((j + 1) >= |items|) then "" else ", "));
     j := (j + 1);
   }
   return acc;
@@ -2524,8 +2569,8 @@ function splitItemsFrom(s: string, i: nat): seq<string>
 by method {
   var acc: seq<string> := [];
   var j := i;
-  var i_t17 := commaFrom(s, j);
-  var c := i_t17;
+  var i_t30 := commaFrom(s, j);
+  var c := i_t30;
   while (c < |s|)
     invariant (i <= j)
     invariant (j <= c)
@@ -2534,13 +2579,13 @@ by method {
     invariant acc + splitItemsFrom_fun_spec(s, j) == splitItemsFrom_fun_spec(s, i)
     decreases (|s| - j)
   {
-    var i_t18 := parseScalar(s[j..c]);
-    acc := (acc + [i_t18]);
+    var i_t31 := parseScalar(s[j..c]);
+    acc := (acc + [i_t31]);
     j := (c + 1);
     c := commaFrom(s, j);
   }
-  var i_t19 := parseScalar(s[j..c]);
-  acc := (acc + [i_t19]);
+  var i_t32 := parseScalar(s[j..c]);
+  acc := (acc + [i_t32]);
   return acc;
 }
 
@@ -2612,20 +2657,20 @@ by method {
     invariant readLines_fun_spec(lines, j, current, acc) == readLines_fun_spec(lines, i, listKey, yaml)
     decreases (|lines| - j)
   {
-    var i_t20 := classifyLine(lines[j]);
-    var line := i_t20;
+    var i_t33 := classifyLine(lines[j]);
+    var line := i_t33;
     if (line.kind.item? && (current != "")) {
-      var i_t22 := parseScalar(line.rest);
-      var i_t21 := pushItem(acc.entries, current, i_t22);
-      var entries := i_t21;
+      var i_t35 := parseScalar(line.rest);
+      var i_t34 := pushItem(acc.entries, current, i_t35);
+      var entries := i_t34;
       acc := Yaml(entries, acc.problems);
     } else if line.kind.pair? {
       var next := (if (|trimText(line.rest)| == 0) then line.key else "");
       acc := readPair(acc, j, line.key, line.rest);
       current := next;
     } else if (!line.kind.blank?) {
-      var i_t23 := trimText(lines[j]);
-      var bad := YamlProblem(j, "bad", i_t23);
+      var i_t36 := trimText(lines[j]);
+      var bad := YamlProblem(j, "bad", i_t36);
       acc := Yaml(acc.entries, (acc.problems + [bad]));
     }
     j := (j + 1);
@@ -2663,6 +2708,11 @@ by method {
     j := (j + 1);
   }
   return n;
+}
+
+lemma equalsFrom_ensures(s: string, i: nat)
+  ensures (equalsFrom(s, i) >= 0)
+{
 }
 
 function digitsAt_fun_spec(s: string, i: nat, n: nat): bool
@@ -2797,14 +2847,14 @@ by method {
     invariant projectInUrlFrom_fun_spec(url, j) == projectInUrlFrom_fun_spec(url, i)
     decreases (|url| - j)
   {
-    var i_t24 := hasAt(url, j, "/projects/");
-    if i_t24 {
-      var i_t25 := digitRunEnd(url, (j + 10));
-      var d := i_t25;
+    var i_t37 := hasAt(url, j, "/projects/");
+    if i_t37 {
+      var i_t38 := digitRunEnd(url, (j + 10));
+      var d := i_t38;
       var i_branch0 := (d > (j + 10));
       if i_branch0 {
-        var i_t26 := hasAt(url, d, "/");
-        i_branch0 := i_t26;
+        var i_t39 := hasAt(url, d, "/");
+        i_branch0 := i_t39;
       }
       if i_branch0 {
         return url[(j + 10)..d];
@@ -2845,8 +2895,8 @@ by method {
     decreases (|s| - j)
   {
     var c := (s[j] as int);
-    var i_t27 := isSpaceUnit(c);
-    if i_t27 {
+    var i_t40 := isSpaceUnit(c);
+    if i_t40 {
       acc := (acc + " ");
       j := spaceRunEnd(s, j);
     } else {
@@ -2888,6 +2938,13 @@ by method {
     j := (j - 1);
   }
   return (j - 1);
+}
+
+lemma lastSetBefore_ensures(flags: seq<bool>, i: nat)
+  requires (i <= |flags|)
+  ensures (-1 <= lastSetBefore(flags, i))
+  ensures (lastSetBefore(flags, i) < i)
+{
 }
 
 function numberTextFrom_fun_spec(d: string, i: nat): string
@@ -2940,8 +2997,8 @@ by method {
     invariant acc + nodeNameFrom_fun_spec(s, j) == nodeNameFrom_fun_spec(s, i)
     decreases (|s| - j)
   {
-    var i_t28 := isAlnumUnit((s[j] as int));
-    acc := (acc + (if i_t28 then s[j..(j + 1)] else "_"));
+    var i_t41 := isAlnumUnit((s[j] as int));
+    acc := (acc + (if i_t41 then s[j..(j + 1)] else "_"));
     j := (j + 1);
   }
   return acc;
@@ -3066,8 +3123,8 @@ by method {
     var c := (s[j] as int);
     var i_branch1 := ((c >= 97) && (c <= 122));
     if !(i_branch1) {
-      var i_t29 := isDigitUnit(c);
-      i_branch1 := i_t29;
+      var i_t42 := isDigitUnit(c);
+      i_branch1 := i_t42;
     }
     if i_branch1 {
       acc := ((acc + (if pending then "-" else "")) + s[j..(j + 1)]);
@@ -3110,8 +3167,8 @@ by method {
     invariant acc + plainFrom_fun_spec(s, j) == plainFrom_fun_spec(s, i)
     decreases (|s| - j)
   {
-    var i_t30 := brEnd(s, j);
-    var e := i_t30;
+    var i_t43 := brEnd(s, j);
+    var e := i_t43;
     if (e > 0) {
       acc := (acc + "\u000A");
       j := e;
@@ -3180,11 +3237,11 @@ by method {
     invariant found >= 0 ==> found == lastOkFrom_fun_spec(lines, n)
     decreases j
   {
-    var i_t31 := isOkLogLine(lines[(j - 1)]);
+    var i_t44 := isOkLogLine(lines[(j - 1)]);
     var i_branch2: int := *;
-    if i_t31 {
-      var i_t32 := lineTime(lines[(j - 1)]);
-      i_branch2 := i_t32;
+    if i_t44 {
+      var i_t45 := lineTime(lines[(j - 1)]);
+      i_branch2 := i_t45;
     } else {
       i_branch2 := -1;
     }
@@ -3272,8 +3329,8 @@ by method {
     invariant acc + oneLineFrom_fun_spec(s, j) == oneLineFrom_fun_spec(s, i)
     decreases (|s| - j)
   {
-    var i_t33 := isLineEndUnit((s[j] as int));
-    acc := (acc + (if i_t33 then " " else s[j..(j + 1)]));
+    var i_t46 := isLineEndUnit((s[j] as int));
+    acc := (acc + (if i_t46 then " " else s[j..(j + 1)]));
     j := (j + 1);
   }
   return acc;
@@ -3351,8 +3408,8 @@ by method {
     invariant withLinksFrom_fun_spec(out, links, j) == withLinksFrom_fun_spec(acc, links, i)
     decreases (|links| - j)
   {
-    var i_t34 := holds(out, links[j]);
-    if !(i_t34) {
+    var i_t47 := holds(out, links[j]);
+    if !(i_t47) {
       out := (out + [links[j]]);
     }
     j := (j + 1);
@@ -3435,11 +3492,11 @@ by method {
     invariant linkTargetsFrom_fun_spec(derived, out, links, j) == linkTargetsFrom_fun_spec(derived, acc, links, i)
     decreases (|links| - j)
   {
-    var i_t35 := holds(derived, links[j]);
-    var i_branch3 := !(i_t35);
+    var i_t48 := holds(derived, links[j]);
+    var i_branch3 := !(i_t48);
     if i_branch3 {
-      var i_t36 := holds(out, links[j]);
-      i_branch3 := !(i_t36);
+      var i_t49 := holds(out, links[j]);
+      i_branch3 := !(i_t49);
     }
     if i_branch3 {
       out := (out + [links[j]]);

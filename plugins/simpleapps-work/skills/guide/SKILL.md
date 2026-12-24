@@ -45,6 +45,7 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 | `code-docs` | Questions about Claude Code itself |
 | `launcher` | `cld`, which updates Claude Code and then starts it |
 | `lemma-driven-design` | Model first, proved code |
+| `spec-proven-design` | Numbered rules, proved, and a checker made from them that keeps testing the real system |
 | `strategize` | Before code: `research`, `discuss` |
 | `repo` | Git and GitHub: `status`, `commit`, `submit`, `cleanup`, `publish`, `deploy`, `issue` |
 | `rules` | The project's always-loaded rules and `CLAUDE.md`: `write`, `audit`, `file`, `lessons` |

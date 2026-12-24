@@ -114,22 +114,6 @@ module WorkData {
     if U.StartsWithAt(id, "bc-todo-", 0) then "BC" + id[8..] else id
   }
 
-  lemma LastHyphenIs(s: string, j: nat)
-    requires j < |s| && s[j] == '-'
-    requires forall k :: j < k < |s| ==> s[k] != '-'
-    ensures U.LastIndexOfCode(s, 45, |s|) == j
-  {
-    LastHyphenFrom(s, |s|, j);
-  }
-
-  lemma LastHyphenFrom(s: string, i: nat, j: nat)
-    requires j < i <= |s| && s[j] == '-'
-    requires forall k :: j < k < i ==> s[k] != '-'
-    ensures U.LastIndexOfCode(s, 45, i) == j
-  {
-    UTexts.LastIndexOfCodeIsLast(s, 45, i);
-  }
-
   // An org repo's id parses back: owner the org, the repo lowered, the number as it was.
   lemma GithubIdParsesBack(repo: string, num: string, org: string)
     requires |repo| > 0 && |num| > 0 && D.AllDigits(num) && NoLineEnd(repo)
@@ -147,7 +131,7 @@ module WorkData {
     assert id[..j] == pre[..j] && id[3..j] == gh[3..];
     assert id[..3] == "gh-" && id[3..j] == name && id[j] == '-';
     NumberHasNoHyphen(id, j + 1, num);
-    LastHyphenIs(id, j);
+    UTexts.LastIndexOfCodeIsLast(id, 45, |id|);
     LowerKeepsShape(repo);
     UScans.IndexOfCodeNone(name, 46, 0);
     // ParseGithubId step by step, so the solver does not search for it
@@ -1855,9 +1839,9 @@ module WorkData {
       assert w[10..11] == "T";
       assert AfterSeconds(w, 16) == 19;
       assert U.StartsWithAt(w, "Z", 19) && AfterZone(w, 19) == 20;
-    }
-    if IsWhen(s) && US.SqlDateTimeShape(s) {
+      // A space where IsWhen has its "T", so s itself is no IsWhen
       assert s[10..11] == " ";
+      assert !U.StartsWithAt(s, "T", 10);
     }
   }
 

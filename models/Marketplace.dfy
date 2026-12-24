@@ -11,7 +11,7 @@ include "Library.dfy"
 module Marketplace {
   import opened Scans = AugurFormal.Scans
   import F = AugurFormal.Foundation
-  import Values = AugurFormal.Values
+  import CalVer = AugurFormal.CalVer
   import CodeScans = AugurFormal.CodeScans
   import Words = AugurFormal.WordScan
   import U = AugurFormal.Utils
@@ -26,16 +26,16 @@ module Marketplace {
   predicate NonSpaceCode(c: int) { c != 32 }                                       // not a space
 
   // ---------------------------------------------------------------- CalVer
-  // A plugin's version, `YYYY.M.seq`, is augur-formal's `Values.IsCalVer`: a four-digit year, a
+  // A plugin's version, `YYYY.M.seq`, is augur-formal's `CalVer.IsCalVer`: a four-digit year, a
   // month 1 to 12 and a release number at least 1, none with a leading zero (the platform's rule).
 
   // Every version shipped so far is one, and a zero-padded month is not.
   lemma ShippedVersionsAreCalVer()
-    ensures Values.IsCalVer("2026.11.1") && Values.IsCalVer("2026.11.2")
-    ensures !Values.IsCalVer("2026.01.1") && !Values.IsCalVer("2026.13.1")
-    ensures !Values.IsCalVer("2026.11.0")
+    ensures CalVer.IsCalVer("2026.11.1") && CalVer.IsCalVer("2026.11.2")
+    ensures !CalVer.IsCalVer("2026.01.1") && !CalVer.IsCalVer("2026.13.1")
+    ensures !CalVer.IsCalVer("2026.11.0")
   {
-    assert Values.YearText("2026");
+    assert CalVer.YearText("2026");
     assert "2026.01.1"[5..7] == "01" && "2026.01.1"[6] != '.';
   }
 

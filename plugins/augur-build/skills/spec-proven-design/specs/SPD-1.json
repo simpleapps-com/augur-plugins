@@ -1,0 +1,116 @@
+{
+  "examples": {
+    "SPD-1-1": {
+      "good": [],
+      "broken": [{ "fileName": "SPD-1.txt", "frontMatter": true }]
+    },
+    "SPD-1-6": {
+      "good": [{ "status": "approved" }, { "status": "retired" }],
+      "broken": [{ "status": "" }]
+    },
+    "SPD-1-7": {
+      "good": [{ "numbers": [] }],
+      "broken": [{ "numbers": [0] }]
+    },
+    "SPD-1-8": {
+      "good": [{ "before": [], "retiredBefore": [], "now": [1], "retiredNow": [] }],
+      "broken": [{ "before": [1, 2], "retiredBefore": [], "now": [1], "retiredNow": [] }]
+    },
+    "SPD-1-11": {
+      "good": [],
+      "broken": [{ "sections": ["examples", "bugs"], "listed": [], "known": [] }]
+    },
+    "SPD-1-12": {
+      "good": [{ "status": "draft", "dependencies": ["draft"] }],
+      "broken": [{ "status": "approved", "dependencies": ["retired"] }]
+    },
+    "SPD-1-13": {
+      "good": [{ "status": "retired", "named": ["2026.12.1"], "current": ["2026.12.2"] }],
+      "broken": []
+    },
+    "SPD-1-15": {
+      "good": [{ "status": "draft", "approvedBy": "", "onlyVersionsChanged": false }],
+      "broken": [{ "status": "approved", "approvedBy": "", "onlyVersionsChanged": true }]
+    },
+    "SPD-1-18": {
+      "good": [
+        { "level": "MUST NOT", "met": false, "excused": false, "verdict": "blocks" },
+        { "level": "SHOULD", "met": false, "excused": false, "verdict": "quiet" },
+        { "level": "MUST", "met": true, "excused": true, "verdict": "stale excuse" }
+      ],
+      "broken": [{ "level": "SHOULD", "met": false, "excused": false, "verdict": "blocks" }]
+    },
+    "SPD-1-19": {
+      "good": [{ "status": "draft", "approvedBy": "" }],
+      "broken": [{ "status": "retired", "approvedBy": "" }]
+    },
+    "SPD-1-20": {
+      "good": [
+        {
+          "statusBefore": "retired",
+          "before": "2026.12.1",
+          "status": "retired",
+          "now": "2026.12.1"
+        },
+        { "statusBefore": "draft", "before": "2026.12.1", "status": "approved", "now": "2026.12.1" }
+      ],
+      "broken": [
+        { "statusBefore": "retired", "before": "2026.12.1", "status": "draft", "now": "2026.12.1" }
+      ]
+    },
+    "SPD-1-22": {
+      "good": [{ "excused": [] }],
+      "broken": [
+        { "excused": ["SPD-1-19"] },
+        { "excused": ["SPD-1-21"] },
+        { "excused": ["SPD-1-22"] }
+      ]
+    },
+    "SPD-1-27": {
+      "good": [{ "proof": "Every total.", "planned": "", "review": "Nothing." }],
+      "broken": []
+    },
+    "SPD-1-28": {
+      "good": [{ "proof": "", "planned": "", "review": "Read the wording." }],
+      "broken": [{ "proof": "", "planned": "Every total.", "review": "" }]
+    },
+    "SPD-1-30": {
+      "good": [{ "ids": ["ABC-1"], "dependsOn": [["SPD-1"]] }],
+      "broken": [
+        { "ids": ["ABC-1"], "dependsOn": [["ABC-1"]] },
+        { "ids": ["ABC-1", "ABC-2", "ABC-3"], "dependsOn": [["ABC-2"], ["ABC-3"], ["ABC-1"]] }
+      ]
+    },
+    "SPD-1-31": {
+      "good": [
+        { "settled": "excused", "excused": true },
+        { "settled": "issue #12", "excused": false },
+        { "settled": "spec corrected", "excused": false }
+      ],
+      "broken": [
+        { "settled": "later", "excused": false },
+        { "settled": "issue ", "excused": false }
+      ]
+    },
+    "SPD-1-32": {
+      "good": [
+        { "statusBefore": "approved", "status": "retired" },
+        { "statusBefore": "draft", "status": "draft" }
+      ],
+      "broken": []
+    },
+    "SPD-1-33": {
+      "good": [],
+      "broken": [{ "index": [], "current": ["| ABC-1 | draft |"] }]
+    }
+  },
+  "bugs": {
+    "SPD-1-30": [
+      {
+        "found": "Before this rule, two specs could each name the other, so a new version of one always left the other out of date.",
+        "settled": "spec corrected"
+      }
+    ]
+  },
+  "excuses": {}
+}

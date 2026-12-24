@@ -670,6 +670,13 @@ by method {
   return j;
 }
 
+lemma paneRunEnd_ensures(s: string, i: nat, ok: (int) -> bool)
+  requires (i <= |s|)
+  ensures (i <= paneRunEnd(s, i, ok))
+  ensures (paneRunEnd(s, i, ok) <= |s|)
+{
+}
+
 function paneRunStart_fun_spec(s: string, lo: nat, e: nat, ok: (int) -> bool): int
   requires (lo <= e)
   requires (e <= |s|)
@@ -700,6 +707,14 @@ by method {
   return j;
 }
 
+lemma paneRunStart_ensures(s: string, lo: nat, e: nat, ok: (int) -> bool)
+  requires (lo <= e)
+  requires (e <= |s|)
+  ensures (lo <= paneRunStart(s, lo, e, ok))
+  ensures (paneRunStart(s, lo, e, ok) <= e)
+{
+}
+
 function paneListEnd_fun_spec<T>(xs: seq<T>, i: nat, ok: (T) -> bool): int
   requires (i <= |xs|)
   ensures i <= paneListEnd_fun_spec(xs, i, ok) <= |xs|
@@ -726,6 +741,13 @@ by method {
     j := (j + 1);
   }
   return j;
+}
+
+lemma paneListEnd_ensures<T>(xs: seq<T>, i: nat, ok: (T) -> bool)
+  requires (i <= |xs|)
+  ensures (i <= paneListEnd(xs, i, ok))
+  ensures (paneListEnd(xs, i, ok) <= |xs|)
+{
 }
 
 function tallyFrom_fun_spec(items: seq<PaneItem>, i: nat): Tally
@@ -862,6 +884,11 @@ by method {
     j := (j + 1);
   }
   return found;
+}
+
+lemma localAt_ensures(local: seq<LocalTodo>, num: int, i: nat)
+  ensures ((localAt(local, num, i) == -1) || ((i <= localAt(local, num, i)) && (localAt(local, num, i) < |local|)))
+{
 }
 
 function editedFrom_fun_spec(remote: seq<IndexTodo>, local: seq<LocalTodo>, i: nat): seq<PaneTarget>
@@ -1026,6 +1053,11 @@ by method {
     j := (j + 1);
   }
   return found;
+}
+
+lemma closedAt_ensures(closed: seq<ClosedTodo>, id: int, i: nat)
+  ensures ((closedAt(closed, id, i) == -1) || ((i <= closedAt(closed, id, i)) && (closedAt(closed, id, i) < |closed|)))
+{
 }
 
 function notClosedFrom_fun_spec(targets: seq<PaneTarget>, closed: seq<ClosedTodo>, now: int, i: nat): seq<PaneTarget>
