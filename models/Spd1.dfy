@@ -1,0 +1,942 @@
+// The model of SPD-1, "What a spec is" (plugins/augur-build/skills/spec-proven-design/specs/SPD-1.md;
+// GH108). R<n> is rule SPD-1-<n>, over the facts a checker reads; its parameters are the keys of the
+// rule's JSON examples. A rule that only a person can check (26, 29) has no predicate.
+// `R<n>Steps`, where there is one, proves that rule's examples, which need steps named. Two things are generated from this file (`pnpm run specs`): the examples' lemmas,
+// Spd1Examples.dfy, and the JavaScript the skill's checker calls. The skill ships a copy.
+
+include "Library.dfy"
+
+module SPD1 {
+  import B = AugurFormal.Bcp14
+  import CalVer = AugurFormal.CalVer
+  import D = AugurFormal.Digits
+  import F = AugurFormal.Foundation
+  import Fm = AugurFormal.Frontmatter
+  import Lists = AugurFormal.Lists
+  import Scans = AugurFormal.Scans
+  import Sq = AugurFormal.Sequences
+  import T = AugurFormal.Timestamps
+  import Texts = AugurFormal.TextForms
+  import U = AugurFormal.Utils
+  import Scan2 = AugurFormal.UtilsScans
+  import Segments = AugurFormal.UtilsSegments
+  import Ids = AugurFormal.UtilsIdText
+
+  // ---------------------------------------------------------------- the rules
+
+  predicate R1(fileName: string, frontMatter: bool)
+  {
+    U.EndsWith(fileName, ".md") && frontMatter
+  }
+
+  // A prefix is capital letters and digits, a letter first; the number has no leading zero.
+  predicate PrefixCode(c: int) { 65 <= c <= 90 || F.DigitCode(c) }
+
+  predicate IsSpecId(id: string)
+  {
+    var h := Scans.ScanEnd(id, 0, PrefixCode);
+    h > 0 && 65 <= id[0] as int <= 90 && h < |id| && id[h] == '-' && IsRuleNumber(id[h + 1..])
+  }
+
+  // At most 15 digits, so a JavaScript number holds it exactly.
+  predicate IsRuleNumber(s: string) { Ids.IdText(s) && |s| <= 15 }
+
+  predicate R2(id: string, fileName: string)
+  {
+    IsSpecId(id) && fileName == id + ".md"
+  }
+
+  predicate R3(version: string) { !U.Blank(version) }
+
+  predicate R4(version: string) { CalVer.IsCalVer(version) }
+
+  predicate R5(updatedAt: string) { T.IsDateTime(updatedAt) }
+
+  predicate R6(status: string) { status == "draft" || status == "approved" || status == "retired" }
+
+  // A retired spec is kept to be read. Its rules judge nothing, and it depends on no other. Any
+  // other status, a misspelt one included, leaves the spec in force.
+  predicate InForce(status: string) { status != "retired" }
+
+  predicate R7(numbers: seq<int>)
+  {
+    (forall k :: 0 <= k < |numbers| ==> numbers[k] >= 1) && Lists.Distinct(numbers)
+  }
+
+  predicate R8(before: seq<int>, retiredBefore: seq<int>, now: seq<int>, retiredNow: seq<int>)
+  {
+    (forall k :: 0 <= k < |before| ==> before[k] in now) &&
+    (forall k :: 0 <= k < |retiredBefore| ==> retiredBefore[k] in retiredNow)
+  }
+
+  predicate R9(text: string) { |B.KeywordsOfText(text)| == 1 }
+
+  predicate R10(good: int, broken: int) { good >= 1 && broken >= 1 }
+
+  predicate R11(sections: seq<string>, listed: seq<string>, known: seq<string>)
+  {
+    "examples" in sections && "bugs" in sections && "excuses" in sections &&
+    forall k :: 0 <= k < |listed| ==> listed[k] in known
+  }
+
+  predicate R12(status: string, dependencies: seq<string>)
+  {
+    status == "approved" ==>
+      forall k :: 0 <= k < |dependencies| ==> dependencies[k] == "approved"
+  }
+
+  predicate R13(status: string, named: seq<string>, current: seq<string>)
+  {
+    InForce(status) ==> named == current
+  }
+
+  predicate R14(changed: bool, before: string, now: string) { changed ==> before != now }
+
+  predicate R15(status: string, approvedBy: string, onlyVersionsChanged: bool)
+  {
+    status == "approved" ==> approvedBy == "person" || (approvedBy == "tool" && onlyVersionsChanged)
+  }
+
+  predicate R16(reasons: seq<string>) { forall k :: 0 <= k < |reasons| ==> !U.Blank(reasons[k]) }
+
+  predicate R17(retired: bool, good: int, broken: int) { retired || R10(good, broken) }
+
+  predicate R18(level: string, met: bool, excused: bool, verdict: string)
+  {
+    verdict == VerdictFor(level, met, excused)
+  }
+
+  predicate R19(status: string, approvedBy: string) { !InForce(status) ==> approvedBy == "person" }
+
+  predicate R20(statusBefore: string, before: string, status: string, now: string)
+  {
+    !InForce(statusBefore) && InForce(status) ==> status == "draft" && before != now
+  }
+
+  predicate R21(spdSpecs: seq<string>, heldTo: seq<string>)
+  {
+    forall k :: 0 <= k < |spdSpecs| ==> spdSpecs[k] in heldTo
+  }
+
+  predicate R22(excused: seq<string>) { forall k :: 0 <= k < |excused| ==> Excusable(excused[k]) }
+
+  predicate R23(name: string) { !U.Blank(name) }
+
+  predicate R24(reason: string) { !U.Blank(reason) }
+
+  predicate R25(appliesTo: string) { !U.Blank(appliesTo) }
+
+  predicate R27(proof: string, planned: string, review: string)
+  {
+    !U.Blank(proof) || !U.Blank(planned) || !U.Blank(review)
+  }
+
+  predicate R28(proof: string, planned: string, review: string)
+  {
+    !U.Blank(proof) || !U.Blank(planned) ==> !U.Blank(review)
+  }
+
+  // `dependsOn[k]` holds the ids that `ids[k]` depends on.
+  predicate R30(ids: seq<string>, dependsOn: seq<seq<string>>)
+  {
+    var cleared := Cleared(ids, dependsOn, |AllOf(ids)|);
+    forall k :: 0 <= k < |ids| ==> ids[k] in cleared
+  }
+
+  const IssueWord: string := "issue "
+
+  predicate R31(settled: string, excused: bool)
+  {
+    settled == "fixed" || settled == "spec corrected" || (settled == "excused" && excused) ||
+    (U.StartsWithAt(settled, IssueWord, 0) && !U.Blank(settled[|IssueWord|..]))
+  }
+
+  predicate R32(statusBefore: string, status: string)
+  {
+    statusBefore == "approved" ==> status == "approved" || !InForce(status)
+  }
+
+  predicate R33(index: seq<string>, current: seq<string>) { index == current }
+
+  // ---------------------------------------------------------------- what no excuse reaches
+
+  // Who approves and who retires (R15, R19), that every SPD spec applies (R21), and this list
+  // itself (R22): an excuse for one of these would let a spec excuse itself from the rest.
+  const NeverExcused: seq<string> := ["SPD-1-15", "SPD-1-19", "SPD-1-21", "SPD-1-22"]
+
+  predicate Excusable(id: string) { id !in NeverExcused }
+
+  // An excuse counts when it gives a reason and its rule can be excused.
+  predicate ExcuseCounts(id: string, reason: string) { R16([reason]) && Excusable(id) }
+
+  // Whatever reason is written, these rules still block when they do not hold.
+  lemma NoExcuseReachesTheseRules(id: string, reason: string)
+    requires id in NeverExcused
+    ensures !ExcuseCounts(id, reason) && !R22([id])
+    ensures VerdictFor("MUST", false, ExcuseCounts(id, reason)) == "blocks"
+    ensures VerdictFor("MUST NOT", false, ExcuseCounts(id, reason)) == "blocks"
+  {
+    assert [id][0] == id;
+  }
+
+  // Any other rule, a site's own included, is excused by a written reason.
+  lemma EveryOtherRuleCanBeExcused(id: string, reason: string)
+    requires id !in NeverExcused && !U.Blank(reason)
+    ensures ExcuseCounts(id, reason) && R22([id])
+    ensures VerdictFor("MUST", false, ExcuseCounts(id, reason)) == "excused"
+  {
+  }
+
+  // ---------------------------------------------------------------- retiring a spec
+
+  // An approved spec that depends on a retired one is held up until it lets go of it.
+  lemma ARetiredSpecHoldsUpWhatDependsOnIt(dependencies: seq<string>)
+    requires "retired" in dependencies
+    ensures !R12("approved", dependencies)
+  {
+    var k :| 0 <= k < |dependencies| && dependencies[k] == "retired";
+    assert dependencies[k] != "approved";
+  }
+
+  // No tool retires a spec, and none brings one back.
+  lemma OnlyAPersonRetires(sameText: bool, sameJson: bool, sameIds: bool)
+    ensures !R19("retired", "tool") && !R19("retired", "")
+    ensures !R15("approved", "tool", OnlyVersionsChanged("retired", sameText, sameJson, sameIds))
+  {
+  }
+
+  // From retired, the only ways on are to stay so, or to be a draft with a new version.
+  lemma ARetiredSpecComesBackAsADraft(before: string, status: string, now: string)
+    requires R6(status)
+    ensures R20("retired", before, status, now)
+            <==> status == "retired" || (status == "draft" && before != now)
+  {
+  }
+
+  // ---------------------------------------------------------------- an approved spec in force
+
+  // Compared with the copy in force, an approved spec never goes back to a draft: it is approved
+  // text, or it is retired. So a change is drafted somewhere else until a person approves it.
+  lemma AnApprovedSpecIsNeverADraftAgain(status: string)
+    requires R6(status)
+    ensures R32("approved", status) <==> status != "draft"
+  {
+  }
+
+  // ---------------------------------------------------------------- no circles
+
+  function AllOf(ids: seq<string>): set<string> { set k | 0 <= k < |ids| :: ids[k] }
+
+  // Cleared in a round: every spec it depends on, of those given, was cleared in an earlier one.
+  function Cleared(ids: seq<string>, dependsOn: seq<seq<string>>, rounds: nat): set<string>
+  {
+    if rounds == 0 then {} else NextRound(ids, dependsOn, Cleared(ids, dependsOn, rounds - 1))
+  }
+
+  opaque function NextRound(ids: seq<string>, dependsOn: seq<seq<string>>, done: set<string>): set<string>
+  {
+    set k | 0 <= k < |ids| && Clears(ids, dependsOn, done, k) :: ids[k]
+  }
+
+  predicate Clears(ids: seq<string>, dependsOn: seq<seq<string>>, done: set<string>, k: nat)
+  {
+    k < |dependsOn| ==> forall d :: d in dependsOn[k] && d in ids ==> d in done
+  }
+
+  // Specs that depend on each other, directly or through others: each depends on one of the group.
+  ghost predicate Circle(ids: seq<string>, dependsOn: seq<seq<string>>, group: set<string>)
+  {
+    group != {} && (forall m :: m in group ==> m in ids) &&
+    forall k :: 0 <= k < |ids| && ids[k] in group ==> StaysIn(dependsOn, group, k)
+  }
+
+  // Opaque: each member leads to another, which the prover would follow round and round.
+  opaque ghost predicate StaysIn(dependsOn: seq<seq<string>>, group: set<string>, k: nat)
+  {
+    k < |dependsOn| && exists d :: d in dependsOn[k] && d in group
+  }
+
+  // R30 holds exactly when there is no circle, of any length.
+  lemma R30FindsEveryCircle(ids: seq<string>, dependsOn: seq<seq<string>>)
+    ensures R30(ids, dependsOn) <==> !exists group :: Circle(ids, dependsOn, group)
+  {
+    reveal NextRound();
+    var every := AllOf(ids);
+    var n := |every|;
+    var cleared := Cleared(ids, dependsOn, n);
+    if group :| Circle(ids, dependsOn, group) {
+      ACircleNeverClears(ids, dependsOn, group, n);
+      var m :| m in group;
+      var k :| 0 <= k < |ids| && ids[k] == m;
+      assert ids[k] !in cleared;
+    }
+    if !R30(ids, dependsOn) {
+      ClearedGrows(ids, dependsOn, n);
+      assert cleared <= every;
+      if |cleared| >= n {
+        Sq.SubsetCard(cleared, every);
+        Sq.SameSizeSubsetIsEqual(cleared, every);
+        assert false;
+      }
+      var left := every - cleared;
+      forall k | 0 <= k < |ids| && ids[k] in left
+        ensures StaysIn(dependsOn, left, k)
+      {
+        reveal StaysIn();
+        assert ids[k] !in Cleared(ids, dependsOn, n + 1);
+        assert !Clears(ids, dependsOn, cleared, k);
+      }
+      var k :| 0 <= k < |ids| && ids[k] !in cleared;
+      assert ids[k] in left;
+      assert Circle(ids, dependsOn, left);
+    }
+  }
+
+  lemma ACircleNeverClears(ids: seq<string>, dependsOn: seq<seq<string>>, group: set<string>, rounds: nat)
+    requires Circle(ids, dependsOn, group)
+    ensures Cleared(ids, dependsOn, rounds) !! group
+  {
+    if rounds > 0 {
+      ACircleNeverClears(ids, dependsOn, group, rounds - 1);
+      NoneOfACircleClears(ids, dependsOn, group, Cleared(ids, dependsOn, rounds - 1));
+    }
+  }
+
+  lemma NoneOfACircleClears(ids: seq<string>, dependsOn: seq<seq<string>>, group: set<string>, done: set<string>)
+    requires Circle(ids, dependsOn, group) && done !! group
+    ensures NextRound(ids, dependsOn, done) !! group
+  {
+    reveal NextRound();
+    forall k | 0 <= k < |ids| && ids[k] in group ensures !Clears(ids, dependsOn, done, k)
+    {
+      reveal StaysIn();
+      var d :| d in dependsOn[k] && d in group;
+      assert d in ids && d !in done;
+    }
+  }
+
+  lemma MoreDoneClearsMore(ids: seq<string>, dependsOn: seq<seq<string>>, less: set<string>, more: set<string>)
+    requires less <= more
+    ensures NextRound(ids, dependsOn, less) <= NextRound(ids, dependsOn, more)
+  {
+    reveal NextRound();
+    forall k | 0 <= k < |ids| && Clears(ids, dependsOn, less, k) ensures Clears(ids, dependsOn, more, k) {}
+  }
+
+  // Each round clears one more spec at least, or the rounds are over.
+  lemma ClearedGrows(ids: seq<string>, dependsOn: seq<seq<string>>, rounds: nat)
+    ensures Cleared(ids, dependsOn, rounds) <= Cleared(ids, dependsOn, rounds + 1)
+    ensures |Cleared(ids, dependsOn, rounds)| >= rounds ||
+            Cleared(ids, dependsOn, rounds) == Cleared(ids, dependsOn, rounds + 1)
+  {
+    if rounds > 0 {
+      ClearedGrows(ids, dependsOn, rounds - 1);
+      var before, now := Cleared(ids, dependsOn, rounds - 1), Cleared(ids, dependsOn, rounds);
+      MoreDoneClearsMore(ids, dependsOn, before, now);
+      Sq.SubsetCard(before, now);
+      if before != now && |before| == |now| { Sq.SameSizeSubsetIsEqual(before, now); }
+    }
+  }
+
+  // What goes wrong in a circle of two: neither can be approved first, and a new version of one
+  // always leaves the other behind.
+  lemma ACircleNeverSettles(was: string, now: string)
+    ensures !R12("approved", ["draft"])
+    ensures R14(true, was, now) ==> !R13("draft", [was], [now])
+  {
+    assert ["draft"][0] == "draft";
+    assert [was][0] == was && [now][0] == now;
+  }
+
+  // ---------------------------------------------------------------- levels and `excuse`
+
+  datatype Verdict = Met | Blocks | Excused | Quiet | StaleExcuse | Free
+
+  predicate Absolute(l: B.Level) { l == B.Requirement || l == B.Prohibition }
+
+  // `met`: the rule holds, whether it asks for a thing or forbids it.
+  function VerdictOf(l: B.Level, met: bool, excused: bool): Verdict
+  {
+    if l == B.Permission then (if excused then StaleExcuse else Free)
+    else if met then (if excused then StaleExcuse else Met)
+    else if Absolute(l) then (if excused then Excused else Blocks)
+    else Quiet
+  }
+
+  // What the report shows: an unmet SHOULD only in verbose mode, and a rule that holds never.
+  predicate Shown(v: Verdict, verbose: bool)
+  {
+    v == Blocks || v == Excused || v == StaleExcuse || (v == Quiet && verbose)
+  }
+
+  // Only a MUST or MUST NOT that does not hold, with no excuse, blocks.
+  lemma OnlyAnUnexcusedMustBlocks(l: B.Level, met: bool, excused: bool)
+    ensures VerdictOf(l, met, excused) == Blocks <==> Absolute(l) && !met && !excused
+  {
+  }
+
+  // An excused MUST is mentioned, does not block, and is not met: RFC 2119 still says it does not
+  // conform, whatever the reason.
+  lemma AnExcuseIsNotConformance(l: B.Level)
+    requires Absolute(l)
+    ensures VerdictOf(l, false, true) == Excused && Shown(Excused, false)
+    ensures !B.Conforms(l, B.DoesNamed(l, true), true)
+  {
+  }
+
+  // A SHOULD that does not hold is mentioned only in verbose mode, with or without an excuse.
+  lemma AnUnmetShouldIsQuiet(l: B.Level, excused: bool)
+    requires l == B.Recommendation || l == B.Discouragement
+    ensures VerdictOf(l, false, excused) == Quiet
+    ensures !Shown(Quiet, false) && Shown(Quiet, true)
+  {
+  }
+
+  // An excuse for a rule that holds is always reported, so it can be removed.
+  lemma AnUnneededExcuseIsReported(l: B.Level)
+    ensures VerdictOf(l, true, true) == StaleExcuse && Shown(StaleExcuse, false)
+  {
+  }
+
+  // The words a report uses.
+  function VerdictText(v: Verdict): string
+  {
+    match v
+    case Met => "met" case Blocks => "blocks" case Excused => "excused"
+    case Quiet => "quiet" case StaleExcuse => "stale excuse" case Free => "free"
+  }
+
+  lemma VerdictTextsAreDistinct(a: Verdict, b: Verdict)
+    requires VerdictText(a) == VerdictText(b)
+    ensures a == b
+  {
+  }
+
+  // A rule's level, as its section of RFC 2119 names it; "" for a text with no key word.
+  function LevelName(l: B.Level): string
+  {
+    match l
+    case Requirement => "MUST" case Prohibition => "MUST NOT"
+    case Recommendation => "SHOULD" case Discouragement => "SHOULD NOT" case Permission => "MAY"
+  }
+
+  function LevelIn(text: string): string
+  {
+    var ks := B.KeywordsOfText(text);
+    if |ks| == 0 then "" else LevelName(B.LevelOf(ks[0]))
+  }
+
+  // Any other text is read as a MUST, so a rule whose level cannot be read is never let through.
+  function LevelNamed(level: string): B.Level
+  {
+    if level == "MUST NOT" then B.Prohibition
+    else if level == "SHOULD" then B.Recommendation
+    else if level == "SHOULD NOT" then B.Discouragement
+    else if level == "MAY" then B.Permission
+    else B.Requirement
+  }
+
+  lemma LevelsReadBack(l: B.Level)
+    ensures LevelNamed(LevelName(l)) == l
+  {
+  }
+
+  function VerdictFor(level: string, met: bool, excused: bool): string
+  {
+    VerdictText(VerdictOf(LevelNamed(level), met, excused))
+  }
+
+  predicate ShownFor(level: string, met: bool, excused: bool, verbose: bool)
+  {
+    Shown(VerdictOf(LevelNamed(level), met, excused), verbose)
+  }
+
+  // From the words a checker holds: what blocks is always shown, and a rule whose text has one key
+  // word always has a level.
+  lemma WhatBlocksIsShown(level: string, met: bool, excused: bool, verbose: bool)
+    ensures VerdictFor(level, met, excused) == "blocks" ==> ShownFor(level, met, excused, verbose)
+  {
+  }
+
+  lemma AStatedRuleHasALevel(text: string)
+    ensures R9(text) ==> LevelIn(text) != ""
+  {
+  }
+
+  // ---------------------------------------------------------------- reading a spec
+
+  // `depends_on` is `<id>@<version>, <id>@<version>`.
+  datatype Front = Front(present: bool, id: string, version: string, updatedAt: string,
+                         status: string, approvedBy: string, ids: seq<string>, versions: seq<string>)
+
+  function FrontOf(lines: seq<string>): Front
+  {
+    var parts := DependencyParts(Fm.Field(lines, "depends_on"));
+    Front(Fm.BodyStart(lines) > 0, Fm.Field(lines, "id"), Fm.Field(lines, "version"),
+          Fm.Field(lines, "updated_at"), Fm.Field(lines, "status"), Fm.Field(lines, "approved_by"),
+          seq(|parts|, k requires 0 <= k < |parts| => BeforeAt(parts[k])),
+          seq(|parts|, k requires 0 <= k < |parts| => AfterAt(parts[k])))
+  }
+
+  function DependencyParts(text: string): seq<string>
+  {
+    if !U.Blank(text) then U.SplitCodeFrom(text, 44, 0) else []
+  }
+
+  // Every dependency has its version beside it, and a file with no front matter has none.
+  lemma FrontPairsUp(lines: seq<string>)
+    ensures |FrontOf(lines).ids| == |FrontOf(lines).versions|
+    ensures !FrontOf(lines).present ==> FrontOf(lines).ids == []
+  {
+  }
+
+  function BeforeAt(part: string): string
+  {
+    var at := U.IndexOfFrom(part, "@", 0);
+    U.Trim(if at < 0 then part else part[..at])
+  }
+
+  function AfterAt(part: string): string
+  {
+    var at := U.IndexOfFrom(part, "@", 0);
+    if at < 0 then "" else U.Trim(part[at + 1..])
+  }
+
+  // A line that is a rule's heading, at any level: `### <id>-<number> <name>`, then ` (retired)` or
+  // nothing. One that starts so and goes on otherwise, or has a dot where the hyphen goes, is
+  // `BadHeading`, never read as text.
+  datatype Heading = NoHeading | BadHeading | RuleHeading(number: string, name: string, retired: bool)
+
+  const RetiredMark: string := " (retired)"
+
+  predicate HashCode(c: int) { c == 35 }
+
+  function HeadingOf(line: string, id: string): Heading
+  {
+    var marks := Scans.ScanEnd(line, 0, HashCode);
+    var from := marks + 1 + |id|;
+    if !(1 <= marks <= 6) || !U.StartsWithAt(line, " " + id, marks) || from >= |line| then NoHeading
+    else if line[from] == '-' then NumberAndName(line[from + 1..])
+    else if line[from] == '.' then BadHeading
+    else NoHeading
+  }
+
+  function NumberAndName(rest: string): Heading
+  {
+    if U.EndsWith(rest, RetiredMark) then NumberThenName(rest[..|rest| - |RetiredMark|], true)
+    else NumberThenName(rest, false)
+  }
+
+  function NumberThenName(text: string, retired: bool): Heading
+  {
+    var end := Scans.ScanEnd(text, 0, F.DigitCode);
+    if IsRuleNumber(text[..end]) && (end < |text| ==> text[end] == ' ')
+    then RuleHeading(text[..end], U.Trim(text[end..]), retired)
+    else BadHeading
+  }
+
+  // A rule's heading is found at every level, and what follows its spec's id is its number and name.
+  lemma AHeadingIsFound(marks: string, id: string, rest: string)
+    requires 1 <= |marks| <= 6 && forall k :: 0 <= k < |marks| ==> marks[k] == '#'
+    ensures HeadingOf(marks + (" " + id) + "-" + rest, id) == NumberAndName(rest)
+  {
+    var line := marks + (" " + id) + "-" + rest;
+    var from := |marks| + 1 + |id|;
+    assert line[|marks|] == ' ';
+    Scans.ScanEndIs(line, 0, |marks|, HashCode);
+    assert line[|marks|..|marks| + |" " + id|] == " " + id;
+    assert line[from] == '-' && line[from + 1..] == rest;
+  }
+
+  // The number and the name read back, retired or not.
+  lemma ANumberAndNameReadBack(number: string, name: string, retired: bool)
+    requires IsRuleNumber(number)
+    requires |name| > 0 && !F.JsSpace(name[0]) && !F.JsSpace(name[|name| - 1])
+    requires !U.EndsWith(" " + name, RetiredMark)
+    ensures NumberAndName(number + " " + name + (if retired then RetiredMark else ""))
+            == RuleHeading(number, name, retired)
+  {
+    var text := number + " " + name;
+    var rest := text + (if retired then RetiredMark else "");
+    ANumberThenNameReadsBack(number, name, retired);
+    if retired {
+      assert rest[|text|..] == RetiredMark && rest[..|rest| - |RetiredMark|] == text;
+    } else {
+      assert rest == text;
+      if U.EndsWith(text, RetiredMark) { ANumberIsNoMark(number, name); }
+    }
+  }
+
+  lemma ANumberThenNameReadsBack(number: string, name: string, retired: bool)
+    requires IsRuleNumber(number)
+    requires |name| > 0 && !F.JsSpace(name[0]) && !F.JsSpace(name[|name| - 1])
+    ensures NumberThenName(number + " " + name, retired) == RuleHeading(number, name, retired)
+  {
+    var text := number + " " + name;
+    forall k | 0 <= k < |number| ensures F.DigitCode(text[k] as int)
+    {
+      assert text[k] == number[k];
+      if k == 0 { assert 49 <= number[0] as int <= 57; }
+    }
+    assert text[|number|] == ' ';
+    Scans.ScanEndIs(text, 0, |number|, F.DigitCode);
+    assert text[..|number|] == number;
+    var spaced := " " + name;
+    assert text[|number|..] == spaced;
+    assert spaced[1] == name[0] && spaced[|name|] == name[|name| - 1];
+    Scan2.TrimOf(spaced, 1, 1 + |name|);
+    assert spaced[1..1 + |name|] == name;
+  }
+
+  // The mark is in the name or nowhere: it cannot begin inside the number.
+  lemma ANumberIsNoMark(number: string, name: string)
+    requires IsRuleNumber(number) && U.EndsWith(number + " " + name, RetiredMark)
+    ensures U.EndsWith(" " + name, RetiredMark)
+  {
+    var text := number + " " + name;
+    var at := |text| - |RetiredMark|;
+    assert text[at..] == RetiredMark;
+    if at < |number| {
+      assert text[at] == RetiredMark[0] == ' ' && text[at] == number[at];
+      assert false;
+    }
+    assert (" " + name)[at - |number|..] == text[at..];
+  }
+
+  // The old form, with a dot, is refused and not read as text.
+  lemma ADotIsRefused(id: string, rest: string)
+    ensures HeadingOf("### " + id + "." + rest, id) == BadHeading
+  {
+    var line := "### " + id + "." + rest;
+    assert line[0] == '#' && line[1] == '#' && line[2] == '#' && line[3] == ' ';
+    Scans.ScanEndIs(line, 0, 3, HashCode);
+    assert line[3..3 + |" " + id|] == " " + id;
+    assert line[4 + |id|] == '.';
+  }
+
+  // The lines that say something about a rule: `- **<label>:** <value>`. A bold label that is none
+  // of these is `BadPart`, so a misspelt one is never passed over.
+  const Labels: seq<string> :=
+    ["Applies to", "Reason", "Proof", "Proof, not built yet", "Review", "Broken case"]
+
+  datatype Part = NoPart | BadPart | RulePart(title: string, value: string)
+
+  function PartOf(line: string): Part
+  {
+    var end := if U.StartsWithAt(line, "- **", 0) then U.IndexOfFrom(line, ":**", 4) else -1;
+    if end < 0 then NoPart
+    else if line[4..end] in Labels then RulePart(line[4..end], U.Trim(line[end + 3..]))
+    else BadPart
+  }
+
+  lemma APartReadsBack(title: string, value: string)
+    requires title in Labels
+    ensures PartOf("- **" + title + ":** " + value) == RulePart(title, U.Trim(" " + value))
+  {
+    var line := "- **" + title + ":** " + value;
+    assert line[0..4] == "- **";
+    var end := 4 + |title|;
+    assert line[end..end + 3] == ":**";
+    assert line[4..end] == title && line[end + 3..] == " " + value;
+    forall k | 0 <= k < |title| ensures title[k] != ':' {}
+    forall k | 4 <= k < end ensures !U.StartsWithAt(line, ":**", k)
+    {
+      assert line[k] == title[k - 4];
+      assert U.StartsWithAt(line, ":**", k) ==> line[k..k + 3][0] == line[k];
+    }
+    Segments.IndexOfFromIsFirst(line, ":**", 4, end);
+  }
+
+  // ---------------------------------------------------------------- against an earlier copy
+
+  // R14's `changed`: the text under the front matter, the JSON file, or what the spec depends on.
+  predicate Changed(sameText: bool, sameJson: bool, sameDependencies: bool)
+  {
+    !(sameText && sameJson && sameDependencies)
+  }
+
+  // R15's `onlyVersionsChanged`: at most the versions of the specs it depends on, so an earlier
+  // copy that was no more than a draft is never approved by a tool.
+  predicate OnlyVersionsChanged(beforeStatus: string, sameText: bool, sameJson: bool, sameIds: bool)
+  {
+    beforeStatus == "approved" && sameText && sameJson && sameIds
+  }
+
+  // A tool's approval of a spec whose dependencies moved still needs a new version.
+  lemma AToolsApprovalNeedsANewVersion(was: string, now: string)
+    ensures OnlyVersionsChanged("approved", true, true, true)
+    ensures R14(Changed(true, true, false), was, now) <==> was != now
+  {
+  }
+
+  lemma AToolNeverApprovesADraftOrANewText(before: string, sameText: bool, sameJson: bool, sameIds: bool)
+    ensures R15("approved", "tool", OnlyVersionsChanged(before, sameText, sameJson, sameIds))
+            <==> before == "approved" && sameText && sameJson && sameIds
+  {
+  }
+
+  // ---------------------------------------------------------------- the same rule twice
+
+  // Two rules with the same words and numbers, whatever their case and punctuation. It cannot see
+  // two rules that mean the same in different words.
+  predicate SameRule(a: string, b: string) { Texts.HyphenSlug(a) == Texts.HyphenSlug(b) }
+
+  // Copies are the same rule, and being the same carries across a group.
+  lemma SameRuleGroups(a: string, b: string, c: string)
+    ensures SameRule(a, a)
+    ensures SameRule(a, b) && SameRule(b, c) ==> SameRule(a, c)
+  {
+  }
+
+  // ---------------------------------------------------------------- code with a spec
+
+  // A line that names a rule: its id, not the start of a longer number.
+  predicate CitesRule(line: string, id: string)
+  {
+    exists k :: 0 <= k < |line| && U.StartsWithAt(line, id, k) &&
+                (k + |id| < |line| ==> !F.DigitCode(line[k + |id|] as int))
+  }
+
+  lemma ALongerNumberIsAnotherRule()
+    ensures CitesRule("SPD-1-1", "SPD-1-1") && !CitesRule("SPD-1-12", "SPD-1-1")
+  {
+    assert U.StartsWithAt("SPD-1-1", "SPD-1-1", 0);
+    var line, id := "SPD-1-12", "SPD-1-1";
+    assert |line| == 8 && |id| == 7;
+    forall k | 0 <= k < |line| && U.StartsWithAt(line, id, k)
+      ensures k + |id| < |line| && F.DigitCode(line[k + |id|] as int)
+    {
+      assert line[k..k + |id|][0] == line[k] && id[0] == 'S';
+      assert k == 0;
+    }
+  }
+
+  // ---------------------------------------------------------------- the proof of each rule
+
+  lemma R2Steps()
+    ensures R2("SPD-1", "SPD-1.md")
+  {
+    Scans.ScanEndIs("SPD-1", 0, 3, PrefixCode);
+    assert "SPD-1"[4..] == "1";
+  }
+
+  lemma R5Steps()
+    ensures R5("1985-04-12T23:20:50.52Z") && !R5("1985-04-12 23:20:50Z")
+  {
+    T.Example1("1985-04-12T23:20:50.52Z");
+    T.TheReaderRefuses("19x5-04-12T23:20:50Z", "1985-04-12 23:20:50Z", "1985-04-12T23:20:50.Z",
+                       "1985-04-12T23:20:50+0800", "2023-02-29T00:00:00Z");
+  }
+
+  lemma R3Steps()
+    ensures R3("2026.12.1")
+  {
+    assert !F.JsSpace("2026.12.1"[0]);
+  }
+
+  lemma R7Steps()
+    ensures !R7([1, 2, 1]) && !R7([0])
+  {
+    assert [1, 2, 1][0] == [1, 2, 1][2];
+    assert [0][0] == 0;
+  }
+
+  lemma R8Steps()
+    ensures !R8([1, 2], [1], [1, 2], []) && !R8([1, 2], [], [1], [])
+  {
+    assert [1][0] == 1;
+    assert [1, 2][1] == 2;
+  }
+
+  lemma R11Steps()
+    ensures !R11(["examples", "bugs", "excuses"], ["SPD-1-99"], ["SPD-1-3", "SPD-1-4"])
+  {
+    assert ["SPD-1-99"][0] == "SPD-1-99";
+  }
+
+  lemma R12Steps()
+    ensures !R12("approved", ["approved", "draft"]) && !R12("approved", ["retired"])
+  {
+    assert ["approved", "draft"][1] == "draft";
+    assert ["retired"][0] == "retired";
+  }
+
+  lemma R21Steps()
+    ensures !R21(["SPD-1", "SPD-2"], ["SPD-1"])
+  {
+    assert ["SPD-1", "SPD-2"][1] == "SPD-2";
+  }
+
+  lemma R22Steps()
+    ensures !R22(["SPD-1-15"]) && !R22(["SPD-1-19"]) && !R22(["SPD-1-21"]) && !R22(["SPD-1-22"])
+  {
+    assert ["SPD-1-15"][0] == NeverExcused[0] && ["SPD-1-19"][0] == NeverExcused[1];
+    assert ["SPD-1-21"][0] == NeverExcused[2] && ["SPD-1-22"][0] == NeverExcused[3];
+  }
+
+  lemma R16Steps()
+    ensures R16(["The vendor's file has no version."]) && !R16([" "])
+  {
+    assert !F.JsSpace("The vendor's file has no version."[0]);
+    assert [" "][0] == " ";
+  }
+
+  lemma R9Steps()
+    ensures R9("It MUST run.") && !R9("It runs.")
+  {
+    var s := "It MUST run.";
+    assert B.RunEnd(s, 0) == 2 && B.RunEnd(s, 3) == 7 && B.RunEnd(s, 8) == 11;
+    assert s[0..2] == "It" && s[3..7] == "MUST" && s[8..11] == "run";
+    assert B.WordsFrom(s, 12) == [] && B.WordsFrom(s, 11) == [];
+    assert B.WordsFrom(s, 8) == ["run"] && B.WordsFrom(s, 7) == ["run"];
+    assert B.WordsFrom(s, 3) == ["MUST", "run"] && B.WordsFrom(s, 2) == ["MUST", "run"];
+    assert B.WordsFrom(s, 0) == ["It", "MUST", "run"];
+    assert ["It", "MUST", "run"][1..] == ["MUST", "run"] && ["MUST", "run"][1..] == ["run"];
+    assert B.KeywordsIn(["run"]) == [];
+    assert B.KeywordsIn(["MUST", "run"]) == [B.Must];
+    var t := "It runs.";
+    assert B.RunEnd(t, 0) == 2 && B.RunEnd(t, 3) == 7;
+    assert t[0..2] == "It" && t[3..7] == "runs";
+    assert B.WordsFrom(t, 8) == [] && B.WordsFrom(t, 7) == [];
+    assert B.WordsFrom(t, 3) == ["runs"] && B.WordsFrom(t, 2) == ["runs"];
+    assert B.WordsFrom(t, 0) == ["It", "runs"];
+    assert ["It", "runs"][1..] == ["runs"];
+    assert B.KeywordsIn(["runs"]) == [];
+  }
+
+  lemma R23Steps()
+    ensures R23("A spec has a version") && !R23("")
+  {
+    assert !F.JsSpace("A spec has a version"[0]);
+  }
+
+  lemma R24Steps()
+    ensures R24("A refund is a record of its own.") && !R24("")
+  {
+    assert !F.JsSpace("A refund is a record of its own."[0]);
+  }
+
+  lemma R25Steps()
+    ensures R25("Every order, paid or not.") && !R25("")
+  {
+    assert !F.JsSpace("Every order, paid or not."[0]);
+  }
+
+  lemma R27Steps()
+    ensures R27("", "", "Read the wording.") && R27("Every total.", "", "Nothing.")
+    ensures !R27("", "", "")
+  {
+    assert !F.JsSpace("Read the wording."[0]) && !F.JsSpace("Nothing."[0]);
+  }
+
+  lemma R28Steps()
+    ensures R28("Every total.", "", "Nothing.") && R28("", "", "Read the wording.")
+    ensures !R28("Every total.", "", "") && !R28("", "Every total.", "")
+  {
+    assert !F.JsSpace("Every total."[0]) && !F.JsSpace("Nothing."[0]);
+  }
+
+  lemma R30Steps()
+    ensures R30(["ABC-1", "ABC-2", "ABC-3"], [["ABC-2", "ABC-3"], ["ABC-3"], []])
+    ensures R30(["ABC-1"], [["SPD-1"]])
+    ensures !R30(["ABC-1", "ABC-2"], [["ABC-2"], ["ABC-1"]])
+    ensures !R30(["ABC-1", "ABC-2", "ABC-3"], [["ABC-2"], ["ABC-3"], ["ABC-1"]])
+    ensures !R30(["ABC-1"], [["ABC-1"]])
+  {
+    AChainIsNoCircle();
+    ASpecNotGivenIsNotFollowed();
+    ACircleOfTwo();
+    ACircleOfThree();
+    ACircleOfOne();
+  }
+
+  lemma ACircleOfTwo()
+    ensures !R30(["ABC-1", "ABC-2"], [["ABC-2"], ["ABC-1"]])
+  {
+    var on := [["ABC-2"], ["ABC-1"]];
+    reveal StaysIn();
+    assert on[0][0] == "ABC-2" && on[1][0] == "ABC-1";
+    ThisIsACircle(["ABC-1", "ABC-2"], on, {"ABC-1", "ABC-2"});
+  }
+
+  lemma ACircleOfThree()
+    ensures !R30(["ABC-1", "ABC-2", "ABC-3"], [["ABC-2"], ["ABC-3"], ["ABC-1"]])
+  {
+    var on := [["ABC-2"], ["ABC-3"], ["ABC-1"]];
+    reveal StaysIn();
+    assert on[0][0] == "ABC-2" && on[1][0] == "ABC-3" && on[2][0] == "ABC-1";
+    ThisIsACircle(["ABC-1", "ABC-2", "ABC-3"], on, {"ABC-1", "ABC-2", "ABC-3"});
+  }
+
+  lemma ACircleOfOne()
+    ensures !R30(["ABC-1"], [["ABC-1"]])
+  {
+    var on := [["ABC-1"]];
+    reveal StaysIn();
+    assert on[0][0] == "ABC-1";
+    ThisIsACircle(["ABC-1"], on, {"ABC-1"});
+  }
+
+  lemma ThisIsACircle(ids: seq<string>, dependsOn: seq<seq<string>>, group: set<string>)
+    requires Circle(ids, dependsOn, group)
+    ensures !R30(ids, dependsOn)
+  {
+    R30FindsEveryCircle(ids, dependsOn);
+  }
+
+  // A list where each spec depends only on later ones has no circle.
+  lemma AChainIsNoCircle()
+    ensures R30(["ABC-1", "ABC-2", "ABC-3"], [["ABC-2", "ABC-3"], ["ABC-3"], []])
+  {
+    var ids, on := ["ABC-1", "ABC-2", "ABC-3"], [["ABC-2", "ABC-3"], ["ABC-3"], []];
+    if group :| Circle(ids, on, group) {
+      reveal StaysIn();
+      assert ids[2] !in group by { if ids[2] in group { var d :| d in on[2] && d in group; } }
+      assert ids[1] !in group by { if ids[1] in group { var d :| d in on[1] && d in group; } }
+      assert ids[0] !in group by { if ids[0] in group { var d :| d in on[0] && d in group; } }
+      var m :| m in group;
+      assert m in ids;
+    }
+    R30FindsEveryCircle(ids, on);
+  }
+
+  lemma ASpecNotGivenIsNotFollowed()
+    ensures R30(["ABC-1"], [["SPD-1"]])
+  {
+    var ids, on := ["ABC-1"], [["SPD-1"]];
+    if group :| Circle(ids, on, group) {
+      reveal StaysIn();
+      var m :| m in group;
+      assert m == ids[0];
+      var d :| d in on[0] && d in group;
+      assert d == "SPD-1" && d in ids;
+      assert "SPD-1"[0] != "ABC-1"[0];
+    }
+    R30FindsEveryCircle(ids, on);
+  }
+
+  lemma R31Steps()
+    ensures R31("fixed", false) && R31("excused", true) && R31("issue #12", false)
+    ensures !R31("excused", false) && !R31("later", false) && !R31("issue ", false)
+  {
+    assert "issue #12"[..6] == IssueWord && "issue #12"[6..] == "#12";
+    assert !F.JsSpace("#12"[0]);
+    assert "later"[0] != IssueWord[0];
+    assert "excused"[0] != IssueWord[0];
+    assert "issue "[6..] == "";
+  }
+
+  lemma R33Steps()
+    ensures !R33(["| ABC-1 | draft |"], ["| ABC-1 | approved |"]) && !R33([], ["| ABC-1 | draft |"])
+  {
+    assert ["| ABC-1 | draft |"][0][10] != ["| ABC-1 | approved |"][0][10];
+  }
+
+  // Retiring any set of rules keeps every number, so it conforms to R8; and a rule kept with its
+  // examples conforms as well.
+  lemma R17EveryChoice()
+    ensures forall numbers: seq<int>, retired: seq<int> :: R8(numbers, [], numbers, retired)
+    ensures R17(true, 0, 0) && R17(false, 1, 1)
+  {
+  }
+}

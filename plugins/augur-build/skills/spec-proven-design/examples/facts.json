@@ -1,0 +1,16 @@
+{
+  "CMD-1-1": [
+    {
+      "where": "commands/ship.md",
+      "facts": { "command": "Runs a git action.", "skill": "Ships the project's code." }
+    },
+    {
+      "where": "commands/docs.md",
+      "facts": { "command": "Answers from the docs.", "skill": "Answers from the docs." }
+    }
+  ],
+  "CMD-1-2": [
+    { "where": "commands/ship.md", "facts": { "hint": "[status]" } },
+    { "where": "commands/docs.md", "facts": { "hint": "[find | help]" } }
+  ]
+}

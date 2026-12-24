@@ -369,7 +369,6 @@ module Worktrees {
 
   // A marker that is the id with a newline or a space is not this session's.
   lemma MarkerComparedExactly(sessionId: string)
-    requires sessionId != ""
     ensures !SessionPicks(sessionId, sessionId + "\n", false)
     ensures !SessionPicks(sessionId, " " + sessionId, false)
   {

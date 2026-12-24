@@ -52,7 +52,8 @@ export default [
     rules: { "@typescript-eslint/no-deprecated": "warn" },
   },
   {
-    // Claude Code's generated mod API types are not ours to lint
-    ignores: ["node_modules/", ".lemmascript/", "plugins/*/.claude-plugin/types/"],
+    // Not ours to lint: Claude Code's generated mod API types, and the `.cjs` Dafny generates with
+    // the library it needs
+    ignores: ["node_modules/", ".lemmascript/", "plugins/*/.claude-plugin/types/", "**/*.cjs"],
   },
 ];

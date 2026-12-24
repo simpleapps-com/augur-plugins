@@ -1,0 +1,17 @@
+{
+  "examples": {
+    "CMD-1-1": {
+      "good": [],
+      "broken": [{ "command": "ships the project's code.", "skill": "Ships the project's code." }]
+    }
+  },
+  "bugs": {
+    "CMD-1-1": [
+      {
+        "found": "Commands had short descriptions of their own, and Claude stopped picking the skills.",
+        "settled": "fixed"
+      }
+    ]
+  },
+  "excuses": {}
+}

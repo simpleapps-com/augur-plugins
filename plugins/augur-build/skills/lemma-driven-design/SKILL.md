@@ -19,7 +19,7 @@ Key words MUST, SHOULD, MAY per RFC 2119.
 
 | Piece | What it is |
 |-------|------------|
-| **Model** | Hand-written: what each rule means, and lemmas for the properties that matter. Written before the code; nothing is generated from it |
+| **Model** | Hand-written: what each rule means, and lemmas for the properties that matter. Written before the code. The code here is written by hand and linked to it; code generated from a model is the `spec-proven-design` skill's way |
 | **Proved code** | The shipped code itself, each decision a small pure function with its spec (`requires`, `ensures`) beside it |
 | **Link** | One lemma per proved function, proving its real body equal to the model, not merely consistent with its spec |
 | **Tests** | Pin each rule to the runtime against an oracle (the regex or built-in it replaced), at 100% coverage |
@@ -27,6 +27,8 @@ Key words MUST, SHOULD, MAY per RFC 2119.
 The model is built on [augur-formal](https://www.npmjs.com/package/@simpleapps-com/augur-formal), a proved Dafny library of general helpers and public standards: a model uses its definitions and lemmas, and states only its own rules. Read [references/augur-formal.md](references/augur-formal.md) before writing or changing a model, setting up a repo, or upgrading the package.
 
 How to organise and write the model (layers, one definition per fact, bugs as lemmas, complete specs): [references/writing-the-model.md](references/writing-the-model.md).
+
+**Which skill.** Use this one to prove a piece of code right for every input. Use `spec-proven-design` when the start is a rule stated in plain English, one that outlives any single piece of code, or that an existing system, config or data set may already break: it numbers the rules, proves them, and generates a checker from them. A spec's model can be the model here, so code that must follow the spec is linked to it.
 
 The `code` skill's `/code model` applies this to a piece of work: it writes the model and lemmas from a WIP, issue, spec or the session, maps each acceptance criterion to a lemma, and checks the model verifies, before any code.
 

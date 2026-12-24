@@ -17,9 +17,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='**/*.test.ts' 'scripts/**/*.test.ts' 'tests/**/*.test.ts'",
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='**/*.cjs' 'scripts/**/*.test.ts' 'tests/**/*.test.ts'",
     "knip": "knip",
-    "proofs": "lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-verify",
+    "specs": "node plugins/augur-build/skills/spec-proven-design/scripts/spec-proven.ts generate plugins/augur-build/skills/spec-proven-design/specs/SPD-1.md --model models/Spd1.dfy --examples models/Spd1Examples.dfy --js plugins/augur-build/skills/spec-proven-design/scripts/spd1.cjs",
+    "specs:check": "node plugins/augur-build/skills/spec-proven-design/scripts/spec-proven.ts check plugins/augur-build/skills/spec-proven-design/specs/SPD-1.md",
+    "proofs": "pnpm run specs --check && pnpm run specs:check --since origin/main && lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-layers --check && augur-formal-verify",
     "proofs:model": "augur-formal-verify models/*.dfy",
     "proofs:z3": "augur-formal-z3",
     "prepare": "lefthook install",
@@ -32,8 +34,13 @@
       "plugins/*/scripts/work.ts",
       "plugins/*/skills/*/scripts/cleanup-plan.ts",
       "plugins/*/skills/*/scripts/openapi-op.ts",
+      "plugins/*/skills/*/scripts/spec-proven.ts",
+      "plugins/*/skills/*/scripts/*.cjs",
       "plugins/*/hooks/register.tsx",
       "plugins/*/tests/*.test.ts"
+    ],
+    "ignoreBinaries": [
+      "dafny"
     ],
     "ignoreDependencies": [
       "claude-code"
@@ -46,14 +53,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@simpleapps-com/augur-config": "^2026.11.9",
-    "@simpleapps-com/augur-formal": "^2026.12.24",
+    "@simpleapps-com/augur-config": "^2026.12.4",
+    "@simpleapps-com/augur-formal": "^2026.12.25",
     "@types/node": "^24.19.2",
     "eslint": "^10.15.0",
     "globals": "^17.13.0",
     "knip": "^6.41.0",
     "lefthook": "^2.1.4",
-    "lemmascript": "0.6.11",
+    "lemmascript": "0.6.24",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3"
   }

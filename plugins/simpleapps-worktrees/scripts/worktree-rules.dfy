@@ -320,6 +320,13 @@ by method {
   return j;
 }
 
+lemma wtRunEnd_ensures(s: string, i: nat, ok: (int) -> bool)
+  requires (i <= |s|)
+  ensures (i <= wtRunEnd(s, i, ok))
+  ensures (wtRunEnd(s, i, ok) <= |s|)
+{
+}
+
 function wtListEnd_fun_spec<T>(xs: seq<T>, i: nat, ok: (T) -> bool): int
   requires (i <= |xs|)
   ensures i <= wtListEnd_fun_spec(xs, i, ok) <= |xs|
@@ -346,6 +353,13 @@ by method {
     j := (j + 1);
   }
   return j;
+}
+
+lemma wtListEnd_ensures<T>(xs: seq<T>, i: nat, ok: (T) -> bool)
+  requires (i <= |xs|)
+  ensures (i <= wtListEnd(xs, i, ok))
+  ensures (wtListEnd(xs, i, ok) <= |xs|)
+{
 }
 
 function dotPairFrom_fun_spec(s: string, i: nat): bool

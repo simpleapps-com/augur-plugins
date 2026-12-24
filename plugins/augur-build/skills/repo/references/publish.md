@@ -35,8 +35,8 @@ Each failure stops the run before any write.
    - last release: `git -C <repo> log -1 --format=%H --grep="^chore(release)" -- <unit>` (quote the pattern); with `repo-release: tag`, the newest tag (`git -C <repo> tag -l --sort=-creatordate`) instead;
    - changes: `git -C <repo> log --oneline <last release>..origin/<default> -- <unit>`. With no earlier release (a new unit), every commit touching it: `git -C <repo> log --oneline origin/<default> -- <unit>`. None: skip the unit. Every unit skipped: nothing to release; stop.
 5. **Version** (not for `script:<name>`). Read the current version from the unit's `repo-version-file` and compute the next. MUST NOT ask the user.
-   - `calver`: year, month and `seq` for today; `seq` is 1 for the first release this month, else one more than the current. Pad a one-digit month only if the repo already does: look for a release version with a one-digit month in the earlier `chore(release)` subjects and tags (`git -C <repo> log --oneline --grep="^chore(release)"`, `git -C <repo> tag -l`). `2026.03.2` means pad, `2026.3.2` means not; months 10 to 12 say nothing. No evidence: do not pad.
-   - `semver`: from the commit types since the last release: a breaking change bumps major, any `feat` minor, else patch.
+   - `calver` (`YYYY.M.seq`): compare the parts as numbers, never as text. Today's month is the current version's: `seq` is one more. A later month, or no release yet: today's year and month, `seq` 1. Today's month is before the current version's: there is no next version, as any would sort below the last release; stop, and say the clock or the current version is wrong. MUST NOT pad the month (`2026.3.2`, never `2026.03.2`), even when the repo does today: its next release drops the zero (`2026.03.2` → `2026.3.3`), and the report says so.
+   - `semver` ([Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)): raise one part, the highest any change since the last release asks for, and reset the parts after it to 0. A breaking change (`!` or a `BREAKING CHANGE` footer) raises the major; a `feat`, or a public feature marked deprecated under any commit type, the minor; anything else the patch. Read the whole messages (`git -C <repo> log --format=%B` with the range and unit above): a subject alone can hide a footer or a deprecation. Under `0.y.z` the specification allows any change, so here a breaking change raises the minor; moving to `1.0.0` is the project's decision: only when the user asks for it.
 6. **Summary.** Show it, then carry on without waiting:
    ```
    Release: pr, scope plugins/*
@@ -74,7 +74,7 @@ Run [cleanup.md](cleanup.md).
 
 Detect, then ask about what the repo cannot show. MUST NOT guess the release mechanism.
 
-- **Version and scheme:** `VERSION`, a `package.json` / `composer.json` `version`, plugin manifests; tags (`git -C <repo> tag -l --sort=-creatordate`) and earlier `chore(release)` commits show the scheme and padding. One version per folder (a marketplace of plugins): `repo-release-scope`.
+- **Version and scheme:** `VERSION`, a `package.json` / `composer.json` `version`, plugin manifests; tags (`git -C <repo> tag -l --sort=-creatordate`) and earlier `chore(release)` commits show the scheme. One version per folder (a marketplace of plugins): `repo-release-scope`.
 - **Mechanism:** a workflow on `push: tags` or `release` → `tag`; branch protection on `<default>` → `pr`; a `release` or `publish` script that does it all → `script:<name>`.
 - **Ask:** "What does a release do: a tag, a GitHub release, a package publish, a merged version bump?"
 

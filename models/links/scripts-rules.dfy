@@ -8,7 +8,8 @@ include "../Marketplace.dfy"
 import FormalUtils = AugurFormal.Utils
 import FormalCode = AugurFormal.CodeScans
 import FormalWords = AugurFormal.WordScan
-import FormalValues = AugurFormal.Values
+import FormalCalVer = AugurFormal.CalVer
+import FormalIds = AugurFormal.UtilsIdText
 import FormalDigits = AugurFormal.Digits
 import FormalF = AugurFormal.Foundation
 import FormalScanInstances = AugurFormal.UtilsScanInstances
@@ -506,12 +507,12 @@ lemma ScanEndMatchesModel(s: string, i: nat, ok: int -> bool)
 }
 
 // ---------------------------------------------------------------- CalVer
-// The model is augur-formal's `Values`, which reads digits as characters; the code reads codes,
+// The model is augur-formal's `CalVer`, which reads digits as characters; the code reads codes,
 // and `Digits.AllDigitsByCode` says the two agree.
 
 lemma YearPartMatchesModel(s: string)
   requires |s| >= 8
-  ensures yearPart(s) <==> (FormalValues.YearText(s[..4]) && s[4] == '.')
+  ensures yearPart(s) <==> (FormalCalVer.YearText(s[..4]) && s[4] == '.')
 {
   ScanEndMatchesModel(s, 1, isDigitCode);
   AugurFormal.Scans.ScanReaches(s, 1, 4, isDigitCode);
@@ -520,33 +521,33 @@ lemma YearPartMatchesModel(s: string)
 
 lemma SeqFromMatchesModel(s: string, a: nat)
   requires a < |s|
-  ensures seqFrom(s, a) <==> FormalValues.SeqText(s[a..])
+  ensures seqFrom(s, a) <==> FormalIds.IdText(s[a..])
 {
   ScanEndMatchesModel(s, a + 1, isDigitCode);
   AugurFormal.Scans.ScanReaches(s, a + 1, |s|, isDigitCode);
   var q := s[a..];
   FormalDigits.AllDigitsByCode(q);
-  if FormalValues.SeqText(q) {
+  if FormalIds.IdText(q) {
     forall k | a + 1 <= k < |s| ensures isDigitCode(s[k] as int) { assert s[k] == q[k - a]; }
   }
 }
 
 lemma ShortMonthMatchesModel(s: string)
   requires |s| >= 8
-  ensures shortMonth(s) <==> (s[6] == '.' && FormalValues.MonthText(s[5..6]) && FormalValues.SeqText(s[7..]))
+  ensures shortMonth(s) <==> (s[6] == '.' && FormalCalVer.MonthText(s[5..6]) && FormalIds.IdText(s[7..]))
 {
   SeqFromMatchesModel(s, 7);
 }
 
 lemma LongMonthMatchesModel(s: string)
   requires |s| >= 8
-  ensures longMonth(s) <==> (|s| >= 9 && s[7] == '.' && FormalValues.MonthText(s[5..7]) && FormalValues.SeqText(s[8..]))
+  ensures longMonth(s) <==> (|s| >= 9 && s[7] == '.' && FormalCalVer.MonthText(s[5..7]) && FormalIds.IdText(s[8..]))
 {
   if |s| >= 9 { SeqFromMatchesModel(s, 8); }
 }
 
 lemma IsCalVerMatchesModel(s: string)
-  ensures isCalVer(s) == FormalValues.IsCalVer(s)
+  ensures isCalVer(s) == FormalCalVer.IsCalVer(s)
 {
   if |s| >= 8 {
     YearPartMatchesModel(s);
