@@ -451,4 +451,20 @@ module SPD1Examples {
   lemma R34Broken5()
     ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := [""], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
   { M.R34Steps(); }
+
+  lemma R35Good1()
+    ensures M.R35(file := "ABC-1.md", sameId := ["ABC-1.md"])
+  { M.R35Steps(); }
+
+  lemma R35Good2()
+    ensures M.R35(file := "ABC-1.md", sameId := [])
+  { M.R35Steps(); }
+
+  lemma R35Broken1()
+    ensures !M.R35(file := "ABC-1.md", sameId := ["ABC-1.md", "../drafts/ABC-1-new.md"])
+  { M.R35Steps(); }
+
+  lemma R35Broken2()
+    ensures !M.R35(file := "ABC-1.md", sameId := ["../drafts/ABC-1.md"])
+  { M.R35Steps(); }
 }

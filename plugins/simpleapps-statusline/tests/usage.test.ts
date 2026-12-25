@@ -146,6 +146,8 @@ test("the 5-hour and weekly limits are coloured against their pace; others by ho
   expect(limitColor({ kind: "seven_day", percent: 14, resetsAt: "nonsense" }, NOW)).toBeUndefined();
   expect(limitColor({ kind: "seven_day", percent: 80 }, NOW)).toBe("yellow");
   expect(limitColor({ kind: "seven_day" }, NOW)).toBeUndefined();
+  // Whole milliseconds, whatever fraction the reset came with
+  expect(resetMs("1000.0005")).toBe(1_000_000);
   expect([resetMs(undefined), resetMs("nonsense"), resetMs("1000")]).toEqual([
     undefined,
     undefined,

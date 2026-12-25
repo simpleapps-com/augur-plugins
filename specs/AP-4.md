@@ -1,7 +1,7 @@
 ---
 id: AP-4
-version: 2026.12.3
-updated_at: 2026-12-24T23:24:48Z
+version: 2026.12.4
+updated_at: 2026-12-25T03:50:40Z
 status: approved
 approved_by: person
 depends_on: AP-3@2026.12.2
@@ -224,7 +224,7 @@ A `SKILL.md` MUST NOT hold a tool name that starts with `mcp__`.
 A `SKILL.md` MUST have the shared block `help`.
 
 - **Applies to:** every skill.
-- **Reason:** a user who types `help` after any skill's name gets a short answer that changes nothing. The owner decided that it is every skill, 2026-11-25.
+- **Reason:** a user who types `help` after any skill's name gets a short answer that changes nothing.
 - **Proof:** a shared block of that name is there. AP-4-13 holds its text to the others'.
 - **Review:** the answer a skill gives, in a new session.
 
@@ -344,7 +344,7 @@ A command's body MUST name its own skill, no other, and pass on `$ARGUMENTS`.
 A skill that can change live data MUST have Claude show the exact change and wait for a yes.
 
 - **Applies to:** every skill that writes to a site's data, a client's records or an account. A subcommand the user typed is the yes for the writes its skill lists under it, and for no others; to ask again for those is a fault. Two kinds of write always take a draft and then a yes to that draft, even when the user asked for them: one in the project tool that the team shares with its clients, and one that a skill says needs its own yes.
-- **Reason:** such a change is seen at once by the people who use the data, and some can't be undone. A second question about what the user has just asked for only slows them down. The owner decided, 2026-12-24, that a typed command is the approval, and that a post in the project tool takes two steps.
+- **Reason:** such a change is seen at once by the people who use the data, and some can't be undone. A second question about what the user has just asked for only slows them down. A typed command is the approval, and a post in the project tool takes two steps.
 - **Review:** every write the skill can lead to, what it shows first, and that it does not ask twice.
 
 ```json
@@ -376,7 +376,7 @@ What chat is given: [add scripts](https://claude.com/docs/skills/how-to.md#add-s
 A fact in a skill that comes from outside this repo MUST link the page that states it, or say who saw or measured it.
 
 - **Applies to:** a vendor's behaviour, a limit, a standard and any advice, in every file of a skill.
-- **Reason:** a reader can check it, and a later reader can see that it changed. The owner decided, 2026-11-25, that advice and facts in the skills are backed by links.
+- **Reason:** a reader can check it, and a later reader can see that it changed.
 - **Review:** each such fact against its page, worded no stronger than the page.
 
 ```json

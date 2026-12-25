@@ -21,7 +21,7 @@
     "knip": "knip",
     "specs": "node scripts/specs.ts generate",
     "specs:check": "node scripts/specs.ts check",
-    "proofs": "pnpm run specs --check && pnpm run specs:check --since origin/main && lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-layers --check && augur-formal-verify",
+    "proofs": "pnpm run specs --check && pnpm run specs:check --since origin/main && lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-layers --check && augur-formal-coverage && augur-formal-verify && augur-formal-verify --analyze-proofs",
     "proofs:model": "augur-formal-verify models/*.dfy",
     "proofs:z3": "augur-formal-z3",
     "prepare": "lefthook install",
@@ -55,7 +55,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@simpleapps-com/augur-config": "^2026.12.4",
-    "@simpleapps-com/augur-formal": "^2026.12.25",
+    "@simpleapps-com/augur-formal": "^2026.12.27",
     "@types/node": "^24.19.2",
     "eslint": "^10.15.0",
     "globals": "^17.13.0",

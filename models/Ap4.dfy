@@ -162,15 +162,14 @@ module AP4 {
     forall k | 0 <= k <= |name|
       ensures !U.StartsWithAt(name, "claude", k) && !U.StartsWithAt(name, "anthropic", k)
     {
-      if U.StartsWithAt(name, "claude", k) {
+      if k + 6 <= |name| {
         var here := name[k..k + 6];
-        assert here == "claude";
         assert here[0] == name[k] && here[1] == name[k + 1];
+        assert "claude"[0] == 'c' && "claude"[1] == 'l';
       }
-      if U.StartsWithAt(name, "anthropic", k) {
+      if k + 9 <= |name| {
         var here := name[k..k + 9];
-        assert here == "anthropic";
-        assert here[0] == name[k];
+        assert here[0] == name[k] && "anthropic"[0] == 'a';
       }
     }
   }
@@ -248,15 +247,15 @@ module AP4 {
     forall k | 0 <= k <= |hint|
       ensures !U.StartsWithAt(hint, " | help]", k) && !U.StartsWithAt(hint, "[help]", k)
     {
-      if U.StartsWithAt(hint, " | help]", k) {
+      if k + 8 <= |hint| {
         var here := hint[k..k + 8];
-        assert here == " | help]";
         assert here[6] == hint[k + 6] && here[7] == hint[k + 6 + 1];
+        assert " | help]"[6] == 'p' && " | help]"[7] == ']';
       }
-      if U.StartsWithAt(hint, "[help]", k) {
+      if k + 6 <= |hint| {
         var here := hint[k..k + 6];
-        assert here == "[help]";
         assert here[4] == hint[k + 4] && here[5] == hint[k + 4 + 1];
+        assert "[help]"[4] == 'p' && "[help]"[5] == ']';
       }
     }
   }

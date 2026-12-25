@@ -29,6 +29,7 @@ module AP6 {
 
   predicate R5(rules: seq<string>)
   {
+    "bash-simplicity" in rules &&
     "git-safety" in rules &&
     "lessons" in rules &&
     "no-memory" in rules &&
@@ -84,14 +85,14 @@ module AP6 {
   }
 
   lemma R5Steps()
-    ensures R5(["git-safety", "lessons", "no-memory", "project", "subagent-briefing",
-                "verify-before-asserting", "work-habits"])
+    ensures R5(["bash-simplicity", "git-safety", "lessons", "no-memory", "project",
+                "subagent-briefing", "verify-before-asserting", "work-habits"])
   {
-    var rules := ["git-safety", "lessons", "no-memory", "project", "subagent-briefing",
-                  "verify-before-asserting", "work-habits"];
-    assert rules[0] == "git-safety" && rules[1] == "lessons" && rules[2] == "no-memory";
-    assert rules[4] == "subagent-briefing" && rules[5] == "verify-before-asserting";
-    assert rules[6] == "work-habits";
+    var rules := ["bash-simplicity", "git-safety", "lessons", "no-memory", "project",
+                  "subagent-briefing", "verify-before-asserting", "work-habits"];
+    assert rules[0] == "bash-simplicity" && rules[1] == "git-safety" && rules[2] == "lessons";
+    assert rules[3] == "no-memory" && rules[5] == "subagent-briefing";
+    assert rules[6] == "verify-before-asserting" && rules[7] == "work-habits";
   }
 
   lemma R6Steps()

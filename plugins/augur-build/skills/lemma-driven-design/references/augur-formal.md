@@ -10,7 +10,7 @@ Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc211
 - [augur-formal first](#augur-formal-first)
 - [Set up](#set-up)
 - [Loading the library](#loading-the-library)
-- [The commands](#the-commands)
+- [The commands](#the-commands): the layers report, coverage's exceptions, the audit's marks
 - [What the gate checks](#what-the-gate-checks)
 - [When only the gate fails](#when-only-the-gate-fails)
 - [Upgrading](#upgrading)
@@ -48,7 +48,7 @@ Once per repo, for a TypeScript repo proved with LemmaScript (the README, "Comma
    }
    ```
 
-   `models` is the models folder from the root, `links` the links folder inside it, `scopes` the package scopes counted as your own code. `lemmascript.lists` is `root` for one `LemmaScript-files.txt` at the root, or `workspaces` for one per workspace; `linkNames` is `free` for any link name, or `workspace` for `<workspace>-<path under src>.dfy`. Add `"coverage": { "baseline": "proof-coverage.json" }` to measure coverage.
+   `models` is the models folder from the root, `links` the links folder inside it, `scopes` the package scopes counted as your own code. `lemmascript.lists` is `root` for one `LemmaScript-files.txt` at the root, or `workspaces` for one per workspace; `linkNames` is `free` for any link name, or `workspace` for `<workspace>-<path under src>.dfy`. Add `"coverage": { "baseline": "proof-coverage.json" }` to measure coverage, run `augur-formal-coverage --update` once to write the baseline, and add `augur-formal-coverage` to the `proofs` script ([Coverage's exceptions](#coverages-exceptions)).
 
 4. The scripts in `package.json`:
 
@@ -118,6 +118,22 @@ Read each finding before acting on it:
 - **Same bodies** over different record types (`r.id` on three datatypes) are not one function: Dafny cannot share one over unrelated datatypes, and a key function passed to a package lemma must be named. Seen in use (augur-plugins, 2026-12-21).
 - A **repeated value** in two unrelated rules stays two values when joining them would tie one rule to the other's changes.
 - A declaration that **fits a lower layer** is first checked against the installed package; one it does not have goes upstream.
+
+### Coverage's exceptions
+
+`augur-formal-coverage` also fails on a contract or a body proved in two folders, and on proved code whose Dafny holds a real number, since JavaScript rounds and the proof does not (the README, "Coverage's exceptions"; 2026.12.27 or later). For each one it reports:
+
+1. SHOULD fix it first: prove the shared function once in a package both import; replace a real with whole numbers (`ms - now < 86400000`, not `(ms - now) / 86400000 < 1`).
+2. Where it has to stay, MUST list it under `coverage` in `augur-formal.json` with a true reason: `keptContracts` and `keptBodies` for a repeat (a function copied whole needs an entry in both; the report prints each key, ready to copy), `realAllowed` for a real (`<file> <function>`). Good reasons: "each plugin is installed alone, with only its own folder"; "compares a percent and does no arithmetic".
+
+### The audit's marks
+
+`augur-formal-verify --analyze-proofs` counts a finding as intended, and does not fail on it, when its line is marked (the README, "The audit's two marks"):
+
+- **A `requires` a called function needs:** the analysis ignores what a called function requires. MUST take the clause out and run the gate first: when the gate passes, delete the clause; when it fails, put it back and end its line with `// needed: <what requires it>`.
+- **A real proof by contradiction:** `assert {:contradiction} …;`. MUST read the proof first: a lemma whose own `requires` contradict each other proves nothing, and is fixed, never marked. SHOULD then prove it directly, which needs no mark: state what is true of every case instead of assuming the bad one. Seen in use (augur-plugins, 2026-12-24): `if StartsWithAt(s, "claude", k) { … }` became `if k + 6 <= |s| { assert s[k..k + 6][0] == s[k]; … }`, and `if g :| Circle(g) { … }` became `forall g ensures !Circle(g) { … }`.
+
+A project SHOULD run the audit at the end of its `proofs` script once it passes: `… && augur-formal-verify && augur-formal-verify --analyze-proofs`. Its passes are cached like the gate's.
 
 ## What the gate checks
 

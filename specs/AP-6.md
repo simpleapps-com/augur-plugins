@@ -1,7 +1,7 @@
 ---
 id: AP-6
-version: 2026.12.1
-updated_at: 2026-12-24T23:24:48Z
+version: 2026.12.2
+updated_at: 2026-12-25T03:50:40Z
 status: approved
 approved_by: person
 depends_on:
@@ -85,17 +85,18 @@ A core in the rules MUST be the same as the `rules` skill's.
 
 ### AP-6-5 The needed rules are there
 
-The rules MUST have `git-safety`, `lessons`, `no-memory`, `subagent-briefing`, `verify-before-asserting` and `work-habits`.
+The rules MUST have `bash-simplicity`, `git-safety`, `lessons`, `no-memory`, `subagent-briefing`, `verify-before-asserting` and `work-habits`.
 
 - **Applies to:** the files of `.claude/rules/`, by name.
 - **Reason:** these are the ones that the `rules` skill gives to every project that is worked on in Claude Code.
-- **Proof:** the six are among the names.
+- **Proof:** the seven are among the names.
 - **Review:** the skill's rules that depend on the project, such as `workflow`.
 
 ```json
 {
   "good": {
     "rules": [
+      "bash-simplicity",
       "git-safety",
       "lessons",
       "no-memory",
@@ -106,7 +107,14 @@ The rules MUST have `git-safety`, `lessons`, `no-memory`, `subagent-briefing`, `
     ]
   },
   "broken": {
-    "rules": ["lessons", "no-memory", "subagent-briefing", "verify-before-asserting", "work-habits"]
+    "rules": [
+      "bash-simplicity",
+      "lessons",
+      "no-memory",
+      "subagent-briefing",
+      "verify-before-asserting",
+      "work-habits"
+    ]
   }
 }
 ```
@@ -260,7 +268,7 @@ The three numbers count the key words, the whys and the dates. The key words: [R
 A lesson MUST NOT tell its incident or quote a person.
 
 - **Applies to:** every lesson. The incident goes in the commit message, in plain words.
-- **Reason:** an agent takes one example for the only case, and a chat message is not written to be published. The owner decided both, 2026-12-24.
+- **Reason:** an agent takes one example for the only case, and a chat message is not written to be published.
 - **Review:** each new lesson.
 
 ```json
@@ -275,7 +283,7 @@ A lesson MUST NOT tell its incident or quote a person.
 A lesson MUST NOT stand in for a fix.
 
 - **Applies to:** every mistake or correction. The fix goes where the cause is: a wiki page, a skill, a rule, a spec, a test or a check. A lesson is for a cause in the agent's own judgement, which none of those can hold.
-- **Reason:** a lesson beside a wrong page leaves the page wrong, and the next reader follows it. The owner decided this, 2026-12-24.
+- **Reason:** a lesson beside a wrong page leaves the page wrong, and the next reader follows it.
 - **Review:** each new lesson: what led to the mistake, and what could have stopped it.
 
 ```json

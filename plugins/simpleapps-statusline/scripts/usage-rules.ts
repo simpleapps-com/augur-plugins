@@ -70,16 +70,14 @@ export function isEpochSeconds(n: number): boolean {
 }
 
 /** How a reset shows: the time of day when under a day away and on today's local date, else the
-    weekday when under a week away, else the date (model: StatusLine.ResetFormOf). */
+    weekday when under a week away, else the date; both times whole milliseconds
+    (model: StatusLine.ResetFormOf). */
 export type ResetForm = "time" | "weekday" | "date";
 
 export function resetForm(ms: number, now: number, sameDay: boolean): ResetForm {
   //@ verify
-  //@ type ms real
-  //@ type now real
-  const days = (ms - now) / 86400000;
-  if (days < 1 && sameDay) return "time";
-  return days < 7 ? "weekday" : "date";
+  if (ms - now < 86400000 && sameDay) return "time";
+  return ms - now < 604800000 ? "weekday" : "date";
 }
 
 /** What `/plan-usage <args>` answers, `args` trimmed: `help` explains the command; anything else

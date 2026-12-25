@@ -2134,7 +2134,7 @@ function plainFrom(s: string, i: number): string {
     //@ decreases s.length - j
     const e = brEnd(s, j);
     if (e > 0) {
-      acc = acc + "\n";
+      acc = acc + String.fromCharCode(10);
       j = e;
     } else {
       acc = acc + s.slice(j, j + 1);

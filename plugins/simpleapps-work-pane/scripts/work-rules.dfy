@@ -3170,7 +3170,7 @@ by method {
     var i_t43 := brEnd(s, j);
     var e := i_t43;
     if (e > 0) {
-      acc := (acc + "\u000A");
+      acc := (acc + StringFromCharCode(10));
       j := e;
     } else {
       acc := (acc + s[j..(j + 1)]);

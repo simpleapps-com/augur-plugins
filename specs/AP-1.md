@@ -1,10 +1,10 @@
 ---
 id: AP-1
-version: 2026.12.3
-updated_at: 2026-12-24T21:34:20Z
+version: 2026.12.4
+updated_at: 2026-12-25T03:50:40Z
 status: approved
 approved_by: person
-depends_on: SPD-1@2026.12.3
+depends_on: SPD-1@2026.12.4
 ---
 
 # AP-1: What an AP spec is

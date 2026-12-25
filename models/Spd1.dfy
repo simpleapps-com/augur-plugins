@@ -167,6 +167,12 @@ module SPD1 {
       forall k :: 0 <= k < |listed| && listed[k] in links ==> ReadInTime(readOn[k], updatedAt, changedSince)
   }
 
+  // `sameId` are the repo's files that have the spec's id, as paths from the spec's folder.
+  predicate R35(file: string, sameId: seq<string>)
+  {
+    forall k :: 0 <= k < |sameId| ==> sameId[k] == file
+  }
+
   // ---------------------------------------------------------------- when an outside page was read
 
   // A real day, `YYYY-MM-DD`: the start of it is an RFC 3339 date and time.
@@ -252,7 +258,6 @@ module SPD1 {
 
   // From retired, the only ways on are to stay so, or to be a draft with a new version.
   lemma ARetiredSpecComesBackAsADraft(before: string, status: string, now: string)
-    requires R6(status)
     ensures R20("retired", before, status, now)
             <==> status == "retired" || (status == "draft" && before != now)
   {
@@ -641,10 +646,13 @@ module SPD1 {
     var text := number + " " + name;
     var at := |text| - |RetiredMark|;
     assert text[at..] == RetiredMark;
-    if at < |number| {
-      assert text[at] == RetiredMark[0] == ' ' && text[at] == number[at];
-      assert false;
+    assert text[at] == ' ' by { assert text[at..][0] == RetiredMark[0]; }
+    forall i | 0 <= i < |number| ensures text[i] != ' '
+    {
+      assert text[i] == number[i];
+      assert F.DigitCode(number[i] as int);
     }
+    assert at >= |number|;
     assert (" " + name)[at - |number|..] == text[at..];
   }
 
@@ -687,7 +695,7 @@ module SPD1 {
     forall k | 4 <= k < end ensures !U.StartsWithAt(line, ":**", k)
     {
       assert line[k] == title[k - 4];
-      assert U.StartsWithAt(line, ":**", k) ==> line[k..k + 3][0] == line[k];
+      assert line[k..k + 3][0] == line[k] && ":**"[0] == ':';
     }
     Segments.IndexOfFromIsFirst(line, ":**", 4, end);
   }
@@ -934,13 +942,13 @@ module SPD1 {
     ensures R30(["ABC-1", "ABC-2", "ABC-3"], [["ABC-2", "ABC-3"], ["ABC-3"], []])
   {
     var ids, on := ["ABC-1", "ABC-2", "ABC-3"], [["ABC-2", "ABC-3"], ["ABC-3"], []];
-    if group :| Circle(ids, on, group) {
+    forall group: set<string> ensures !Circle(ids, on, group) {
       reveal StaysIn();
-      assert ids[2] !in group by { if ids[2] in group { var d :| d in on[2] && d in group; } }
-      assert ids[1] !in group by { if ids[1] in group { var d :| d in on[1] && d in group; } }
-      assert ids[0] !in group by { if ids[0] in group { var d :| d in on[0] && d in group; } }
-      var m :| m in group;
-      assert m in ids;
+      // The last leads nowhere, so it is in no circle; then nor is the one before it; then the first.
+      assert on[2] == [] && !StaysIn(on, group, 2);
+      assert on[1] == [ids[2]] && (StaysIn(on, group, 1) ==> ids[2] in group);
+      assert on[0] == [ids[1], ids[2]] && (StaysIn(on, group, 0) ==> ids[1] in group || ids[2] in group);
+      assert forall m :: m in ids ==> m == ids[0] || m == ids[1] || m == ids[2];
     }
     R30FindsEveryCircle(ids, on);
   }
@@ -949,13 +957,12 @@ module SPD1 {
     ensures R30(["ABC-1"], [["SPD-1"]])
   {
     var ids, on := ["ABC-1"], [["SPD-1"]];
-    if group :| Circle(ids, on, group) {
+    forall group: set<string> ensures !Circle(ids, on, group) {
       reveal StaysIn();
-      var m :| m in group;
-      assert m == ids[0];
-      var d :| d in on[0] && d in group;
-      assert d == "SPD-1" && d in ids;
-      assert "SPD-1"[0] != "ABC-1"[0];
+      // The one spec given leads only to a spec that is not given, which no circle holds.
+      assert on[0] == ["SPD-1"] && (StaysIn(on, group, 0) ==> "SPD-1" in group);
+      assert "SPD-1"[0] != "ABC-1"[0] && "SPD-1" !in ids;
+      assert forall m :: m in ids ==> m == ids[0];
     }
     R30FindsEveryCircle(ids, on);
   }
@@ -991,6 +998,13 @@ module SPD1 {
     ADayIsRead("2026-12-24", "2026-11-03", "2026-02-30");
     assert ["2026-11-03"][0] == "2026-11-03" && ["2026-12-25"][0] == "2026-12-25";
     assert ["2026-02-30"][0] == "2026-02-30" && [""][0] == "";
+  }
+
+  lemma R35Steps()
+    ensures !R35("ABC-1.md", ["ABC-1.md", "../drafts/ABC-1-new.md"]) && !R35("ABC-1.md", ["../drafts/ABC-1.md"])
+  {
+    assert ["ABC-1.md", "../drafts/ABC-1-new.md"][1][0] != "ABC-1.md"[0];
+    assert ["../drafts/ABC-1.md"][0][0] != "ABC-1.md"[0];
   }
 
   lemma ADayIsRead(a: string, b: string, c: string)

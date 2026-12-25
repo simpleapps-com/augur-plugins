@@ -680,19 +680,19 @@ lemma SiteFeedbackMatchesModel(intRead: bool, intCount: int, siteRead: bool, sit
 
 // The paged reads are augur-formal's UtilsPages decisions, with its cap (WorkPane "paged lists").
 lemma ReadsOnMatchesModel(pageLength: int, pagesRead: int)
-  requires pageLength >= 0 && pagesRead >= 0
+  requires pageLength >= 0 && pagesRead >= 0 // needed: Continues takes nats
   ensures readsOn(pageLength, pagesRead) == AugurFormal.UtilsPages.Continues(pageLength, pagesRead, AugurFormal.UtilsPages.PageCap)
 {
 }
 
 lemma NextOffsetMatchesModel(offset: int, pageLength: int)
-  requires offset >= 0 && pageLength >= 0
+  requires offset >= 0 && pageLength >= 0 // needed: NextOffset takes nats
   ensures nextOffset(offset, pageLength) == AugurFormal.UtilsPages.NextOffset(offset, pageLength)
 {
 }
 
 lemma ListCompleteMatchesModel(lastPageLength: int, pagesRead: int)
-  requires lastPageLength >= 0 && pagesRead >= 0
+  requires lastPageLength >= 0 && pagesRead >= 0 // needed: ListComplete takes nats
   ensures listComplete(lastPageLength, pagesRead) == WorkPane.ListComplete(lastPageLength, pagesRead)
 {
 }
