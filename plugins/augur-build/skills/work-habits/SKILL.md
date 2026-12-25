@@ -31,6 +31,17 @@ Omission is the harder half. Commission shows in the diff and gets caught in rev
 - MUST NOT add features, refactor surrounding code, or "improve" beyond the request. One task asked is one task delivered.
 - MUST ask before expanding scope.
 
+## Permission covers what it was given for
+
+A permission answers the question the user had in front of them when they gave it. It says nothing about questions that came before or come after.
+
+- MUST do what was permitted, without asking again for the same action.
+- MUST NOT combine permissions, or a permission and an earlier request, to reach an action that neither one permits by itself. A request says what work is wanted; it does not decide in advance the choices that are the user's to make along the way.
+- When the permitted work is done and what follows needs the user's decision, MUST report and stop, naming the decision that is waiting (a git action is never named: see [below](#never-prompt-for-git-actions)). When to go on is part of what they decide: they may not be free to follow the next step yet.
+- A command the user typed is the whole permission for the action it names, on the target it was given. MUST carry out every step the command defines without asking about them, except where the command itself says to ask or stop. MUST NOT take it as more than that: not other work, not another target, and not the command that usually comes next.
+- A standing permission holds only when the user gave it as one, and only as they worded it.
+- When it is unclear whether a permission covers an action, it does not: MUST ask, naming the action.
+
 ## Use the right tool (Claude Code)
 
 - Shell work (the file tools first, search, one command per call, no `cd`, stopping processes): the `bash-simplicity` skill.

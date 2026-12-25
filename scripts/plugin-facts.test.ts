@@ -38,7 +38,13 @@ const PARTS = [
   "scripts/worktree.ts",
 ];
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, unknown>;
+
+/** A value inside a JSON file that has to be an object. */
+function object(value: unknown): Json {
+  assert.ok(typeof value === "object" && value !== null, "an object");
+  return value as Json;
+}
 
 const tmp = mkdtempSync(join(tmpdir(), "plugin-test-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -96,13 +102,14 @@ class Copy {
   }
 
   connector(change: (server: Json, servers: Json) => void): void {
-    this.json("augur-api", ".mcp.json", ({ mcpServers }) =>
-      change(mcpServers["Augur API"], mcpServers),
-    );
+    this.json("augur-api", ".mcp.json", ({ mcpServers }) => {
+      const servers = object(mcpServers);
+      change(object(servers["Augur API"]), servers);
+    });
   }
 
   server(change: (server: Json) => void): void {
-    this.json("augur-php-lsp", ".lsp.json", ({ intelephense }) => change(intelephense));
+    this.json("augur-php-lsp", ".lsp.json", ({ intelephense }) => change(object(intelephense)));
   }
 }
 
@@ -133,7 +140,7 @@ test("plugin.json: fields, name, version, publisher, and what it must not hold",
   fails("AP-3-2", (copy) => copy.manifest((json) => (json.name = "augur-apis")));
   fails("AP-3-3", (copy) => copy.manifest((json) => (json.version = "2026.01.1")));
   fails("AP-3-3", (copy) => copy.manifest((json) => (json.version = 2026)));
-  fails("AP-3-4", (copy) => copy.manifest((json) => (json.author.name = "Someone")));
+  fails("AP-3-4", (copy) => copy.manifest((json) => (object(json.author).name = "Someone")));
   fails("AP-3-4", (copy) => copy.manifest((json) => (json.author = "SimpleApps")));
   fails("AP-3-4", (copy) => copy.manifest((json) => (json.homepage = "https://example.com")));
   fails("AP-3-4", (copy) => copy.manifest((json) => (json.repository = "")));
@@ -165,7 +172,7 @@ test("Claude Code only: said in the description and the README, and nothing else
     copy.manifest((json) => Object.assign(json, manifest(json)), "simpleapps-statusline"),
   );
   fails("AP-3-9", (copy) =>
-    copy.manifest((json) => (json.description = `Claude Code only. ${json.description}`)),
+    copy.manifest((json) => (json.description = `Claude Code only. ${String(json.description)}`)),
   );
   fails("AP-3-10", (copy) => copy.text("simpleapps-statusline", "README.md", drop));
   fails("AP-3-10", (copy) =>
@@ -268,7 +275,7 @@ test("a language server: a program, its file types, and no license key", () => {
     copy.server((server) => (server.extensionToLanguage = { php: "php" })),
   );
   fails("AP-3-23", (copy) =>
-    copy.server((server) => (server.settings.intelephense.licenceKey = "a")),
+    copy.server((server) => (object(object(server.settings).intelephense).licenceKey = "a")),
   );
   fails("AP-3-23", (copy) => copy.server((server) => (server.list = [{ licenseKey: "a" }])));
 });
