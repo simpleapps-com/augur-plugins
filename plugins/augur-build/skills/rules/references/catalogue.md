@@ -17,6 +17,7 @@ Each entry says when the rule applies, the musts it MUST carry, and where its pr
 
 **Musts:**
 - Do what was asked: no extra features, and no refactoring beyond the request.
+- A permission covers what the user was deciding when they gave it, and nothing more. MUST NOT combine it with anything said earlier to reach an action that neither one permits by itself. A command the user typed permits every step it defines, with no question about them unless the command says to ask, and nothing outside it: not other work, nor the command that usually follows. When the permitted work is done and what follows needs the user's decision, report and stop: when to go on is theirs to choose.
 - Read the error output (an error overlay, a failing test's message) before guessing at a cause.
 - Fix every failing check or build met along the way. There is no "pre-existing issue": no skipping, no "not from our changes".
 - Stay inside the project folder. Other repos are read where the project keeps them (for example `clones/<name>`, read-only), MUST NOT be read by a path into another project folder, and a blocked read outside is the boundary working, not an obstacle.
