@@ -25,12 +25,12 @@ Any contract conventions the project's wiki keeps (on `Development.md`, or a lan
 
 Contracts in the host language's comment syntax pay off three ways: they push the next reader (agent or human) into careful, spec-first reasoning; each clause is an oracle for tests the suite does not have yet; and agents report them as useful context on complex code. The first is a bet; the other two are seen in practice.
 
-**Only load-bearing code**, the 5-10% where a subtle bug compounds: money math, auth and permissions, concurrency and ordering, state machines, trust boundaries (input validation, SQL, HTML, shell sinks), algorithms with non-trivial invariants. MUST NOT annotate getters and setters, glue and plumbing, UI components, one-off scripts, test bodies or generated code: every annotation costs context on every read.
+**Only load-bearing code**, where a subtle bug does the most harm: money math, auth and permissions, concurrency and ordering, state machines, trust boundaries (input validation, SQL, HTML, shell sinks), algorithms with non-trivial invariants. MUST NOT annotate getters and setters, glue and plumbing, UI components, one-off scripts, test bodies or generated code: every annotation costs context on every read.
 
 **Order of preference.** Use the first that expresses the property:
 
 1. **The type system.** A branded type, a narrow union, `readonly`, an enum, `Literal` or `NewType` makes the bad state unrepresentable. A type the compiler enforces beats a comment it ignores.
-2. **A checker-enforced annotation.** Psalm or PHPStan (`@psalm-assert`, `@phpstan-pure`), mypy or pyright (`TypeGuard`, `assert_never`), ESLint rules for purity. Drift becomes a tool error.
+2. **A checker-enforced annotation.** [Psalm](https://psalm.dev/docs/annotating_code/supported_annotations/) or [PHPStan](https://phpstan.org/writing-php-code/phpdocs-basics#all-supported-tags) (`@psalm-assert`, `@phpstan-assert`), mypy or pyright (`TypeGuard`, `assert_never`), ESLint rules for purity. Drift becomes a tool error.
 3. **A formal contract** for what no checker can say: algebraic laws, protocol invariants, invariants over external state.
 
 **Two surfaces per clause, on one line.** A Unicode formal surface (`∀`, `∈`, `≥`, `ℕ`, `Θ`) and a prose gloss that **names the assumptions**, not one that translates the symbols:

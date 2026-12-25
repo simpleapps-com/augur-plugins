@@ -10,18 +10,18 @@ The Semrush connector gives Claude Semrush's own SEO, traffic and competitive da
 
 Sources: Semrush's developer docs where linked; "seen in use" marks what the connector's own answers show (its tool and report lists, error fields), and "measured" what the SimpleApps team measured.
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
 | Surface | What works |
 |---------|------------|
 | Claude Code | Everything; sign in with `/mcp` |
-| claude.ai, Desktop, Cowork | Not yet verified: the connector is added from the plugin's Connectors tab, and on Team or Enterprise an Owner adds it first. Semrush also offers its own Semrush app inside Claude ([Semrush: MCP server](https://developer.semrush.com/api/v4/introduction/semrush-mcp/)), the route to use there until the plugin's connector is tested |
+| claude.ai, Desktop, Cowork | Not yet verified: the connector is added from the plugin's Connectors tab, and on Team or Enterprise an Owner adds a custom connector first ([custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)). Semrush also offers its own Semrush app inside Claude ([Semrush: Claude](https://developer.semrush.com/api/v4/semrush-mcp/claude/)), the route to use there until the plugin's connector is tested |
 
 ## Setup
 
-1. The person signs in with **their own** Semrush account: in Claude Code, `/mcp`, then the Semrush server; elsewhere, the plugin's **Connectors** tab. The account needs a Semrush plan that includes API access, or an API units package; Semrush lists the plans on its [MCP page](https://developer.semrush.com/api/v4/introduction/semrush-mcp/).
+1. The person signs in with **their own** Semrush account: in Claude Code, `/mcp`, then the Semrush server; elsewhere, the plugin's **Connectors** tab. The account needs an eligible Semrush subscription, and what it can read depends on the subscription and its API access ([Semrush: MCP server](https://developer.semrush.com/api/v4/introduction/semrush-mcp/)).
 2. **Connection check:** call the `domain_overview` toolkit tool with no report. It lists that toolkit's reports and costs nothing measurable. A tool that is missing, or a sign-in error: tell the person to connect Semrush, and stop. MUST NOT fill the gap with guessed or remembered numbers.
 
 ## Cost: API units
@@ -42,7 +42,7 @@ Measured by the SimpleApps team, 2026-10-14. Keyword and backlink reports have n
 
 ## How a call works
 
-Three steps; each step's answer describes the next ([Semrush: MCP server](https://developer.semrush.com/api/v4/introduction/semrush-mcp/); the tool names as seen in use).
+Three steps; each step's answer describes the next (seen in use, the tool names included).
 
 1. **Discover:** call a toolkit tool (for example `domain_overview`). It lists the toolkit's reports, each with a description and when to use it.
 2. **Schema:** `get_report_schema(report)` returns the report's parameters. Use the report name exactly as listed, with no toolkit prefix.

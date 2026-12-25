@@ -19,7 +19,7 @@ Count words per file and estimate tokens (words × 1.3).
 | `<claude-md>` | Lines and words of each file (both `CLAUDE.md` locations, `CLAUDE.local.md`, and every `@path` import, counted with the file that imports it). Limit: 200 lines each. The user's own `~/.claude/CLAUDE.md` and `~/.claude/rules/` also load: count them, listed apart as "user", and say so if they cannot be read |
 | Rules without `paths` | Every file in `<rules>` whose frontmatter has no `paths`: these load every prompt |
 | Rules with `paths` | Listed separately: they load only for matching files |
-| Skill descriptions | Characters of every installed skill's `description` (the session's skill list; tokens as characters ÷ 4). Claude Code cuts each skill's `description` plus `when_to_use` at 1,536 characters, so each MUST fit under that, and the project's own plugin skills that must work in chat under 1,024; all share about 1% of the context window |
+| Skill descriptions | Characters of every installed skill's `description` (the session's skill list; tokens as characters ÷ 4). Claude Code cuts each skill's `description` plus `when_to_use` at 1,536 characters, so each MUST fit under that, and the project's own plugin skills that must work in chat under 1,024; all share about 1% of the context window ([efficiency.md](efficiency.md#limits) has the sources) |
 | Skills loaded this session | Words of each `SKILL.md` invoked so far: they stay in context for the session |
 | Wiki | Words across its pages, against its budget (20K tokens by default, or the budget its `Home.md` sets) |
 
@@ -38,13 +38,13 @@ For each rule file and `CLAUDE.md`:
 | **Old copy** | A file named `bash-simplicity.md`, `chrome-resilience.md`, `code-contracts.md`, `git-safety.md`, `subagent-briefing.md`, `tldr-last.md`, `verify-before-asserting.md`, `wiki-over-memory.md`, `work-habits.md` or `workflow.md` with no `core:` markers: a copy from the older augur-skills `simpleapps` plugin. Propose the core, or the written rule, in its place (`no-memory` for `wiki-over-memory.md`), and say what the old one said that the new one drops |
 | **Memory in use** | The project's auto memory folder holds entries (Claude Code's `~/.claude/projects/<project>/memory/`, read-only): list each entry's name and propose the file it belongs in (`lessons`, a rule, the wiki or `CLAUDE.md`). `rules` never removes an entry; once it has moved, the user deletes it |
 | **Dead pointer** | A `Skill("<name>")` no plugin the project expects provides (`SKILL.md` "Pointers"; one missing only from this session is "not installed here"); a path or wiki page that does not exist; a command that is not installed |
-| **Duplicate** | Two rules, or a rule and `CLAUDE.md`, say the same thing; or a rule restates a skill or wiki page it could point to. A promoted lesson's one-sentence rule and pointer in `lessons.md` is not a duplicate |
+| **Duplicate** | Two rules, or a rule and `CLAUDE.md`, say the same thing; or a rule restates a skill or wiki page it could point to. A pointer that a promoted lesson left in `lessons.md` is not a duplicate |
 | **Vague** | A behaviour without MUST, SHOULD or MAY; or advice with no condition ("be careful with git") |
-| **Not evergreen** | Counts, versions, dates of activity, machine paths ([efficiency.md](efficiency.md#evergreen-wording)). A dated owner decision, and a lesson's incident date, are anchors, not flagged |
+| **Not evergreen** | Counts, versions, dates of activity, machine paths ([efficiency.md](efficiency.md#evergreen-wording)). The date of an owner's decision or of a lesson is a record, not flagged |
 | **Stale fact** | A command, script, path, branch or page the rule names that the project no longer has |
 | **Wrong layer** | Detail that belongs in a skill or the wiki; a fact that belongs in `CLAUDE.md`'s quick reference; a file-specific rule without `paths` |
 | **Private** | A client name, credential, internal host or personal detail; where the project has a banned-strings list, any file it matches (checked as `SKILL.md` "Nothing private" says, naming the file, never the string) |
-| **Missing links** | A wiki content page `CLAUDE.md` does not link |
+| **Missing links** | `CLAUDE.md` does not link the wiki's `Home.md` and `_Sidebar.md`, or one of those does not list a content page |
 
 ### Lessons review
 

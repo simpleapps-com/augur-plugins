@@ -44,8 +44,10 @@ Each entry says when the rule applies, the musts it MUST carry, and where its pr
 **Applies:** when the project is worked on in Claude Code.
 
 **Musts:**
-- One command per Bash call, with no shell plumbing: no `;`, `&&`, `|`, `$()`, `2>&1`, `echo $?`, or inline interpreters (`node -e`, `python -c`). The tool already captures output and exit codes.
-- Files: the Read, Edit and Write tools by default; `cat`, `head`, `tail`, `sed`, `awk` and heredocs MAY be used when simpler (a `sed -n` line range, a one-line `sed -i`). SHOULD use Edit for exact or multi-line replacements, where `sed` flags differ between GNU and BSD/macOS.
+- The reason, on a line above the list: plumbing raises a permission prompt, and the user may not see it for a long time while the work waits.
+- One command per Bash call, with no shell plumbing: no `;`, `&&`, `|`, `$()`, backticks, arrays, loops, `2>&1`, `echo $?`, or inline interpreters (`node -e`, `python -c`). The tool already captures output and exit codes.
+- Paths in a command MUST be relative to the project folder and stay inside it: one that looks outside the project prompts.
+- Files: the Read, Edit and Write tools by default; `cat`, `head`, `tail`, `sed`, `awk` and heredocs MAY be used when simpler (a `sed -n` line range, a one-line `sed -i`). SHOULD use Edit for exact or multi-line replacements.
 - Search: MUST use the Grep and Glob tools when they are in the tool list; otherwise `grep -rn` (or `rg`) and `find`/`ls`, still one command each: no pipes to `head`, no chained `find -exec grep`.
 - Never `kill`, `pkill` or `lsof` to stop a process: stop a background task with TaskStop; a process the session did not start is the user's to stop.
 
@@ -56,7 +58,7 @@ Each entry says when the rule applies, the musts it MUST carry, and where its pr
 **Applies:** when the project is checked in a browser (`/code verify`, a Testing checklist, browser automation tools).
 
 **Musts:**
-- The browser connection often fails on the first attempt; that is normal, not a reason to give up.
+- A browser connection that fails on the first attempt is not a reason to give up.
 - A failed browser tool call is retried before it is reported: wait about 3 seconds and retry the same call, then about 5 seconds and retry once more; report only after three failures in a row. This matters most for the first call of a session.
 - When calls stop working mid-task: re-establish the tab context, retry as above, and open a new tab if the old one is gone. A multi-step task is not abandoned for one failed call.
 
@@ -69,8 +71,8 @@ Each entry says when the rule applies, the musts it MUST carry, and where its pr
 **Musts:**
 - When editing or auditing load-bearing code, SHOULD add formal contracts (`@requires`, `@ensures`, `@invariant`, `@trusted`, `@time`, `@space`) in the language's native comment syntax.
 - MUST NOT add them by default to glue code, getters and setters, UI, plumbing, test bodies or one-off scripts: annotations cost context on every read.
-- Each clause has two surfaces on one line: the formal one (∀, ∈, ≥, ℕ, Θ) and a gloss that names its assumptions. Prefer `Θ(...)` over `O(...)` when the bound is tight.
-- Drift between a contract and the code is a defect: decide which is wrong and fix it; MUST NOT rewrite the contract to match wrong code.
+- Each clause MUST have two surfaces on one line: the formal one (∀, ∈, ≥, ℕ, Θ) and a gloss that names its assumptions. SHOULD use `Θ(...)` over `O(...)` when the bound is tight.
+- Drift between a contract and the code is a defect: MUST decide which is wrong and fix it; MUST NOT rewrite the contract to match wrong code.
 - Only when the project proves code (a proof gate, or the `lemma-driven-design` skill installed): where a decision can be proved, the proof beats a contract.
 
 **From the project:** its load-bearing areas, and the skills installed for the detail (`code` for `/code contracts`, `lemma-driven-design` for proofs).

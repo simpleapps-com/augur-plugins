@@ -1,0 +1,82 @@
+{
+  "examples": {
+    "AP-5-1": {
+      "good": [{ "linked": [], "there": [] }],
+      "broken": [
+        { "linked": ["Mods"], "there": [] },
+        { "linked": ["mods"], "there": ["Mods"] },
+        { "linked": ["Mods", "specs/AP-99.md"], "there": ["Mods", "specs/AP-2.md"] }
+      ]
+    },
+    "AP-5-2": {
+      "good": [{ "pages": ["Home"], "listed": ["Home", "Mods"] }],
+      "broken": [{ "pages": ["Home"], "listed": [] }]
+    },
+    "AP-5-3": {
+      "good": [
+        { "words": 0, "recorded": 0 },
+        { "words": 3, "recorded": 4 }
+      ],
+      "broken": [{ "words": 1, "recorded": 0 }]
+    },
+    "AP-5-5": {
+      "good": [
+        { "words": 10, "budget": 13 },
+        { "words": 15384, "budget": 20000 }
+      ],
+      "broken": [
+        { "words": 10, "budget": 12 },
+        { "words": 15385, "budget": 20000 }
+      ]
+    },
+    "AP-5-6": {
+      "good": [
+        { "budget": 20000, "usual": 20000, "reason": "" },
+        { "budget": 15000, "usual": 20000, "reason": "" }
+      ],
+      "broken": [{ "budget": 20001, "usual": 20000, "reason": " " }]
+    },
+    "AP-5-7": {
+      "good": [{ "required": ["Home"], "names": ["Home", "Mods"] }],
+      "broken": [{ "required": ["Home"], "names": ["home"] }]
+    },
+    "AP-5-8": {
+      "good": [{ "settings": [], "known": [] }],
+      "broken": [
+        { "settings": ["Deployment repo-merg"], "known": ["Deployment repo-merge"] },
+        {
+          "settings": ["Deployment repo-merge", "Deployment repo-merge"],
+          "known": ["Deployment repo-merge"]
+        }
+      ]
+    },
+    "AP-5-9": {
+      "good": [
+        {
+          "settings": [
+            "Development code-checks",
+            "Deployment repo-merge",
+            "Deployment repo-deploy",
+            "Deployment repo-release"
+          ]
+        }
+      ],
+      "broken": [
+        { "settings": [] },
+        { "settings": ["Deployment repo-deploy", "Development code-checks"] },
+        { "settings": ["Deployment repo-release", "Deployment repo-deploy"] }
+      ]
+    }
+  },
+  "bugs": {},
+  "excuses": {},
+  "links": {
+    "https://docs.github.com/en/communities/documenting-your-project-with-wikis/about-wikis": "2026-12-24",
+    "https://docs.github.com/en/communities/documenting-your-project-with-wikis/viewing-a-wikis-history-of-changes": "2026-12-24",
+    "https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki": "2026-12-24",
+    "https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content": "2026-12-24",
+    "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax": "2026-12-24",
+    "https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/wiki/references/conventions.md": "2026-12-24",
+    "https://www.rfc-editor.org/rfc/rfc2119": "2026-12-24"
+  }
+}

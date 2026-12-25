@@ -57,7 +57,7 @@ To update by hand: `claude plugin marketplace update augur`.
 
 ## Versioning
 
-Each plugin has its own version in CalVer (`YYYY.M.seq`, no leading zeros), set only in that plugin's `.claude-plugin/plugin.json`. The marketplace file carries no versions. Users get a new release only when its version changes, so every release MUST bump it.
+Each plugin has its own version (`2026.12.1` is the first release of December 2026), in its `.claude-plugin/plugin.json`. Users get a new release when that version changes. The rules are in the specs: [AP-3-3](specs/AP-3.md) for the form, and [AP-2-5](specs/AP-2.md) for its place.
 
 ## Contributing
 
@@ -67,7 +67,9 @@ Needs Node 24 and pnpm. Run once per clone:
 pnpm install
 ```
 
-That installs the dev tools and the git hooks (lefthook). Before every commit and push, the hooks run `scripts/check-banned-strings.sh`: it reads a list of strings that MUST NOT be published from a file kept outside the repo, and blocks the commit or push on any match, or when the list is missing. Before every push they also run `pnpm quality` (format, lint, typecheck, unused-code check, tests, and `scripts/validate.ts`), which CI runs too.
+That installs the dev tools and the git hooks (lefthook). Before every commit and push, the hooks run `scripts/check-banned-strings.sh`: it reads a list of private strings from a file kept outside the repo, and blocks the commit or push on any match, or when the list is missing. Before every push they also run `pnpm quality` (format, lint, typecheck, unused-code check, tests, `scripts/validate.ts`, and the specs), which CI runs too.
+
+The rules for the marketplace, plugins and skills are numbered [specs](specs/README.md), each proved and checked. `pnpm specs:check` names every rule that a change breaks.
 
 ## License
 

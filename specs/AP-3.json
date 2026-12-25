@@ -1,0 +1,252 @@
+{
+  "examples": {
+    "AP-3-1": {
+      "good": [],
+      "broken": [
+        {
+          "fields": []
+        }
+      ]
+    },
+    "AP-3-2": {
+      "good": [],
+      "broken": [
+        {
+          "name": "",
+          "folder": "augur-api"
+        }
+      ]
+    },
+    "AP-3-3": {
+      "good": [
+        {
+          "version": "2026.1.1"
+        }
+      ],
+      "broken": [
+        {
+          "version": "1.0.0"
+        },
+        {
+          "version": ""
+        }
+      ]
+    },
+    "AP-3-5": {
+      "good": [
+        {
+          "fields": []
+        }
+      ],
+      "broken": []
+    },
+    "AP-3-6": {
+      "good": [
+        {
+          "commands": "text"
+        },
+        {
+          "commands": "texts"
+        }
+      ],
+      "broken": []
+    },
+    "AP-3-9": {
+      "good": [
+        {
+          "tags": ["erp"],
+          "description": "Ask questions."
+        }
+      ],
+      "broken": [
+        {
+          "tags": [],
+          "description": "Claude Code only. Two status lines."
+        },
+        {
+          "tags": ["claude-code-only"],
+          "description": ""
+        }
+      ]
+    },
+    "AP-3-10": {
+      "good": [
+        {
+          "tags": [],
+          "bold": []
+        }
+      ],
+      "broken": []
+    },
+    "AP-3-11": {
+      "good": [
+        {
+          "tags": ["erp"],
+          "files": ["skills", "commands", ".mcp.json"]
+        }
+      ],
+      "broken": [
+        {
+          "tags": ["claude-code-only"],
+          "files": ["commands"]
+        },
+        {
+          "tags": ["claude-code-only"],
+          "files": [".mcp.json"]
+        }
+      ]
+    },
+    "AP-3-13": {
+      "good": [
+        {
+          "fields": []
+        }
+      ],
+      "broken": [
+        {
+          "fields": ["hooks"]
+        },
+        {
+          "fields": ["lspServers"]
+        }
+      ]
+    },
+    "AP-3-14": {
+      "good": [],
+      "broken": [
+        {
+          "fields": ["type", "url", "title", "description"],
+          "description": ""
+        },
+        {
+          "fields": ["type", "url"],
+          "description": "A service."
+        }
+      ]
+    },
+    "AP-3-15": {
+      "good": [],
+      "broken": [
+        {
+          "transport": ""
+        }
+      ]
+    },
+    "AP-3-16": {
+      "good": [
+        {
+          "url": "https://mcp.vendor.example/v2/mcp",
+          "hosts": ["mcp.vendor.example"]
+        }
+      ],
+      "broken": [
+        {
+          "url": "https://mcp.vendor.example/mcp",
+          "hosts": []
+        },
+        {
+          "url": "http://api.augur-mcp.com/mcp",
+          "hosts": []
+        },
+        {
+          "url": "https://augur-mcp.com/mcp",
+          "hosts": []
+        },
+        {
+          "url": "https://.augur-mcp.com/mcp",
+          "hosts": []
+        },
+        {
+          "url": "https://api.augur-mcp.com/${user_config.site}",
+          "hosts": []
+        },
+        {
+          "url": "",
+          "hosts": []
+        }
+      ]
+    },
+    "AP-3-18": {
+      "good": [],
+      "broken": [
+        {
+          "urls": ["https://api.augur-mcp.com/mcp"],
+          "links": ["https://api.augur-mcp.com/mcp", "https://www.simpleapps.com/privacy"],
+          "privacy": []
+        }
+      ]
+    },
+    "AP-3-19": {
+      "good": [
+        {
+          "hooks": "object",
+          "modules": "absent"
+        }
+      ],
+      "broken": [
+        {
+          "hooks": "list",
+          "modules": "object"
+        }
+      ]
+    },
+    "AP-3-20": {
+      "good": [
+        {
+          "named": [],
+          "files": []
+        }
+      ],
+      "broken": []
+    },
+    "AP-3-21": {
+      "good": [
+        {
+          "command": "/opt/my tools/example-server"
+        }
+      ],
+      "broken": [
+        {
+          "command": ""
+        }
+      ]
+    },
+    "AP-3-22": {
+      "good": [],
+      "broken": [
+        {
+          "extensions": []
+        },
+        {
+          "extensions": [".php", ""]
+        }
+      ]
+    },
+    "AP-3-23": {
+      "good": [],
+      "broken": [
+        {
+          "keys": ["licenseKey"]
+        }
+      ]
+    }
+  },
+  "bugs": {},
+  "excuses": {},
+  "links": {
+    "https://claude.com/docs/plugins/org-sync.md": "2026-12-24",
+    "https://claude.com/docs/plugins/platform-support": "2026-12-24",
+    "https://claude.com/docs/plugins/pre-submission-checklist.md": "2026-12-24",
+    "https://claude.com/docs/plugins/quickstart.md": "2026-12-24",
+    "https://code.claude.com/docs/en/hooks.md": "2026-12-24",
+    "https://code.claude.com/docs/en/mcp.md": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/components.md": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/create-marketplace.md": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/manifest-reference.md": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/marketplace-reference.md": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/mods/reference.md": "2026-12-24",
+    "https://github.com/anthropics/claude-for-legal/blob/main/ip-legal/.mcp.json": "2026-12-24",
+    "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp": "2026-12-24",
+    "https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude": "2026-12-24"
+  }
+}

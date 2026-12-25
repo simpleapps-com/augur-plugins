@@ -26,7 +26,7 @@ Nothing on `Deployment.md`: it syncs the branch checked out, whatever `repo-bran
    - Otherwise go on.
 5. **Bring in.**
    - **No overlap** (a clean tree included): `git -C <repo> merge --ff-only <upstream>`. Local changes, staging included, stay as they were.
-   - **Overlap:** `git -C <repo> merge --ff-only --autostash <upstream>`. Git stashes the local changes, fast-forwards, and re-applies them. When they apply cleanly the stash is cleared by git; staged files come back unstaged, so name them in the report.
+   - **Overlap:** `git -C <repo> merge --ff-only --autostash <upstream>`. Git stashes the local changes, fast-forwards, and re-applies them. When they apply cleanly the stash is cleared by git; staged files may come back unstaged (a stash restores the index only [when asked to](https://git-scm.com/docs/git-stash#_options)), so check with `status --porcelain` and name them in the report.
    - **Conflict** ("Applying autostash resulted in conflicts"): stop. Run `git -C <repo> status --porcelain` and `git -C <repo> stash list`, and report each conflicted file and the `autostash` entry, which still holds the local changes. MUST NOT resolve, restore or drop anything: the user resolves the files and drops the stash.
    - **Git refuses** (an untracked file the incoming commits would overwrite, or a git older than 2.27, which lacks `--autostash`): stop and report git's message. Nothing was changed.
 

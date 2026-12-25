@@ -8,7 +8,7 @@ Run each check as its own simple command. Quote globs (`"*.md"`): some shells ex
 
 1. **Token budget.** Read the budget and reason from `Home.md` (default 20000). Count words with `wc -w <wiki>/*.md` and multiply the total by 1.3 for tokens. Report usage, the budget, the percentage, and the reason if raised.
 2. **Required pages.** Each page in `wiki-required-pages` (default `Deployment, Testing`) exists.
-3. **Broken links.** List every link: `grep -rEon --include="*.md" "\[\[[^]]+\]\]" <wiki>/` (the bracket expression `[^]]` works under every `grep`; `[^\]]` does not). For each link, the target is the part after any `|` (`[[Display text|Page]]` targets `Page`), without any `#anchor`. The target page MUST exist; for an anchor, the target page MUST have a heading whose slug matches.
+3. **Broken links.** List every link: `grep -rEon --include="*.md" "\[\[[^]]+\]\]" <wiki>/` (write the bracket expression as `[^]]`, not `[^\]]`). For each link, the target is the part after any `|` (`[[Display text|Page]]` targets `Page`), without any `#anchor`. The target page MUST exist; for an anchor, the target page MUST have a heading whose slug matches.
 4. **Index drift.** If the index page (`wiki-index`, default `llms.txt`) exists, compare it with the pages on disk: pages it lists that do not exist, and pages that exist but it does not list.
 5. **Link density.** Count each page's outbound links from the list in check 3. Pages with fewer than `wiki-min-links` (default 2) are isolated: list every page by count, lowest first.
 6. **Orphans.** Pages no other page links to. `Home.md`, `_Sidebar.md` and the index page are entry points, not orphans.

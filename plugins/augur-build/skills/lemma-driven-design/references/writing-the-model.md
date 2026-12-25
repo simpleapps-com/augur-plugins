@@ -70,7 +70,7 @@ Proved functions are pure, so a race lives in the shell around them, in what run
 
 ## Large state
 
-- **Make each step opaque, with frame postconditions** saying what it leaves unchanged, and reveal only the bodies a lemma needs. Transparent steps over a state of twenty or so fields make lemmas time out.
+- **Make each step opaque, with frame postconditions** saying what it leaves unchanged, and reveal only the bodies a lemma needs. Transparent steps over a state of twenty or so fields made lemmas time out (seen in use).
 - **Name each fact a step needs before the step uses it,** and split cases explicitly. A small head lemma shortens a long chain.
 
 ## Review

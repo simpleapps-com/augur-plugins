@@ -32,11 +32,11 @@ Every sentence that tells someone what to do MUST contain MUST, MUST NOT, SHOULD
 
 ## Emphasis in agent instructions
 
-In `CLAUDE.md`, rules and skills, SHOULD mark critical rules with "YOU MUST" or "IMPORTANT": the markers improve adherence.
+In `CLAUDE.md`, rules and skills, SHOULD mark critical rules with "YOU MUST" or "IMPORTANT" (the team's practice).
 
 ## Asking for deeper reasoning
 
-In Claude Code, `ultrathink` is the one recognised keyword: anywhere in a prompt or in a skill's content, it asks for deeper reasoning on that turn without changing the session's effort level. `think`, `think hard` and `think more` are ordinary text: they MUST NOT be written as if they control anything.
+In Claude Code, `ultrathink` anywhere in a prompt asks for deeper reasoning on that turn only. `think`, `think hard` and `think more` have no such effect ([ultrathink](https://code.claude.com/docs/en/model-config.md#use-ultrathink-for-one-off-deep-reasoning)): they MUST NOT be written as if they control anything.
 
 ## The failure this prevents
 

@@ -102,11 +102,11 @@ Git worktrees of `repo/`, one folder per worktree, not in git. The `simpleapps-w
 - **Sealed.** A session or subagent in a worktree is kept inside it by Claude Code: it cannot write outside it, or read `wip/`, `tmp/`, `wiki/` or `repo/` (seen in use). Workflow commands (`/wip` through `/repo submit`) MUST run from `{project}/`, and a subagent's brief MUST carry the WIP and wiki content it needs.
 - **Only what is pushed.** A new worktree holds what is on the default branch, not uncommitted changes in `repo/` (the plugin's README says when local commits come along). Work a subagent needs MUST be pushed first, or its brief MUST say the worktree lacks it.
 - **Parallel work** goes to a subagent with worktree isolation; the main session stays in `{project}/` and works on the result by path:
-  - Install first: `pnpm --dir worktrees/<name> install --frozen-lockfile`. MUST NOT commit with `--no-verify` when an install failed; install instead. Where the repo uses lefthook, that install points the shared git hooks at the worktree, so MUST then run `pnpm --dir repo exec lefthook install` to point them back at `repo/`; without it, the hooks break once the worktree is removed. The `simpleapps-worktrees` plugin does this itself for the worktrees it makes, except a subagent's `agent-*` worktree, where it installs nothing.
+  - Install first: `pnpm --dir worktrees/<name> install --frozen-lockfile`. MUST NOT commit with `--no-verify` when an install failed; install instead. Where the repo uses lefthook, that install points the shared git hooks at the worktree (seen in use), so MUST then run `pnpm --dir repo exec lefthook install` to point them back at `repo/`; without it, the hooks break once the worktree is removed. The `simpleapps-worktrees` plugin does this itself for the worktrees it makes, except a subagent's `agent-*` worktree, where it installs nothing.
   - Review and test: `git -C worktrees/<name> status`, `pnpm --dir worktrees/<name> test`.
   - Commit: `git -C worktrees/<name> commit -F ../../tmp/commit-msg.txt` (paths resolve from the worktree, two levels down).
   - Push: HEAD is detached, so name the branch: `git -C worktrees/<name> push origin HEAD:refs/heads/<type>/<N>-<slug>`.
-  - Remove once pushed or merged: `git -C repo worktree remove ../worktrees/<name>`. Before removing, `git -C worktrees/<name> log --oneline HEAD --not --remotes` MUST print nothing: git refuses only on uncommitted files, so a commit no remote holds would be lost.
+  - Remove once pushed or merged: `git -C repo worktree remove ../worktrees/<name>`. Before removing, `git -C worktrees/<name> log --oneline HEAD --not --remotes` MUST print nothing: git refuses for untracked or modified files ([git worktree remove](https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-remove)), not for a commit no remote holds, which would be lost.
 
 These git steps are writes, and run only when the user asks for them (the git-safety rule). `/project init` reports leftover worktrees and what each still holds; it removes none.
 
@@ -121,7 +121,7 @@ The symlinks let Claude Code run from `{project}/` while everything it loads liv
 | `{project}/CLAUDE.md` | `repo/.claude/CLAUDE.md` | Loaded at session start |
 | `repo/.claude/settings.local.json` | `settings.<login>.json` | Per-user settings (below). Gitignored |
 
-`CLAUDE.md` and `.mcp.json` link at the project root because Claude Code reads both from `{project}/`, outside `.claude/`. `/project init` creates and repairs them, and migrates a project whose `{project}/.claude/` is still a real folder of per-item symlinks.
+`CLAUDE.md` and `.mcp.json` link at the project root because Claude Code reads them there ([CLAUDE.md](https://code.claude.com/docs/en/memory.md#choose-where-to-put-claude-md-files), [.mcp.json](https://code.claude.com/docs/en/mcp.md#project-scope)). `/project init` creates and repairs them, and migrates a project whose `{project}/.claude/` is still a real folder of per-item symlinks.
 
 ## settings.<login>.json and settings.local.json
 

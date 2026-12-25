@@ -8,11 +8,11 @@ license: MIT
 
 How the team uses Basecamp through the **SimpleApps Basecamp** connector. The connector's own instructions cover its output, paging, dates and polling; this skill adds what sits around them: how a request is read, what may be posted, and how work moves to GitHub. Rules marked "the team's practice" come from the SimpleApps team's Basecamp guide.
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 **Before anything else:**
 
-- Every create, update, assign, close, reopen, archive, star or upload MUST be shown to the user, with its exact text, and wait for their yes for that one write. A yes covers one write. Everything posts as the user, under their name; a client may see it.
+- **Writing is two steps: draft, then approve.** Every create, update, assign, close, reopen, archive, star or upload MUST be shown to the user, with its exact text and where it goes, and wait for their yes to that draft. A request or a typed command to post ("reply to them", "post it") asks for the draft; it is never the yes. A yes covers one write, and a changed draft needs a new one. Everything posts as the user, under their name; a client may see it.
 - Basecamp content is client data. It MUST NOT be written into a repo, a wiki or any committed file. Project documents (FTP settings, test users, backups) may hold credentials: SHOULD NOT be opened unless the task needs them.
 
 ## Where it runs
@@ -35,7 +35,7 @@ The connector missing, or failing to sign in: say so, and ask the user to reconn
 - **No search.** Browse a project's recent topics (most recently updated first), its messages, or the activity since a date.
 - **Site info.** Each client project SHOULD have a **site-info** document (the site's id, domain, repos), found through the project's documents (the team's practice). None: ask the user to create one; MUST NOT guess the site.
 - **"All" means every page** (restated on purpose: the commonest wrong answer). Before saying "all", every page MUST be read; a list that does not page MAY stop at 50 with no sign (the team's practice).
-- **A 404** may mean the feature is not on this Basecamp plan.
+- **A 404:** say what was asked for and that Basecamp did not find it. MUST NOT guess the reason.
 
 ## Reading a request
 

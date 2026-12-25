@@ -1,7 +1,7 @@
 ---
 id: SPD-1
-version: 2026.12.2
-updated_at: 2026-12-24T18:34:30Z
+version: 2026.12.3
+updated_at: 2026-12-24T20:07:31Z
 status: approved
 approved_by: person
 depends_on:
@@ -53,13 +53,15 @@ A rule with a Proof line has a predicate in the model, and a rule with none has 
 
 ## The JSON file
 
-`<spec id>.json` sits beside the spec. Each section is an object keyed by the full rule id:
+`<spec id>.json` sits beside the spec. Each of these sections is an object keyed by the full rule id:
 
 | Section | Holds, for each rule |
 |---------|----------------------|
 | `examples` | `{ "good": [...], "broken": [...] }`: extra examples, in the same form as the spec's |
 | `bugs` | A list of `{ "found": "...", "settled": "..." }`: each place where the real system, or the spec, was found wrong, and how that was settled |
 | `excuses` | One text: why the rule does not hold here. The rule may be one of this spec's, or one of SPD-1's |
+
+A spec that links outside pages also has the section `links`. It is keyed by the page's address, without any `#` part, and holds the day the page was last read in full, `YYYY-MM-DD` (SPD-1-34).
 
 | `settled` | Means |
 |-----------|-------|
@@ -657,6 +659,41 @@ A folder of specs MUST have a `README.md` with an index that matches its specs.
 ```
 
 The index sits between two marks, so the rest of the page is free. The examples are shortened: a real line also holds the title, the version and the dependencies both ways.
+
+### SPD-1-34 Outside pages are read and confirmed
+
+Every outside page a spec links MUST be read in full, and what the spec says of it confirmed, before the spec is approved and again at each review or change.
+
+- **Applies to:** every page at an `http` or `https` address in the text of a spec that is not retired. An address in a code block, or between backticks, is a value and not a link.
+- **Reason:** a rule that rests on somebody else's page is wrong when the page never said it, or has changed since.
+- **Proof:** every page linked is listed under `links` in the JSON file with a real day, not later than `updated_at`. Compared with an earlier copy, a change to the text or the JSON file needs each page read again: no such day is before the day the earlier copy was updated.
+- **Review:** that each page was read from start to end on that day, and still says what the spec says of it; that each link's part of the page, after `#`, is there; and that the pages are read again when a spec is reviewed without a change.
+- **Broken case:** `AnOldReadingDoesNotCoverAChange`
+
+```json
+{
+  "good": {
+    "status": "draft",
+    "links": ["https://calver.org"],
+    "listed": ["https://calver.org"],
+    "readOn": ["2026-12-24"],
+    "updatedAt": "2026-12-24T20:15:00Z",
+    "changedSince": "2026-12-24T18:34:30Z"
+  },
+  "broken": {
+    "status": "draft",
+    "links": ["https://calver.org"],
+    "listed": ["https://calver.org"],
+    "readOn": ["2026-11-03"],
+    "updatedAt": "2026-12-24T20:15:00Z",
+    "changedSince": "2026-12-01T09:00:00Z"
+  }
+}
+```
+
+`links` are the pages in the text, each without its `#` part, and `listed` and `readOn` the pages and days in the JSON file. `changedSince` is when the earlier copy was updated, or empty when the text and the JSON file are the same or there is no earlier copy. A day is read as it is written, in the time zone of `updated_at`.
+
+A person or an agent may do the reading. What could not be confirmed is said in the spec, or to the person asked to approve it. A page nobody can open is not confirmed: take the link out, or excuse the rule.
 
 ## What this spec does not cover
 

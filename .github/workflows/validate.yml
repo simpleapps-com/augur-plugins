@@ -22,7 +22,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # format, lint, typecheck, knip, tests (100% coverage), scripts/validate.ts
+      # format, lint, typecheck, knip, tests (100% coverage), scripts/validate.ts, the specs
       - run: pnpm quality
 
       - run: npm install -g @anthropic-ai/claude-code

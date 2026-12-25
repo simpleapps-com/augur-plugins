@@ -1,6 +1,6 @@
 ---
 name: wip
-description: Tracks a piece of work from a GitHub issue or Basecamp item through to shipped, in a local WIP file. `/wip` with an issue or Basecamp link creates the WIP (source, criteria, attachments) and investigates it, or refreshes an existing one; `/wip triage` shows the repo's issues, PRs and WIPs; `/wip left` shows what is still open on one WIP, the questions waiting on the user and the work left; `/wip investigate` researches; `/wip implement` does the work against the acceptance criteria; `/wip process` marks shipped work and retires old WIPs. Use when the user gives an issue or Basecamp link to work on, asks what is open or to triage, asks what is left on a WIP or what questions are waiting on them, asks to investigate or implement a WIP, or asks to tidy the WIPs.
+description: Tracks a piece of work from a GitHub issue or Basecamp item through to shipped, in a local WIP file. `/wip` with an issue or Basecamp link creates the WIP (source, criteria, attachments) and investigates it, or refreshes an existing one; `/wip triage` shows the repo's issues, PRs and WIPs; `/wip left` shows what is still open on one WIP, the questions waiting on the user and the work left; `/wip status` sums up what is complete and what is open; `/wip investigate` researches; `/wip implement` does the work against the acceptance criteria; `/wip update` corrects outdated notes in a WIP; `/wip process` marks shipped work and retires old WIPs. Use when the user gives an issue or Basecamp link to work on, asks what is open or to triage, asks for a WIP's status, what is left on it or what questions are waiting on them, asks to investigate, implement or update a WIP, or asks to tidy the WIPs.
 license: MIT
 ---
 
@@ -8,16 +8,16 @@ license: MIT
 
 A WIP file holds one piece of work: the request, its acceptance criteria, the research, the plan, and what was done. It lives in a local folder outside the code repo and the wiki and is never committed, because it can hold client content.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
 | Invocation | Claude Code | Cowork | Chat |
 |------------|-------------|--------|------|
-| `/wip` with a reference | Full | Full where the project's files are available (unverified) | A Basecamp item: fetched through the connector and drafted inline, always as `only`, never claiming a WIP exists, naming the file to save it as. A GitHub issue: there is no GitHub access, so ask the user to paste it |
-| `investigate`, `implement` | Full | Where the code is available (unverified) | Says it needs Claude Code |
+| `/wip` with a reference | Full | Full where the project's files are available (unverified) | A Basecamp item: fetched through the connector and drafted inline, always as `only`, never claiming a WIP exists, naming the file to save it as. A GitHub issue: this skill reads GitHub only through `gh`, so ask the user to paste it |
+| `investigate`, `implement`, `update` | Full | Where the code is available (unverified) | Says it needs Claude Code |
 | `triage`, `process` | Full | Where `gh` is available (unverified) | Says it needs Claude Code |
-| `left` | Full | Where the project's files are available (unverified) | From a WIP the user pastes, without the git and GitHub state; otherwise asks for it |
+| `left`, `status` | Full | Where the project's files are available (unverified) | From a WIP the user pastes, without the git and GitHub state; otherwise asks for it |
 
 Basecamp items are read through the SimpleApps Basecamp connector this plugin provides, with whatever item and attachment tools it offers; GitHub through `gh`.
 
@@ -40,8 +40,10 @@ The first word decides:
 |------------|------|-------|
 | `/wip triage` | The repo's open PRs, issues with and without a WIP, blocked and unlabelled issues, and the WIP index. Prints; stores nothing | [references/triage.md](references/triage.md) |
 | `/wip left [file]` | What is still open on one WIP: the questions waiting on the user, each described well enough to decide, then the work left. Leaves out everything already decided or done. Prints; stores nothing | [references/left.md](references/left.md) |
+| `/wip status [file]` | A quick summary of one WIP: what is complete and what is open, one line each. Prints; stores nothing | [references/status.md](references/status.md) |
 | `/wip investigate [file]` | Research: inferred criteria, findings, analysis, the files to change. No code changes | [references/investigate.md](references/investigate.md) |
 | `/wip implement [file]` | The work, against the acceptance criteria | [references/implement.md](references/implement.md) |
+| `/wip update [file]` | Brings one WIP into line with the work as it stands: corrects outdated notes, open reasons, the files table and the Goal, and ticks what it can show. Changes only the WIP file | [references/update.md](references/update.md) |
 | `/wip process` | Marks shipped work, retires old WIPs, proposes wiki promotions | [references/process.md](references/process.md) |
 | `/wip` with a reference | Creates the WIP and investigates it, or refreshes an existing one | [references/item.md](references/item.md) |
 | `/wip` alone | Refreshes the WIP for the current work | [references/item.md](references/item.md) |
@@ -49,7 +51,7 @@ The first word decides:
 | `/wip help` | Explains how the skill is used; changes nothing | [Help](#help) |
 
 - **`help`** is the subcommand only as the whole argument; `help` followed by more text is other text (a freeform title, after the title is confirmed).
-- **Reserved words** (`triage`, `left`, `investigate`, `implement`, `process`) as the first word are always the subcommand. The `[file]` after `left`, `investigate` or `implement` MUST resolve to one existing WIP (a path, a file name, `GH42`, `BC123`, `#42`); with none given, use the WIP for the current work as bare `/wip` finds it. Anything that does not resolve: stop and ask. A freeform title never starts with a reserved word.
+- **Reserved words** (`triage`, `left`, `status`, `investigate`, `implement`, `update`, `process`) as the first word are always the subcommand. The `[file]` after `left`, `status`, `investigate`, `implement` or `update` MUST resolve to one existing WIP (a path, a file name, `GH42`, `BC123`, `#42`); with none given, use the WIP for the current work as bare `/wip` finds it. Anything that does not resolve: stop and ask. A freeform title never starts with a reserved word.
 - **A reference**: `#N`; a bare number of 1 to 8 digits (`#N`); `owner/repo#N`; a GitHub issue URL; a Basecamp todo, message, upload or forward URL; or `GH<N>` / `BC<N>` naming an existing WIP. `BC<N>` with no WIP: ask for the Basecamp link. A longer bare number: ask what it is.
 - **`only`** right after a reference, and nothing else after it, stops after creating the WIP. Anywhere else it is just a word.
 - **Anything else** (a pull request URL, plain text) is a freeform WIP, once the user confirms the title.
@@ -76,23 +78,23 @@ If the project folder is the code repo itself, so `<wip-dir>` would sit inside `
 - read-only `gh`: `repo view <R> --json <fields>`; and with `--repo <owner>/<repo>`: `issue view`, `issue list`, `pr view`, `pr list`, `label list`;
 - files: `ls <path>`, and searches (`grep -rn`, `find`) inside the project folder;
 - in `implement` only, the project's scripts by manifest name: `pnpm --dir <repo> run <name>`, `npm --prefix <repo> run <name>`, `composer --working-dir <repo> run-script <name>`;
-- the Basecamp connector's read tools; its comment or post tools only on the user's yes;
+- the Basecamp connector's read tools; its comment or post tools only on the user's yes to the exact text and where it goes, shown first;
 - deleting WIP files, only in `process` under its rules.
 
 Anything else, including any `gh` write such as a label or a comment, is shown to the user, not run.
 
 ## Writes and approval
 
-`wip` writes when the user typed the `/wip` invocation, or asked in their own words for that operation ("work on issue 42", "investigate the cart WIP", "implement it", "tidy the WIPs"). When the model picked this skill for another request, it MUST NOT write: report what it would do, and stop.
+`wip` writes when the user typed the `/wip` invocation, or asked in their own words for that operation ("work on issue 42", "investigate the cart WIP", "implement it", "update the WIP", "tidy the WIPs"). When the model picked this skill for another request, it MUST NOT write: report what it would do, and stop.
 
 | Invocation | Writes | Covered by that request |
 |------------|--------|-------------------------|
-| `triage`, `left` | Nothing | n/a |
-| reference, bare, `investigate` | WIP files in `<wip-dir>` | Yes |
+| `triage`, `left`, `status` | Nothing | n/a |
+| reference, bare, `investigate`, `update` | WIP files in `<wip-dir>` | Yes |
 | `implement` | Code in `<repo>`, and its WIP | Yes |
 | `process` | WIP frontmatter and a missing Goal section; deleting WIPs that are shipped or abandoned, `disposition: delete`, and past `wip-retention` | Yes |
 | `process` | A wiki promotion (and deleting the promoted WIP); any other delete | No: the user's yes, each one |
-| any | A Basecamp comment or post | No: the user's yes, each one; never automatic |
+| any | A Basecamp comment or post | No: two steps, each one. Show the exact text and where it goes, then wait for the user's yes to it; a request to post is not that yes |
 
 No secrets, tokens or credentials go in a WIP.
 

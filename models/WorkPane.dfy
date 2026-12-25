@@ -208,8 +208,8 @@ module WorkPane {
 
   // ---------------------------------------------------------------- pending changes
   // What the pane says about changes waiting for a Sync. Each count is known or not: a read that
-  // failed is unknown (null in the pane), never 0, since 0 means nothing changed (the owner,
-  // 2026-12-17: "failure should be null or false, while zero is zero").
+  // failed is unknown (null in the pane), never 0, since 0 means nothing changed (decided by
+  // the owner, 2026-12-17).
 
   datatype Pending = NotChecked | NeverSynced | UpToDate | Changed | Unknown
 

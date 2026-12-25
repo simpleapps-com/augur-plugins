@@ -44,7 +44,7 @@ import {
   splitSegments,
   trimText,
 } from "../../plugins/simpleapps-work-pane/scripts/work-rules.ts";
-import { isConnectorUrl, isReservedName, isSkillName } from "../../scripts/rules.ts";
+import { escapesProof, listedFile } from "../../scripts/rules.ts";
 
 const N = 100_000;
 const ORG = "simpleapps-com";
@@ -97,9 +97,8 @@ test("ids, formats and frontmatter run on 100,000 code units", () => {
   assert.deepEqual(yaml.problems, []);
   assert.equal(isIssueIdOf(`gh-site-${"1".repeat(N)}`, "gh-site-"), true);
   assert.equal(hasOwner(`${long}/b`), true);
-  assert.equal(isSkillName(`a${"b".repeat(N)}`), false);
-  assert.equal(isReservedName(`${long}claude`), true);
-  assert.equal(isConnectorUrl(`https://${long}.augur-mcp.com/mcp`), true);
+  assert.equal(listedFile(`${long} 30`), long);
+  assert.equal(escapesProof(`${long}{:axiom}`), true);
 });
 
 test("lists run on 100,000 elements", () => {

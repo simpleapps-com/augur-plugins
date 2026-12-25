@@ -8,7 +8,7 @@ license: MIT
 
 Augur ecommerce sites and apps share code through npm packages published under `@simpleapps-com`. Custom site code is a liability: someone has to understand, test and update it. A package export is maintained once for every site. So in a project that depends on these packages, before writing a hook, utility, component, cache, auth flow or formatter, check whether a package already does it.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
@@ -72,7 +72,7 @@ Each package releases on its own CalVer version (`YYYY.M.seq`); nothing requires
 
 1. **Check:** `pnpm --dir <site> exec augur-doctor .`, or the site's `augur-doctor` script. Report what it flags.
 2. **Update only when the user asks**, or says yes to the report. MUST NOT update packages as a side effect of other work: it rewrites `package.json` and the lockfile.
-3. **Update** the flagged packages to their latest with `--latest` (a plain `update` stays inside the manifest's range, and a CalVer year change counts as a major): `pnpm --dir <site> update --latest @simpleapps-com/<package> ...`. In a pnpm workspace, for the site's package: `pnpm --dir <repo> --filter <site-name> update --latest @simpleapps-com/<package> ...`, then `pnpm --dir <repo> install` at the root so the root lockfile matches (CI installs with `--frozen-lockfile`).
+3. **Update** the flagged packages to their latest with `--latest` (a plain `update` stays inside the manifest's range: [pnpm update](https://pnpm.io/cli/update#tldr); a CalVer year change is a new major number): `pnpm --dir <site> update --latest @simpleapps-com/<package> ...`. In a pnpm workspace, for the site's package: `pnpm --dir <repo> --filter <site-name> update --latest @simpleapps-com/<package> ...`, then `pnpm --dir <repo> install` at the root so the root lockfile matches (in CI, pnpm installs with a [frozen lockfile](https://pnpm.io/cli/install#--frozen-lockfile)).
 4. **Then** run `augur-doctor` again and the project's checks (`/code quality check`), and say that `package.json` and the lockfile changed, to be committed together.
 
 ## Subcommand

@@ -77,7 +77,7 @@ When `/project init` updates an existing `settings.<login>.json`, it adds any mi
 
 ## Auto mode: no hard deny
 
-`/project init` MUST NOT add an `autoMode` rule anywhere (the user, 2026-11-25: "do not hard deny anything"). The git-safety rule (a push needs the user's approval) is the guard, not a settings rule.
+`/project init` MUST NOT add an `autoMode` rule anywhere (decided by the owner, 2026-11-25: nothing is hard denied). The git-safety rule (a push needs the user's approval) is the guard, not a settings rule.
 
 - Claude Code reads `autoMode` only from user settings, managed settings and the `--settings` flag, never from a project's `.claude/settings.json` or `.claude/settings.local.json` ([auto mode](https://code.claude.com/docs/en/auto-mode#where-the-classifier-reads-configuration)), so one in a project file does nothing: report it, and offer to remove it.
 - The older push guardrail (`"hard_deny": ["Bash(git push:*)"]` in `~/.claude/settings.json`, from the old project setup): report it and offer to remove it. Its entries are prose, not tool patterns, and a list without `"$defaults"` replaces the built-in rules ([auto mode](https://code.claude.com/docs/en/auto-mode#override-the-block-and-allow-rules)), so it dropped Claude Code's own hard-deny rules. `~/.claude/settings.json` is outside the project: the removal MUST be shown, and made only after the user's yes.

@@ -2,7 +2,7 @@
 
 Commit the wiki's local edits, pull with rebase, then push. Apply this project's overrides first: the `## Sync` section of `Wiki-Maintenance.md`, and `wiki-branch` in `Home.md` (rules in `SKILL.md`).
 
-**Approval.** `sync` writes only when the user approved it in the conversation: they typed `/wiki sync`, or asked in their own words to sync, commit or push the wiki. Then it is the approval for the commit, pull and push below, in `<wiki>` only, and MUST NOT ask to re-confirm. When the model picked this skill for another request ("save that to the wiki"), MUST NOT sync: edit, report, stop. MUST NOT stage, commit or push anything in the code repo or any other repo.
+**Approval.** `sync` writes only when the user typed `/wiki sync`. That is the approval for the commit, pull and push below, in `<wiki>` only, and MUST NOT ask to re-confirm. A plain request to sync, commit or push the wiki is not: MUST answer with `/wiki sync` and what it will do, then stop. When the model picked this skill for another request ("save that to the wiki"), MUST NOT sync: edit, report, stop. MUST NOT stage, commit or push anything in the code repo or any other repo.
 
 **Why pull before push:** a wiki can be edited in the browser, so the local copy drifts silently. Committing first means the rebase never touches uncommitted work; pulling before pushing avoids a rejected push and any temptation to force.
 
@@ -11,7 +11,7 @@ Commit the wiki's local edits, pull with rebase, then push. Apply this project's
 These stops (steps 1 and 2) and pull-before-push hold even when a `## Sync` section replaces the steps (`SKILL.md` safeguards). The overrides were read once at the start of the run; a pull does not change them mid-run.
 
 1. **State.** `git -C <wiki> status`. If it reports a rebase or merge in progress, or unmerged paths, STOP and report it: a previous conflict is unresolved.
-2. **Branch.** The current branch is `git -C <wiki> branch --show-current`. If it is empty (a detached HEAD), STOP and report. If `wiki-branch` is set and differs from it, STOP and report both; MUST NOT check out another branch. Otherwise use it as `<branch>`. GitHub wikis default to `master`; MUST NOT assume `master` or `main`.
+2. **Branch.** The current branch is `git -C <wiki> branch --show-current`. If it is empty (a detached HEAD), STOP and report. If `wiki-branch` is set and differs from it, STOP and report both; MUST NOT check out another branch. Otherwise use it as `<branch>`. MUST NOT assume `master` or `main`: the team's GitHub wikis are on `master` where the code is on `main` (seen in use).
 3. **Survey.** `git -C <wiki> status --porcelain`. Name every untracked file (`??`), page or not, and every modified file this session did not edit, then include them: the user asked to sync the wiki, not a subset. A file that is not a wiki page (a stray script, an archive, a secret) MUST be named on its own line, and the user asked before it is committed. On a "no" for an untracked file, leave it out and carry on with the rest. On a "no" for a tracked, modified file, stop before committing: the pull in step 5 refuses to rebase over an uncommitted change, so the user decides what to do with it first. If the tree is clean, skip to step 5.
 4. **Commit.**
    1. Read the changes: `git -C <wiki> diff` for tracked files, and Read each untracked file (the diff omits them).

@@ -6,7 +6,7 @@ license: MIT
 
 # Claude Code docs
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 

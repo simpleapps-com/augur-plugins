@@ -19,17 +19,18 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='**/*.cjs' 'scripts/**/*.test.ts' 'tests/**/*.test.ts'",
     "knip": "knip",
-    "specs": "node plugins/augur-build/skills/spec-proven-design/scripts/spec-proven.ts generate plugins/augur-build/skills/spec-proven-design/specs/SPD-1.md --model models/Spd1.dfy --examples models/Spd1Examples.dfy --js plugins/augur-build/skills/spec-proven-design/scripts/spd1.cjs",
-    "specs:check": "node plugins/augur-build/skills/spec-proven-design/scripts/spec-proven.ts check plugins/augur-build/skills/spec-proven-design/specs/SPD-1.md",
+    "specs": "node scripts/specs.ts generate",
+    "specs:check": "node scripts/specs.ts check",
     "proofs": "pnpm run specs --check && pnpm run specs:check --since origin/main && lsc gen-check --backend=dafny && augur-formal-lsc-check && augur-formal-layers --check && augur-formal-verify",
     "proofs:model": "augur-formal-verify models/*.dfy",
     "proofs:z3": "augur-formal-z3",
     "prepare": "lefthook install",
-    "quality": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm knip && pnpm test && pnpm validate"
+    "quality": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm knip && pnpm test && pnpm validate && pnpm specs:check"
   },
   "knip": {
     "entry": [
       "scripts/*.ts",
+      "specs/*.cjs",
       "tests/**/*.test.ts",
       "plugins/*/scripts/work.ts",
       "plugins/*/skills/*/scripts/cleanup-plan.ts",

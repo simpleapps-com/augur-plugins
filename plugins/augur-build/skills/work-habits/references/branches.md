@@ -18,6 +18,6 @@ The behaviour stays here; the procedure belongs to the skills that run git.
 
 When a second piece of work MUST NOT disturb the current checkout, SHOULD delegate it to a subagent with `isolation: "worktree"` (Claude Code's Agent tool) instead of switching branches.
 
-- The main session MUST NOT move into the worktree itself: a session that enters a worktree is sealed off from the project's `wip/` and `tmp/`.
+- The main session MUST NOT move into the worktree itself: Claude Code keeps a session that enters a worktree from editing the main checkout ([isolation](https://code.claude.com/docs/en/worktrees.md#how-claude-code-enforces-isolation)), and it could not reach the project's `wip/` and `tmp/` either (seen in use).
 - The subagent is sealed the same way, so its brief MUST carry the WIP and wiki content it needs.
-- A kept worktree whose work is pushed MUST be removed, and only after a check that it holds no unpushed commit: git refuses to remove a worktree only for uncommitted files, so an unpushed commit would be orphaned. MUST NOT force the removal; a refusal means it still holds work, so ask.
+- A kept worktree whose work is pushed MUST be removed, and only after a check that it holds no unpushed commit: git refuses to remove a worktree for untracked or modified files ([git worktree remove](https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-remove)), not for an unpushed commit, which would be orphaned. MUST NOT force the removal; a refusal means it still holds work, so ask.

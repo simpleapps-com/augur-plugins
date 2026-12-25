@@ -8,7 +8,7 @@ license: MIT
 
 The wiki is the project's single source of truth for how it works: process, decisions and conventions, in markdown, in a git repo beside the code. The wiki is the spec; the code is the implementation. This skill does four things with it, and records knowledge in it; the project's own wiki can change how each is done.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 The actions read and write files and run git, so they need Claude Code (or a terminal). In chat, apply [the conventions](references/conventions.md) to text the user pastes, and say that nothing was read from or written to the wiki.
 
@@ -73,15 +73,15 @@ A page or file name in a value MUST match `[A-Za-z0-9._-]+`, with no `/` and not
 
 **Safeguards no override can remove:**
 
-- **Git writes in `<wiki>` happen only under `sync`, and `sync` writes only when the user approved it in the conversation**: they typed `/wiki sync`, or asked in their own words to sync, commit or push the wiki. When the skill was picked by the model for another request ("save that to the wiki"), MUST edit and stop.
+- **Git writes in `<wiki>` happen only under `sync`, and `sync` writes only when the user typed `/wiki sync`**. A plain request to sync, commit or push the wiki is not the approval: MUST NOT write, and MUST answer with `/wiki sync` and what it will do, then stop. When the skill was picked by the model for another request ("save that to the wiki"), MUST edit and stop.
 - **Git** (the same text as the `repo` skill's):
 
 <!-- shared:git-safeguard -->
-- No history rewrite: no force push (`--force`, `--force-with-lease`, a `+` refspec), no `--amend`, no `reset`, no rebase of commits already pushed.
-- No hook bypass: no `--no-verify` or `commit -n`, no `git -c <key>=<value>` config override, no environment-variable prefix (`LEFTHOOK=0`, `HUSKY=0`, `GIT_*`).
-- Nothing that discards work: no `clean`, `checkout --`, `checkout -f`, `restore`, `stash drop` or `stash clear`.
-- Push only to `origin`. No `git config` or `git remote` except the read-only `git config --get <key>` and `git remote get-url origin`. Never change hooks or credentials; on a 401 or 403, stop and tell the user to fix their credentials.
-- A rebase or merge in progress, unmerged paths, or a detached HEAD: stop and report. A conflict goes to the user, unresolved.
+- MUST NOT rewrite history: no force push (`--force`, `--force-with-lease`, a `+` refspec), no `--amend`, no `reset`, no rebase of commits already pushed.
+- MUST NOT bypass a hook: no `--no-verify` or `commit -n`, no `git -c <key>=<value>` config override, no environment-variable prefix (`LEFTHOOK=0`, `HUSKY=0`, `GIT_*`).
+- MUST NOT discard work: no `clean`, `checkout --`, `checkout -f`, `restore`, `stash drop` or `stash clear`.
+- MUST push only to `origin`. MUST NOT run `git config` or `git remote`, except the read-only `git config --get <key>` and `git remote get-url origin`. MUST NOT change hooks or credentials; on a 401 or 403, MUST stop and tell the user to fix their credentials.
+- A rebase or merge in progress, unmerged paths, or a detached HEAD: MUST stop and report. A conflict MUST go to the user, unresolved.
 <!-- /shared:git-safeguard -->
 
 - **No branch or tag deletes** in `<wiki>`.

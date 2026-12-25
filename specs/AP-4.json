@@ -1,0 +1,223 @@
+{
+  "examples": {
+    "AP-4-1": {
+      "good": [
+        {
+          "fields": ["name", "description"]
+        },
+        {
+          "fields": ["name", "description", "license", "compatibility", "metadata", "allowed-tools"]
+        }
+      ],
+      "broken": [
+        {
+          "fields": ["name"]
+        },
+        {
+          "fields": []
+        }
+      ]
+    },
+    "AP-4-3": {
+      "good": [
+        {
+          "name": "a"
+        },
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "broken": [
+        {
+          "name": ""
+        },
+        {
+          "name": "-docs"
+        },
+        {
+          "name": "docs-"
+        },
+        {
+          "name": "Docs"
+        },
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "AP-4-4": {
+      "good": [
+        {
+          "name": "claud"
+        }
+      ],
+      "broken": [
+        {
+          "name": "my-anthropic-helper"
+        }
+      ]
+    },
+    "AP-4-5": {
+      "good": [
+        {
+          "characters": 1
+        }
+      ],
+      "broken": [
+        {
+          "characters": 0
+        }
+      ]
+    },
+    "AP-4-6": {
+      "good": [],
+      "broken": [
+        {
+          "description": "<"
+        },
+        {
+          "description": ">"
+        }
+      ]
+    },
+    "AP-4-7": {
+      "good": [
+        {
+          "lines": 499,
+          "characters": 13461
+        }
+      ],
+      "broken": [
+        {
+          "lines": 500,
+          "characters": 9000
+        },
+        {
+          "lines": 499,
+          "characters": 13462
+        }
+      ]
+    },
+    "AP-4-8": {
+      "good": [
+        {
+          "references": [],
+          "named": []
+        }
+      ],
+      "broken": []
+    },
+    "AP-4-9": {
+      "good": [
+        {
+          "linked": [],
+          "files": ["SKILL.md"]
+        }
+      ],
+      "broken": []
+    },
+    "AP-4-10": {
+      "good": [
+        {
+          "lines": 100,
+          "headings": []
+        }
+      ],
+      "broken": [
+        {
+          "lines": 101,
+          "headings": []
+        }
+      ]
+    },
+    "AP-4-11": {
+      "good": [
+        {
+          "words": ["__init__"]
+        }
+      ],
+      "broken": [
+        {
+          "words": ["__init__", "mcp__plugin_example__list"]
+        }
+      ]
+    },
+    "AP-4-12": {
+      "good": [],
+      "broken": [
+        {
+          "blocks": []
+        }
+      ]
+    },
+    "AP-4-13": {
+      "good": [
+        {
+          "copies": ["a1"]
+        }
+      ],
+      "broken": []
+    },
+    "AP-4-14": {
+      "good": [
+        {
+          "marks": 0,
+          "blocks": 0
+        }
+      ],
+      "broken": []
+    },
+    "AP-4-15": {
+      "good": [],
+      "broken": [
+        {
+          "command": "launcher",
+          "skills": []
+        }
+      ]
+    },
+    "AP-4-17": {
+      "good": [
+        {
+          "hint": "[help]"
+        },
+        {
+          "hint": "[load | help] [...]"
+        }
+      ],
+      "broken": [
+        {
+          "hint": ""
+        },
+        {
+          "hint": "[helper]"
+        }
+      ]
+    },
+    "AP-4-18": {
+      "good": [],
+      "broken": [
+        {
+          "command": "launcher",
+          "named": ["launcher", "repo"],
+          "placeholders": ["$ARGUMENTS"]
+        },
+        {
+          "command": "launcher",
+          "named": [],
+          "placeholders": ["$ARGUMENTS"]
+        }
+      ]
+    }
+  },
+  "bugs": {},
+  "excuses": {},
+  "links": {
+    "https://agentskills.io/specification": "2026-12-24",
+    "https://claude.com/docs/skills/how-to.md": "2026-12-24",
+    "https://code.claude.com/docs/en/skills.md": "2026-12-24",
+    "https://platform.claude.com/docs/en/about-claude/glossary": "2026-12-24",
+    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices": "2026-12-24",
+    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview": "2026-12-24"
+  }
+}

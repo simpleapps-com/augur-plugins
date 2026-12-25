@@ -29,7 +29,7 @@ Scans a site for custom code that an installed `@simpleapps-com/augur-*` package
    | server | `CredentialsProvider\|providers:.*Credentials` | hand-built auth (unless the file uses the package's auth factory) |
    | standards | `from .(lucide-react\|@heroicons/react)` | another icon library |
 
-   In the table, `\|` is escaped for the table: the pattern itself uses a plain `|`. Also `ls <site>`: any `tailwind.config.*` (`.ts`, `.js`, `.mjs`, `.cjs`) is a Tailwind v3 config.
+   In the table, `\|` is escaped for the table: the pattern itself uses a plain `|`. Also `ls <site>`: any `tailwind.config.*` (`.ts`, `.js`, `.mjs`, `.cjs`) is a legacy JavaScript config, which v4 loads with the `@config` directive ([Tailwind](https://tailwindcss.com/docs/functions-and-directives#config-directive)).
 5. **Judge each match** by reading the file: a match is a lead, not a finding. Drop what the package does not actually replace, and what belongs in the site ("What stays in the site" in `SKILL.md`).
 6. **Partial migrations.** For a definition (`function useDebounce` in `src/hooks/`), check whether that file already imports from `@simpleapps-com/augur-*`. For an import (`from "@/lib/utils"`), open the module it imports from and check that file instead. Either way, a file that already uses a package and keeps a local copy is a partial migration, reported apart from new findings.
 

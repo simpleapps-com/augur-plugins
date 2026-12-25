@@ -28,7 +28,7 @@ Whether to move and which branches to delete come from `cleanup-plan.ts`, a scri
    - `mergedHeads`: every `headRefOid` from `gh pr list --repo <R> --head <branch> --state merged --json number,headRefOid`;
    - `listedMerged`: `git -C <repo> branch --merged <default>` lists it.
 4. **Branches.** Run `cleanup-plan.ts branches '{"dirty":…,"current":"…","default":"…","branches":[{"name":"…","tip":"…","mergedHeads":["…"],"listedMerged":…}]}'`. For each branch it answers a `step` and a `reason`:
-   - `force-delete`: `git -C <repo> branch -D <branch>` (a squash merge leaves git calling it unmerged);
+   - `force-delete`: `git -C <repo> branch -D <branch>` (`-d` takes only a branch [git finds merged](https://git-scm.com/docs/git-branch#Documentation/git-branch.txt--d), and after a squash merge it does not: seen in use);
    - `safe-delete`: `git -C <repo> branch -d <branch>`;
    - `keep`: nothing. Report the reason.
 

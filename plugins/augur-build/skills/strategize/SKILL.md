@@ -8,7 +8,7 @@ license: MIT
 
 Works out the strategy before any code: talks it through with the user until both agree on what is being built and why, and researches the approach until the recommendation rests on sources, not guesses. It changes no code and never touches git.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 

@@ -18,6 +18,7 @@
       "Bash(md5sum:*)",
       "Bash(pnpm:*)",
       "Bash(pwd:*)",
+      "Bash(sed:*)",
       "Bash(readlink:*)",
       "Bash(rg:*)",
       "Bash(wc:*)",
@@ -27,7 +28,6 @@
     "deny": [
       "Bash(cd:*)",
       "Bash(kill:*)",
-      "Bash(sed:*)",
       "Bash(pkill:*)"
     ],
     "ask": []

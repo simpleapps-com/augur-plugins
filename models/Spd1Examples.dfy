@@ -415,4 +415,40 @@ module SPD1Examples {
   lemma R33Broken2()
     ensures !M.R33(index := [], current := ["| ABC-1 | draft |"])
   { M.R33Steps(); }
+
+  lemma R34Good1()
+    ensures M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := ["2026-12-24"], updatedAt := "2026-12-24T20:15:00Z", changedSince := "2026-12-24T18:34:30Z")
+  { M.R34Steps(); }
+
+  lemma R34Good2()
+    ensures M.R34(status := "approved", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := ["2026-11-03"], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Good3()
+    ensures M.R34(status := "draft", links := [], listed := [], readOn := [], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Good4()
+    ensures M.R34(status := "retired", links := ["https://calver.org"], listed := [], readOn := [], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Broken1()
+    ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := ["2026-11-03"], updatedAt := "2026-12-24T20:15:00Z", changedSince := "2026-12-01T09:00:00Z")
+  { M.R34Steps(); }
+
+  lemma R34Broken2()
+    ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := [], readOn := [], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Broken3()
+    ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := ["2026-12-25"], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Broken4()
+    ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := ["2026-02-30"], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
+
+  lemma R34Broken5()
+    ensures !M.R34(status := "draft", links := ["https://calver.org"], listed := ["https://calver.org"], readOn := [""], updatedAt := "2026-12-24T20:15:00Z", changedSince := "")
+  { M.R34Steps(); }
 }

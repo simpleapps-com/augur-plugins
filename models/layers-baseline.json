@@ -1,17 +1,17 @@
 {
   "fitLower": 3,
   "upward": 0,
-  "copies": 0,
+  "copies": 2,
   "renamed": 1,
   "bodies": 1,
-  "shared": 0,
+  "shared": 28,
   "cited": 0,
   "agreements": 0,
   "unlinkedStandards": 0,
   "standardAgreements": 0,
   "statedBelow": 0,
   "patterns": 0,
-  "wrappers": 2,
+  "wrappers": 4,
   "unused": 0,
-  "repeated": 1
+  "repeated": 0
 }

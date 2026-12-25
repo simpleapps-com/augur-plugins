@@ -16,7 +16,7 @@ Each skill answers `help` with how it is used.
 
 ## Install
 
-Not yet tested on any surface: the first release check is a Semrush sign-in and one report in Claude Code. On claude.ai, Semrush also offers its own Semrush app inside Claude ([Semrush: MCP server](https://developer.semrush.com/api/v4/introduction/semrush-mcp/)); use that there until this plugin's connector is checked.
+Not yet tested on any surface: the first release check is a Semrush sign-in and one report in Claude Code. On claude.ai, Semrush also offers its own Semrush app inside Claude ([Semrush: Claude](https://developer.semrush.com/api/v4/semrush-mcp/claude/)); use that there until this plugin's connector is checked.
 
 **Claude Code:**
 
@@ -33,7 +33,7 @@ On Claude Code older than 2.1.275, add the marketplace first with `/plugin marke
 
 ## Sign in
 
-Sign in with your own Semrush account; the account needs a Semrush plan that includes API access, or an API units package; Semrush lists the plans on its [MCP page](https://developer.semrush.com/api/v4/introduction/semrush-mcp/). The plugin holds no credentials. `web-vitals` needs no sign-in: it calls Google's public [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started).
+Sign in with your own Semrush account; the account needs an eligible Semrush subscription, and what it can read depends on the subscription and its API access ([Semrush: MCP server](https://developer.semrush.com/api/v4/introduction/semrush-mcp/)). The plugin holds no credentials. `web-vitals` needs no sign-in: it calls Google's public [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started).
 
 - **Claude Code:** run `/mcp`, choose the Semrush server, and follow the sign-in steps.
 - **claude.ai, Desktop, Cowork:** open the plugin's **Connectors** tab and connect it.

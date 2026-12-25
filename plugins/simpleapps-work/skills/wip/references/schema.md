@@ -37,12 +37,12 @@ wiki_candidates:
 | Field | Values | Written by |
 |-------|--------|------------|
 | `issue` | GitHub or Basecamp URL; empty when freeform | creating |
-| `branch` | The work branch, recorded read-only whenever the current branch is not `<default>` | bare `/wip`, `implement`, `process` |
+| `branch` | The work branch, recorded read-only whenever the current branch is not `<default>` | bare `/wip`, `implement`, `update`, `process` |
 | `status` | `open`, `in-progress`, `shipped`, `abandoned` | see the lifecycle |
 | `created` | ISO date; never changes | creating |
 | `last_reviewed` | ISO date | every run that changes the WIP, or where the user confirms it is still active (not `triage`, which only reads) |
 | `shipped_at` | ISO date (the date part of a timestamp): the PR's merge date, the issue's close date, or the day abandoned | `process`, once |
-| `pr` | PR URL, or a commit SHA | bare `/wip`, `implement`, `process` |
+| `pr` | PR URL, or a commit SHA | bare `/wip`, `implement`, `update`, `process` |
 | `disposition` | `keep`, `promote`, `delete`, or empty (not decided) | the user, or `process` on their answer |
 | `wiki_candidates` | Comma-separated wiki page names | the user, or `process` drafting a promotion |
 
@@ -89,7 +89,7 @@ Each criterion is a `- [ ]` line, written before the work so the work can be che
 - **Provable in a conversation:** met by something Claude can show in its output (a command's output, a test result, a page fetched, a file excerpt, a diff), so the [Goal](#goal) check can judge it. One that only a person can judge (a client's sign-off, a look-and-feel call) is still written, with `_(manual)_` after its source tag, and is left out of the Goal.
 - **Proportional:** a one-line request gets one criterion.
 - **Permanent:** MUST NOT be reworded, deleted, or unticked once written. A criterion that turns out wrong, impossible or out of scope stays, with the reason under Analysis > Risks.
-- **Ownership:** creating writes the explicit ones from the source; `investigate` adds inferred ones; `implement` ticks only what it can point to in the diff, and copies each unticked one to Implementation > Open questions with the reason.
+- **Ownership:** creating writes the explicit ones from the source; `investigate` adds inferred ones; `implement` ticks only what it can point to in the diff, and copies each unticked one to Implementation > Open questions with the reason; `update` ticks on the same terms and keeps those reasons current.
 
 An unticked box is a visible omission; ticking one that was not earned is a false statement the user will read. A WIP from an issue or Basecamp item MUST have the section; a freeform WIP SHOULD, from the user's stated goal.
 
