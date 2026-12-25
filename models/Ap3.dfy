@@ -135,7 +135,7 @@ module AP3 {
     var root := "https://" + host + "/";
     var url := "https://" + host + more;
     assert root[8 + |host|] == '/' && url[8 + |host|] == more[0];
-    if U.StartsWithAt(url, root, 0) { assert url[0..|root|][8 + |host|] == url[8 + |host|]; }
+    assert url[0..|root|][8 + |host|] == url[8 + |host|];
   }
 
   // Our domain further on in the address is not our host.

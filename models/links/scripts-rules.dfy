@@ -352,7 +352,7 @@ lemma SharedNameEndMatchesModel(s: string, i: nat)
 }
 
 lemma OpenEndMatchesModel(s: string, i: nat)
-  requires i < |s|
+  requires i < |s| // needed: openEnd requires it
   ensures openEnd(s, i) == Marketplace.OpenEnd(s, i)
 {
   if i + 12 <= |s| { SharedNameEndMatchesModel(s, i + 12); }
@@ -419,7 +419,7 @@ lemma SpaceEndIsScan(s: string, i: nat)
 }
 
 lemma MarkerEndMatchesModel(s: string, i: nat)
-  requires i < |s|
+  requires i < |s| // needed: markerEnd requires it
   ensures markerEnd(s, i) == Marketplace.MarkerEnd(s, i)
 {
   if i + 4 <= |s| { SpaceEndMatchesModel(s, i + 4); }

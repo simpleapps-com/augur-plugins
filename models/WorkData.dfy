@@ -52,7 +52,7 @@ module WorkData {
 
   // A run ends where its class stops: everything before is in the class, the end is not.
   lemma RepoRunIsMaximal(s: string, i: nat)
-    requires i <= |s|
+    requires i <= |s| // needed: RepoRunEnd requires it
     ensures forall k :: i <= k < RepoRunEnd(s, i) ==> RepoChar(s[k] as int)
     ensures RepoRunEnd(s, i) == |s| || !RepoChar(s[RepoRunEnd(s, i)] as int)
   {
@@ -130,7 +130,9 @@ module WorkData {
     assert pre == gh + "-" && gh[3..] == name && pre[..j] == gh;
     assert id[..j] == pre[..j] && id[3..j] == gh[3..];
     assert id[..3] == "gh-" && id[3..j] == name && id[j] == '-';
-    NumberHasNoHyphen(id, j + 1, num);
+    // The number holds no hyphen, so the last one is the one before it.
+    D.AllDigitsByCode(num);
+    forall k | j < k < |id| ensures id[k] != '-' { assert id[k] == num[k - j - 1]; }
     UTexts.LastIndexOfCodeIsLast(id, 45, |id|);
     LowerKeepsShape(repo);
     UScans.IndexOfCodeNone(name, 46, 0);
@@ -141,16 +143,6 @@ module WorkData {
     assert |num| > 0 && D.AllDigits(num) && NoLineEnd(name);
     assert U.IndexOfCode(name, 46, 0) == -1;
     assert ParseGithubId(id, org) == GithubParts(true, org, name, num);
-  }
-
-  lemma NumberHasNoHyphen(id: string, from: nat, num: string)
-    requires from <= |id| && id[from..] == num && D.AllDigits(num)
-    ensures forall k :: from <= k < |id| ==> id[k] != '-'
-  {
-    forall k | from <= k < |id| ensures id[k] != '-' {
-      assert id[k] == num[k - from];
-      assert F.DigitCode(num[k - from] as int);
-    }
   }
 
   // Lowering keeps a text free of line ends and dots.
@@ -714,18 +706,8 @@ module WorkData {
       if |inner| == 0 then YamlValue(true, "", []) else YamlValue(true, "", SplitItems(inner, 0))
   }
 
-  // String.prototype.trim is augur-formal's Utils.Trim. It leaves a text with no whitespace at
-  // either end as it is (UtilsScans.TrimKeepsText), and drops a single leading space.
-  lemma TrimLeadingSpace(t: string)
-    requires |t| > 0 && !F.JsSpaceCode(t[0] as int) && !F.JsSpaceCode(t[|t| - 1] as int)
-    ensures U.Trim(" " + t) == t
-  {
-    var u := " " + t;
-    assert u[0] == ' ' && u[1] == t[0] && u[|u| - 1] == t[|t| - 1];
-    UScans.TrimOf(u, 1, |u|);
-    assert u[1..|u|] == t;
-  }
-
+  // String.prototype.trim is augur-formal's Utils.Trim, and what it leaves is UtilsScans.TrimOf and
+  // TrimKeepsText.
   lemma FormattedIsSolid(t: string)
     ensures |FormatScalar(t)| > 0
     ensures !F.JsSpaceCode(FormatScalar(t)[0] as int) && !F.JsSpaceCode(FormatScalar(t)[|FormatScalar(t)| - 1] as int)
@@ -755,7 +737,8 @@ module WorkData {
   {
     var f := FormatScalar(t);
     FormattedIsSolid(t);
-    TrimLeadingSpace(f);
+    UScans.TrimOf(" " + f, 1, 1 + |f|);
+    assert (" " + f)[1..1 + |f|] == f;
     UScans.TrimKeepsText(f);
     ScalarRoundTrip(t);
     if IsPlain(t) { assert f[0] != '[' by { assert !Mark(f[0] as int); } }

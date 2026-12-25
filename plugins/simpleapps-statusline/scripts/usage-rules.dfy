@@ -56,13 +56,12 @@ function isEpochSeconds(n: real): bool
   (n < (1000000000000 as real))
 }
 
-function resetForm(ms: real, now: real, sameDay: bool): ResetForm
+function resetForm(ms: int, now: int, sameDay: bool): ResetForm
 {
-  var days := ((ms - now) / (86400000 as real));
-  if ((days < (1 as real)) && sameDay) then
+  if (((ms - now) < 86400000) && sameDay) then
     ResetForm.time
   else
-    if (days < (7 as real)) then
+    if ((ms - now) < 604800000) then
       ResetForm.weekday
     else
       ResetForm.date

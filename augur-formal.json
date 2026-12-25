@@ -2,5 +2,26 @@
   "models": "models",
   "links": "links",
   "scopes": ["@simpleapps-com/"],
-  "lemmascript": { "lists": "root", "linkNames": "free" }
+  "lemmascript": { "lists": "root", "linkNames": "free" },
+  "coverage": {
+    "baseline": "proof-coverage.json",
+    "keptContracts": {
+      "string,number,(c: number) => boolean\n//@ requires #1 <= #0.length\n//@ ensures #1 <= \\result && \\result <= #0.length": "the general text scan: each plugin is installed alone, with only its own folder",
+      "T[],number,(x: T) => boolean\n//@ requires #1 <= #0.length\n//@ ensures #1 <= \\result && \\result <= #0.length": "the general list scan: each plugin is installed alone, with only its own folder"
+    },
+    "keptBodies": {
+      "string,number,(c: number) => boolean\nlet #5 = #2;\nwhile (#5 < #1.length && #3(#1.charCodeAt(#5))) {\n#5 = #5 + 1;\n}\nreturn #5;": "the general text scan: each plugin is installed alone, with only its own folder",
+      "T[],number,(x: T) => boolean\nlet #5 = #2;\nwhile (#5 < #1.length && #3(#1[#5]!)) {\n#5 = #5 + 1;\n}\nreturn #5;": "the general list scan: each plugin is installed alone, with only its own folder",
+      "string,string,number\nlet #4 = #3;\nwhile (#4 + #2.length <= #1.length && #1.slice(#4, #4 + #2.length) !== #2) {\n#4 = #4 + 1;\n}\nreturn #4 + #2.length <= #1.length;": "a text search: each plugin is installed alone, with only its own folder",
+      "string[],string,number\nlet #4 = #3;\nwhile (#4 < #1.length && #1[#4] !== #2) {\n#4 = #4 + 1;\n}\nreturn #4 < #1.length;": "a list search: a plugin is installed alone, and a skill's scripts stay in the skill's folder",
+      "number\nreturn (\n#1 === 5760 ||\n(#1 >= 8192 && #1 <= 8202) ||\n#1 === 8232 ||\n#1 === 8233 ||\n#1 === 8239 ||\n#1 === 8287 ||\n#1 === 12288 ||\n#1 === 65279\n);": "JavaScript's whitespace above ASCII: each plugin is installed alone, with only its own folder"
+    },
+    "realAllowed": {
+      "plugins/simpleapps-statusline/scripts/usage-rules.ts isEpochSeconds": "compares a number and does no arithmetic",
+      "plugins/simpleapps-statusline/scripts/usage-rules.ts levelOf": "compares a percent and does no arithmetic",
+      "plugins/simpleapps-statusline/scripts/usage-rules.ts windowElapsed": "a percent that is only shown, as a whole number or as a colour",
+      "plugins/simpleapps-statusline/scripts/usage-rules.ts windowLevel": "rounding can change only a colour, and only at the edge between two",
+      "plugins/simpleapps-statusline/scripts/usage-rules.ts meterFill": "rounding can change only one cell of a meter, and only at a cell's edge"
+    }
+  }
 }

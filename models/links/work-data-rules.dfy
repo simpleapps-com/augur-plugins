@@ -350,7 +350,7 @@ lemma SpaceStartMatchesModel(s: string, lo: nat, e: nat)
 }
 
 lemma KeywordEndsAtMatchesModel(s: string, lo: nat, e: nat, k: string)
-  requires lo <= e <= |s|
+  requires lo <= e <= |s| // needed: keywordEndsAt requires it
   ensures keywordEndsAt(s, lo, e, k) == WorkData.KeywordEndsAt(s, lo, e, k)
 {
   if |k| <= e - lo { LowerMatchesModel(s[e - |k|..e]); }
@@ -395,7 +395,7 @@ lemma KeywordsUnfold(s: string, lo: nat, e: nat)
 // closesBefore unfolded: the code alone, proved apart so the model's scan facts are not in its
 // context (with them, this one step ran near the time limit and timed out in a full run).
 lemma ClosesBeforeIsAny(s: string, start: nat, lo: nat, e1: nat, e: nat)
-  requires start <= |s| && lo == (if start >= 24 then start - 24 else 0)
+  requires start <= |s| && lo == (if start >= 24 then start - 24 else 0) // needed: spaceStartBack requires it
   requires e1 == spaceStartBack(s, lo, start)
   requires e == if e1 > lo && s[e1 - 1] == ':' then spaceStartBack(s, lo, e1 - 1) else e1
   ensures closesBefore(s, start) == anyKeywordEndsAt(s, lo, e)
@@ -541,7 +541,7 @@ lemma BareRefAtMatchesModel(s: string, q: nat)
 }
 
 lemma BcRefAtMatchesModel(s: string, i: nat)
-  requires i <= |s|
+  requires i <= |s| // needed: bcRefAt requires it
   ensures AsHit(bcRefAt(s, i)) == WorkData.BcRefAt(s, i)
 {
   if i + 2 <= |s| { DigitRunEndMatchesModel(s, i + 2); }
@@ -743,7 +743,7 @@ lemma HeadFromMatchesModel(s: string, a: nat, m: nat)
 }
 
 lemma HeadAtMatchesModel(s: string, p: nat)
-  requires p <= |s|
+  requires p <= |s| // needed: headAt requires it
   ensures AsHead(headAt(s, p)) == WorkData.HeadAt(s, p)
 {
   if p + 5 <= |s| { HeadFromMatchesModel(s, p + 4, p + 5); }
@@ -1093,7 +1093,7 @@ lemma DayPartMatchesModel(s: string)
 }
 
 lemma AfterSecondsMatchesModel(s: string, p: nat)
-  requires p <= |s|
+  requires p <= |s| // needed: afterSeconds requires it
   ensures afterSeconds(s, p) == WorkData.AfterSeconds(s, p)
 {
   DigitsAtMatchesModel(s, p + 1, 2);
@@ -1177,7 +1177,6 @@ lemma IdFromFileMatchesModel(name: string, folder: string)
 // ---------------------------------------------------------------- order
 
 lemma CompareFromMatchesModel(a: string, b: string, i: nat)
-  requires i <= |a| && i <= |b|
   ensures compareFrom(a, b, i) == WorkData.U.CompareFrom(a, b, i)
   decreases |a| - i
 {
@@ -1238,13 +1237,13 @@ lemma StampShapeMatchesModel(s: string)
 }
 
 lemma TwoAtMatchesModel(s: string, i: nat)
-  requires i + 2 <= |s| && '0' <= s[i] <= '9' && '0' <= s[i + 1] <= '9'
+  requires i + 2 <= |s| && '0' <= s[i] <= '9' && '0' <= s[i + 1] <= '9' // needed: twoAt requires it
   ensures twoAt(s, i) == WorkLog.T.Two(s, i)
 {
 }
 
 lemma DaysFromCivilMatchesModel(y: int, m: int, d: int)
-  requires y >= 1 && 1 <= m <= 12 && d >= 1
+  requires y >= 1 && 1 <= m <= 12 && d >= 1 // needed: daysFromCivil requires it
   ensures daysFromCivil(y, m, d) == WorkLog.C.DaysFromCivil(y, m, d)
 {
 }
@@ -1391,7 +1390,7 @@ lemma ZoneAtMatchesModel(s: string)
 }
 
 lemma FractionMsMatchesModel(s: string, z: nat)
-  requires 19 <= z <= |s| && z != 20
+  requires 19 <= z <= |s| && z != 20 // needed: fractionMs requires it
   ensures fractionMs(s, z) == WorkLog.FractionMs(s, z)
 {
 }
@@ -1407,7 +1406,7 @@ lemma IsZoneMatchesModel(s: string, z: nat)
 
 // Two digits read by the code are augur-formal's `Timestamps.Two`, when both are digits.
 lemma TwoDigitsReadAsModel(s: string, i: nat)
-  requires i + 2 <= |s|
+  requires i + 2 <= |s| // needed: twoAt requires it
   ensures '0' <= s[i] <= '9' && '0' <= s[i + 1] <= '9' ==> twoAt(s, i) == WorkLog.T.Two(s, i)
 {
 }

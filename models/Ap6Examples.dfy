@@ -69,11 +69,11 @@ module AP6Examples {
   {}
 
   lemma R5Good1()
-    ensures M.R5(rules := ["git-safety", "lessons", "no-memory", "project", "subagent-briefing", "verify-before-asserting", "work-habits"])
+    ensures M.R5(rules := ["bash-simplicity", "git-safety", "lessons", "no-memory", "project", "subagent-briefing", "verify-before-asserting", "work-habits"])
   { M.R5Steps(); }
 
   lemma R5Broken1()
-    ensures !M.R5(rules := ["lessons", "no-memory", "subagent-briefing", "verify-before-asserting", "work-habits"])
+    ensures !M.R5(rules := ["bash-simplicity", "lessons", "no-memory", "subagent-briefing", "verify-before-asserting", "work-habits"])
   { M.R5Steps(); }
 
   lemma R5Broken2()
@@ -81,7 +81,11 @@ module AP6Examples {
   { M.R5Steps(); }
 
   lemma R5Broken3()
-    ensures !M.R5(rules := ["git-safety", "lessons", "no-memory", "subagent-briefing", "verify-before-asserting"])
+    ensures !M.R5(rules := ["bash-simplicity", "git-safety", "lessons", "no-memory", "subagent-briefing", "verify-before-asserting"])
+  { M.R5Steps(); }
+
+  lemma R5Broken4()
+    ensures !M.R5(rules := ["git-safety", "lessons", "no-memory", "subagent-briefing", "verify-before-asserting", "work-habits"])
   { M.R5Steps(); }
 
   lemma R6Good1()

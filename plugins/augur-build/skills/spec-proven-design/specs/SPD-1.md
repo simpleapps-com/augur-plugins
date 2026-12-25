@@ -1,7 +1,7 @@
 ---
 id: SPD-1
-version: 2026.12.3
-updated_at: 2026-12-24T20:07:31Z
+version: 2026.12.4
+updated_at: 2026-12-25T03:50:40Z
 status: approved
 approved_by: person
 depends_on:
@@ -625,7 +625,7 @@ A difference found between a system and its spec MUST be settled: the system is 
 
 ### SPD-1-32 An approved spec stays in force while it is changed
 
-An approved spec MUST NOT go back to being a draft: a change to it is drafted elsewhere until it is approved.
+An approved spec MUST NOT go back to being a draft: a change to it stays off the main branch until it is approved.
 
 - **Applies to:** every spec that is approved in an earlier copy.
 - **Reason:** otherwise nothing is in force while the change is discussed, and everything that depends on the spec is held up.
@@ -694,6 +694,24 @@ Every outside page a spec links MUST be read in full, and what the spec says of 
 `links` are the pages in the text, each without its `#` part, and `listed` and `readOn` the pages and days in the JSON file. `changedSince` is when the earlier copy was updated, or empty when the text and the JSON file are the same or there is no earlier copy. A day is read as it is written, in the time zone of `updated_at`.
 
 A person or an agent may do the reading. What could not be confirmed is said in the spec, or to the person asked to approve it. A page nobody can open is not confirmed: take the link out, or excuse the rule.
+
+### SPD-1-35 A spec is edited in place
+
+A change to a spec MUST be made in the spec's own file and the JSON file beside it, not in a copy.
+
+- **Applies to:** every change to a spec, drafts included.
+- **Reason:** a person can open the spec, watch the change as it is made, and take part in it. A copy hides the work until it is finished, and no check reads it. Once the two differ, a reader can't tell which one is the spec.
+- **Proof:** no other Markdown file in the git repo, committed or not, has the spec's id in its front matter.
+- **Review:** that the change was not drafted somewhere else first, such as in a work file or a chat.
+
+```json
+{
+  "good": { "file": "ABC-1.md", "sameId": ["ABC-1.md"] },
+  "broken": { "file": "ABC-1.md", "sameId": ["ABC-1.md", "../drafts/ABC-1-new.md"] }
+}
+```
+
+`sameId` are the files with the spec's id, as paths from the spec's folder. A file that git ignores is not read, and outside a git repo the rule is reported as not checked.
 
 ## What this spec does not cover
 

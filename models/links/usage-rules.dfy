@@ -60,7 +60,7 @@ lemma IsEpochSecondsMatchesModel(n: real)
 {
 }
 
-lemma ResetFormMatchesModel(ms: real, now: real, sameDay: bool)
+lemma ResetFormMatchesModel(ms: int, now: int, sameDay: bool)
   ensures resetForm(ms, now, sameDay) == ResetForm.time <==> StatusLine.ResetFormOf(ms, now, sameDay) == StatusLine.TimeOfDay
   ensures resetForm(ms, now, sameDay) == ResetForm.weekday <==> StatusLine.ResetFormOf(ms, now, sameDay) == StatusLine.Weekday
   ensures resetForm(ms, now, sameDay) == ResetForm.date <==> StatusLine.ResetFormOf(ms, now, sameDay) == StatusLine.DateOnly
@@ -80,13 +80,13 @@ lemma LevelOfMatchesModel(percent: real)
 }
 
 lemma WindowElapsedMatchesModel(resetMs: real, now: real, windowMs: real)
-  requires windowMs > 0.0
+  requires windowMs > 0.0 // needed: windowElapsed requires it
   ensures windowElapsed(resetMs, now, windowMs) == StatusLine.PaceExpected(resetMs, now, windowMs)
 {
 }
 
 lemma WindowLevelMatchesModel(percent: real, resetMs: real, now: real, windowMs: real)
-  requires windowMs > 0.0
+  requires windowMs > 0.0 // needed: windowLevel requires it
   ensures windowLevel(percent, resetMs, now, windowMs) == Level.high <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.High
   ensures windowLevel(percent, resetMs, now, windowMs) == Level.warn <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.Warn
   ensures windowLevel(percent, resetMs, now, windowMs) == Level.calm <==> StatusLine.WindowLevel(percent, resetMs, now, windowMs) == StatusLine.Calm

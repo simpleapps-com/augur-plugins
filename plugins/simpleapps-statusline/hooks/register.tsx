@@ -84,8 +84,8 @@ export function limitName(kind: string): string {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** When a limit resets, in ms since the epoch, from seconds or milliseconds since the epoch or an
-    ISO date (proved isEpochSeconds); undefined when unreadable. */
+/** When a limit resets, in whole ms since the epoch, from seconds or milliseconds since the epoch
+    or an ISO date (proved isEpochSeconds); undefined when unreadable. */
 export function resetMs(resetsAt: string | undefined): number | undefined {
   if (resetsAt === undefined) return undefined;
   const asNumber = Number(resetsAt);
@@ -94,7 +94,7 @@ export function resetMs(resetsAt: string | undefined): number | undefined {
     : isEpochSeconds(asNumber)
       ? asNumber * 1000
       : asNumber;
-  return Number.isNaN(ms) ? undefined : ms;
+  return Number.isNaN(ms) ? undefined : Math.floor(ms);
 }
 
 /** When a limit resets: the time today, else the weekday, else the date (proved resetForm; the

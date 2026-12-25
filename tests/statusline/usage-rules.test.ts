@@ -36,7 +36,7 @@ test("isEpochSeconds and resetForm are the old resetLabel's branches", () => {
   for (const n of [-1, 0, 1.5, 1e9, 999_999_999_999, 999_999_999_999.5, 1e12, 1.7e12])
     assert.equal(isEpochSeconds(n), n < 1e12, String(n));
   const day = 86_400_000;
-  for (const delta of [-day, 0, day - 1, day - 0.5, day, day + 1, 7 * day - 1, 7 * day, 30 * day])
+  for (const delta of [-day, 0, day - 1, day, day + 1, 7 * day - 1, 7 * day, 30 * day])
     for (const sameDay of [true, false]) {
       const days = delta / day;
       const old = days < 1 && sameDay ? "time" : days < 7 ? "weekday" : "date";

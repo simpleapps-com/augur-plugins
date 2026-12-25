@@ -1,7 +1,8 @@
 // Checks a spec against SPD-1, or a real system's facts against its own spec. This file gathers
 // facts and prints; whether a rule holds and what that means are the generated model's answers.
 import { execFileSync } from "node:child_process";
-import { basename, dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 import {
   findSpec,
@@ -267,6 +268,23 @@ function git(folder: string, args: string[]): string | undefined {
   }
 }
 
+/** SPD-1-35's facts: the repo's Markdown files, committed or not, that have the spec's id. */
+function copyCases(spec: Spec): [string, Case[]][] {
+  const folder = dirname(spec.path);
+  const every = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":/*.md"];
+  const listed = git(folder, every);
+  // Outside a git repo there is no list of files, so the rule is left unchecked
+  if (listed === undefined) return [];
+  const hasId = (file: string): boolean => {
+    const path = join(folder, file);
+    if (spec.id === "" || !existsSync(path)) return false;
+    const text = readFileSync(path, "utf8");
+    return text.includes(spec.id) && parseSpec(path, text, undefined).id === spec.id;
+  };
+  const sameId = listed.split("\0").filter((file) => file !== "" && hasId(file));
+  return [["35", one("files with its id", { file: spec.fileName, sameId })]];
+}
+
 /** The spec as it was at a git revision; undefined when it was not there yet. */
 function earlierCopy(spec: Spec, since: string): Spec | undefined {
   const folder = dirname(spec.path);
@@ -331,6 +349,7 @@ export function checkSpecs(
     const cases = new Map([
       ...ownCases(spec),
       ...folderCases(spec),
+      ...copyCases(spec),
       ...earlierCases(spec, before),
       ["18", exampleCases(of, "18")] as const,
       ["21", defaults] as const,

@@ -16,11 +16,22 @@
         { "rules": [] },
         {
           "rules": [
+            "bash-simplicity",
             "git-safety",
             "lessons",
             "no-memory",
             "subagent-briefing",
             "verify-before-asserting"
+          ]
+        },
+        {
+          "rules": [
+            "git-safety",
+            "lessons",
+            "no-memory",
+            "subagent-briefing",
+            "verify-before-asserting",
+            "work-habits"
           ]
         }
       ]

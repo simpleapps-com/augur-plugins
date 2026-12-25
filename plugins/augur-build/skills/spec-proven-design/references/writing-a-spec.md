@@ -51,7 +51,7 @@ Notes go here. They are not part of the rule.
 - Say what must be true, not how to do it.
 - **Name:** a few words, so that a report can be read without the spec open. The number is what never changes; the name may.
 - **Applies to:** the kinds of case the rule is about, and any that look alike and are not. "All but the old ones, for now" is not a limit but an excuse.
-- **Reason:** what goes wrong without the rule. It settles the case nobody thought of. It comes from a source or from the owner, never from the writer alone; give a decision in plain words with its date, not as a quote from a chat.
+- **Reason:** what goes wrong without the rule. It settles the case nobody thought of. It comes from a source or from the owner, never from the writer alone. It MUST persuade a reader who has never met the owner: say what breaks, never who decided or when. That record goes in the commit or the issue, in plain words, not as a quote from a chat.
 - **Proof:** how far the predicate goes, no further. **Review:** what is left for a person, or `Nothing.` Most rules are part proof, part review.
 - A rule no program can decide has a Review line only, and no predicate. A proof still to be written goes under **Proof, not built yet:**, and every report says so.
 - **Broken case:** optional, the name of a lemma in the model that shows what goes wrong when the rule is broken.

@@ -48,13 +48,15 @@ module StatusLine {
   predicate IsEpochSeconds(n: real) { n < 1000000000000.0 }
 
   // How it shows: the time of day when under a day away and on today's local date, else the
-  // weekday when under a week away, else the date. The local date is the caller's to read.
+  // weekday when under a week away, else the date. The local date is the caller's to read. Both
+  // times are whole milliseconds, which JavaScript subtracts exactly.
   datatype ResetForm = TimeOfDay | Weekday | DateOnly
 
-  function ResetFormOf(ms: real, now: real, sameDay: bool): ResetForm
+  function ResetFormOf(ms: int, now: int, sameDay: bool): ResetForm
   {
-    var days := (ms - now) / 86400000.0;
-    if days < 1.0 && sameDay then TimeOfDay else if days < 7.0 then Weekday else DateOnly
+    if ms - now < Du.ToMillis(Du.Days(1)).ms && sameDay then TimeOfDay
+    else if ms - now < Du.ToMillis(Du.Days(7)).ms then Weekday
+    else DateOnly
   }
 
   // ---------------------------------------------------------------- how full a limit is
@@ -124,7 +126,7 @@ module StatusLine {
 
   // Over the pace is always red; at most 80% of the pace and under 75% full is always green.
   lemma WindowLevelBounds(percent: real, resetMs: real, now: real, windowMs: real)
-    requires windowMs > 0.0
+    requires windowMs > 0.0 // needed: PaceExpected and WindowLevel require it
     ensures percent > PaceExpected(resetMs, now, windowMs) ==> WindowLevel(percent, resetMs, now, windowMs) == High
     ensures percent * 5.0 <= PaceExpected(resetMs, now, windowMs) * 4.0 && percent < 75.0 ==>
       WindowLevel(percent, resetMs, now, windowMs) == Calm

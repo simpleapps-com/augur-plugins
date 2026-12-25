@@ -34,6 +34,7 @@ const core = (name: string, text: string): string =>
 const WHOLE = {
   "repo/.claude/CLAUDE.md":
     "# Demo\n\n[Home](../../wiki/Home.md) [all](../../wiki/_Sidebar.md) [b](#a) [c](https://a.com)\n",
+  "repo/.claude/rules/bash-simplicity.md": "# Bash\n",
   "repo/.claude/rules/git-safety.md": `${core("git-safety", "Ask.\n\n- No force.")}Ours.\n`,
   "repo/.claude/rules/lessons.md": "# Lessons\n",
   "repo/.claude/rules/no-memory.md": "# No\n",
@@ -141,8 +142,15 @@ test("AP-6-4: a core is the skill's, and a project's lines go after it", () => {
   );
 });
 
-test("AP-6-5: the six needed rules are there", () => {
-  for (const name of ["lessons", "no-memory", "subagent-briefing", "work-habits"])
+test("AP-6-5: the seven needed rules are there", () => {
+  for (const name of [
+    "bash-simplicity",
+    "lessons",
+    "no-memory",
+    "subagent-briefing",
+    "verify-before-asserting",
+    "work-habits",
+  ])
     fails({ [rule(name)]: undefined }, "AP-6-5", ".claude/rules");
   const none = Object.keys(WHOLE).filter((file) => file.startsWith("repo/.claude/rules/"));
   const files = Object.fromEntries(none.map((file) => [file, undefined]));

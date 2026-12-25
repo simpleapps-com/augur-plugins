@@ -669,7 +669,7 @@ module WorkPane {
 
   // An id is watched exactly when some name has it as an issue.
   lemma WatchedIsSomeName(id: string, names: seq<string>, i: nat)
-    requires i <= |names|
+    requires i <= |names| // needed: WatchedFrom requires it
     ensures WatchedFrom(id, names, i) <==> exists k :: i <= k < |names| && IsIssueIdOf(id, "gh-" + names[k] + "-")
   {
   }
@@ -1016,7 +1016,7 @@ module WorkPane {
   }
 
   lemma IdFromMeansIn(ids: seq<int>, id: int, i: nat)
-    requires i <= |ids|
+    requires i <= |ids| // needed: IdFrom requires it
     ensures IdFrom(ids, id, i) <==> exists k :: i <= k < |ids| && ids[k] == id
   {
   }

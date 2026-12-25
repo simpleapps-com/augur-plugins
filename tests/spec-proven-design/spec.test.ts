@@ -127,7 +127,7 @@ test("the worked example's spec passes, and its lemmas can be generated", () => 
 
 test("the JavaScript gives SPD-1's examples the answers Dafny proved", () => {
   checkExamples(readSpec(SPD1_PATH), spd1);
-  assert.equal(spd1.numbers().length, 32);
+  assert.equal(spd1.numbers().length, 33);
 });
 
 test("SPD-1's committed files are current: examples, rules and the shipped model", () => {
@@ -146,7 +146,8 @@ test("a well-formed spec with another prefix passes, and a rule may be retired",
   const ok = check(write());
   assert.deepEqual(ok, {
     code: 0,
-    output: `ABC-1.md (draft): ok\n${NO_HISTORY}`,
+    // Outside a git repo, no copy of the spec can be looked for either
+    output: `ABC-1.md (draft): ok\n${NO_HISTORY.replace("SPD-1-32", "SPD-1-32, SPD-1-35")}`,
   });
   const retired = "### ABC-1-3 (retired)\n\nIt MUST NOT blink.\n";
   assert.equal(check(write({ rules: [...RULES, retired] })).code, 0);
@@ -484,6 +485,32 @@ test("--since: a retired spec comes back as a draft with a new version", () => {
   assert.match(now({}).output, /blocks: SPD-1-20/);
   const approved = now({ status: "approved", approved_by: "person", version });
   assert.match(approved.output, /blocks: SPD-1-20/);
+});
+
+test("SPD-1-35: a copy of a spec elsewhere in the repo blocks, committed or not", () => {
+  const dir = committed({});
+  const path = join(dir, "ABC-1.md");
+  const copies = /blocks: SPD-1-35 .*\n {6}files with its id: .*"\.\.\/notes\/new\.md"/;
+  assert.doesNotMatch(check(path).output, /SPD-1-35/);
+
+  // A page that only names the spec, or shows its front matter lower down, is no copy
+  const specs = join(dir, "specs");
+  mkdirSync(join(dir, "notes"));
+  mkdirSync(specs);
+  const moved = write({ dir: specs });
+  rmSync(path);
+  const text = readFileSync(moved, "utf8");
+  writeFileSync(join(dir, "notes/about.md"), `About ABC-1:\n\n${text}`);
+  assert.doesNotMatch(check(moved).output, /SPD-1-35/);
+
+  writeFileSync(join(dir, "notes/new.md"), text);
+  assert.match(check(moved).output, copies);
+  // A spec with no id has no copies to find; SPD-1-2 blocks it
+  assert.doesNotMatch(
+    check(write({ dir: specs, front: { id: "" }, name: "X" })).output,
+    /SPD-1-35/,
+  );
+  assert.match(check(write()).output, /not checked: .*SPD-1-35/);
 });
 
 test("--since: a new spec has no earlier copy, and a wrong revision is an error", () => {

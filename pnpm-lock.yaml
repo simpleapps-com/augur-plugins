@@ -15,8 +15,8 @@ importers:
         specifier: ^2026.12.4
         version: 2026.12.4(@trivago/prettier-plugin-sort-imports@6.0.2(prettier@3.10.1))(eslint@10.15.0(jiti@2.7.0))(prettier@3.10.1)(typescript@6.0.3)
       '@simpleapps-com/augur-formal':
-        specifier: ^2026.12.25
-        version: 2026.12.25(typescript@6.0.3)
+        specifier: ^2026.12.27
+        version: 2026.12.27(typescript@6.0.3)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -174,6 +174,10 @@ packages:
     resolution: {integrity: sha512-CP+d9PAZ0DAhU0XitSac0Nv8867k1NdTyR1z/YLha+kKLpW+E7NPciCK4nvV7H7rebRxpiWPoawM6FFT/61Buw==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/generator@7.29.21':
+    resolution: {integrity: sha512-XTvECOgxeSxxAn7QIbxC9yVz/FfQ1V3OTu/KXvPMT3oueG3BOHToGVlvRRt2FYV+dXiecxQ5Cc+MbcbQ8QKaBw==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-compilation-targets@7.29.13':
     resolution: {integrity: sha512-8WxJ4/Vmes3ghacj8VOJy3NW8eyHiFY/4thU/LSBuBE470+igjR/j1ZTNn8fV5VdNrLx6iXUwig526UdOvfP0w==}
     engines: {node: '>=6.9.0'}
@@ -210,6 +214,11 @@ packages:
 
   '@babel/parser@7.29.20':
     resolution: {integrity: sha512-hp/uLQa2Si2A8J2gOh0q6rWHuJq3krhqPS9NiTUKj4VNZrnvNd+Dicy+Ot0uJTVKc63XLZnny0Rg9KdUZLvHKQ==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  '@babel/parser@7.29.21':
+    resolution: {integrity: sha512-PBD4t1z/yythmTKxpfqMBzoILri96GfWiGk/oB9N6D9dRdX+8MRgv7SWuS2JKGMgqzPv8OmCRjQndxa0y9km7Q==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -628,8 +637,8 @@ packages:
       typescript:
         optional: true
 
-  '@simpleapps-com/augur-formal@2026.12.25':
-    resolution: {integrity: sha512-5MO0N2BhfhW/qt4Q2Lw7SJ8VWIuqSFxw7PUIgJpUmz8vaghCvUz+P/FL2ttcrRqMSe5pwvQp9SBKIiHYiez64Q==}
+  '@simpleapps-com/augur-formal@2026.12.27':
+    resolution: {integrity: sha512-ZD7p4UwBc46JH2y+BRkJktBE422xfHmRURE3Fspv/SyEUD5rUBbVs0C3bvGK7WQ7Q9UnpCWRPT7gnonN3hhgHw==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -1952,6 +1961,15 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
 
+  '@babel/generator@7.29.21':
+    dependencies:
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
+      jsesc: 3.1.0
+    optional: true
+
   '@babel/helper-compilation-targets@7.29.13':
     dependencies:
       '@babel/compat-data': 7.29.7
@@ -1992,6 +2010,11 @@ snapshots:
   '@babel/parser@7.29.20':
     dependencies:
       '@babel/types': 7.29.20
+
+  '@babel/parser@7.29.21':
+    dependencies:
+      '@babel/types': 7.29.20
+    optional: true
 
   '@babel/runtime@7.29.15': {}
 
@@ -2323,7 +2346,7 @@ snapshots:
       - prettier-plugin-svelte
       - supports-color
 
-  '@simpleapps-com/augur-formal@2026.12.25(typescript@6.0.3)':
+  '@simpleapps-com/augur-formal@2026.12.27(typescript@6.0.3)':
     optionalDependencies:
       typescript: 6.0.3
 
@@ -2561,8 +2584,8 @@ snapshots:
 
   '@trivago/prettier-plugin-sort-imports@6.0.2(prettier@3.10.1)':
     dependencies:
-      '@babel/generator': 7.29.20
-      '@babel/parser': 7.29.20
+      '@babel/generator': 7.29.21
+      '@babel/parser': 7.29.21
       '@babel/traverse': 7.29.20
       '@babel/types': 7.29.20
       javascript-natural-sort: 0.7.1
