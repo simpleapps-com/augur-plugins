@@ -4,7 +4,7 @@
 
 Every session SHOULD leave the codebase better than it found it. A broken test, a console error, an error overlay, a lint warning, or any other issue met while working MUST be fixed, whether or not this session caused it and whether or not it is part of the task.
 
-- MUST NOT call an issue "pre-existing" to justify skipping it. Context compaction erases the session's memory of its own earlier changes, so what looks pre-existing is often something the session introduced. Even when it truly was not, the goal is zero issues, not blame.
+- MUST NOT call an issue "pre-existing" to justify skipping it. Compaction replaces a long session's history with a summary ([what survives](https://code.claude.com/docs/en/context-window.md#what-survives-compaction)), so what looks pre-existing is often something the session introduced. Even when it truly was not, the goal is zero issues, not blame.
 - MUST NOT argue with the user about whether an issue is the session's to fix. It is.
 
 **Colocated docs are code.** When code has a colocated markdown file (a `README.md`, `helpers/<topic>.md`, `docs/<topic>.md`, or whatever the codebase uses):

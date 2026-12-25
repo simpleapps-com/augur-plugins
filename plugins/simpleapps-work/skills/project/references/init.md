@@ -63,7 +63,7 @@ MUST NOT create `.claude` with `mkdir` (it is a symlink, step 2) or a repo-speci
 
 1. `gh api user --jq .login`. Not signed in: ask the user to run `gh auth login`. MUST NOT guess the login.
 2. Read `repo/.claude/settings.<login>.json`. Missing: Write it from [permissions.md](permissions.md), Permission defaults. Present: add what is missing and migrate the older defaults ([permissions.md](permissions.md), Migrating older settings), reporting each change.
-3. `git -C repo ls-files .claude/settings.local.json`. It prints the path: the file is tracked, and `.gitignore` alone will not untrack it. Report that it MUST be untracked with `git -C repo rm --cached .claude/settings.local.json`, a git write the user runs or asks for. Continue.
+3. `git -C repo ls-files .claude/settings.local.json`. It prints the path: the file is tracked, and [`.gitignore` does not affect a tracked file](https://git-scm.com/docs/gitignore#_description). Report that it MUST be untracked with `git -C repo rm --cached .claude/settings.local.json`, a git write the user runs or asks for. Continue.
 4. `readlink repo/.claude/settings.local.json` prints `settings.<login>.json`: skip to 6.
 5. `repo/.claude/settings.local.json` is a real file (including one moved there in step 2): Read it and check for secrets before merging, since `settings.<login>.json` is committed: `env` values that look like tokens, keys or passwords; names holding `KEY`, `PASSWORD`, `SECRET` or `TOKEN`; `apiKeyHelper`; `Authorization` headers. MUST NOT copy a secret: list each for the user and suggest `~/.claude/settings.json`. Merge the rest into `settings.<login>.json`, then `unlink repo/.claude/settings.local.json`.
 6. `ln -sf settings.<login>.json repo/.claude/settings.local.json` (relative target: the link sits in the same folder).
@@ -103,7 +103,7 @@ Report the missing labels. Labels change the repo for everyone: on the user's ye
 
 ## 9. Dependencies
 
-`ls repo/package.json`; it exists: `pnpm --dir repo install`, which also runs the repo's `prepare` script (git hooks, for one). No `package.json`: skip.
+`ls repo/package.json`; it exists: `pnpm --dir repo install`, which in the team's repos also sets up the git hooks. No `package.json`: skip.
 
 ## 10. Worktrees
 
@@ -116,7 +116,7 @@ Report the missing labels. Labels change the repo for everyone: on the user's ye
 `git -C repo symbolic-ref --short refs/remotes/origin/HEAD`:
 
 - `origin/main`: report it as on the standard.
-- `origin/master`: tell the user the standard is `main`, and show the rename for them to run or ask for. It changes the repo for everyone. On GitHub (renames the branch, retargets open PRs, redirects old links): `gh api -X POST repos/<owner>/<repo>/branches/master/rename -f new_name=main`, or Settings, Branches. Then locally: `git -C repo branch -m master main`, `git -C repo fetch origin`, `git -C repo branch -u origin/main main`, `git -C repo remote set-head origin -a`. Other clones need the same four local commands; CI workflows and branch protection naming `master` need updating.
+- `origin/master`: tell the user the standard is `main`, and show the rename for them to run or ask for. It changes the repo for everyone. On GitHub (open PRs into it follow, and most old links redirect, but an open PR from it is closed: [renaming a branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/renaming-a-branch#about-renaming-branches)): `gh api -X POST repos/<owner>/<repo>/branches/master/rename -f new_name=main`, or Settings, Branches. Then locally: `git -C repo branch -m master main`, `git -C repo fetch origin`, `git -C repo branch -u origin/main main`, `git -C repo remote set-head origin -a`. Other clones need the same four local commands; CI workflows and branch protection naming `master` need updating.
 - It fails (no `origin/HEAD`): show `git -C repo remote set-head origin -a` for the user to run, then check again.
 
 `wiki/` stays on `master`: do not check it.

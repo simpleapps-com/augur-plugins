@@ -104,6 +104,19 @@ function addVerdict(report: Report, rule: Rule, outcome: Outcome): void {
 
 const one = (where: string, facts: Facts): Case[] => [{ where, facts }];
 
+/** SPD-1-34's facts; `changedSince` is when the copy it was changed from was updated, if any. */
+const pagesRead = (spec: Spec, changedSince: string): [string, Case[]] => [
+  "34",
+  one(`the links, and "links" in ${basename(jsonPath(spec.path))}`, {
+    status: spec.status,
+    links: spec.links,
+    listed: Object.keys(spec.readOn),
+    readOn: Object.values(spec.readOn),
+    updatedAt: spec.updatedAt,
+    changedSince,
+  }),
+];
+
 /** The facts that need no other file. */
 function ownCases(spec: Spec): [string, Case[]][] {
   const { fileName, version, status } = spec;
@@ -142,6 +155,7 @@ function ownCases(spec: Spec): [string, Case[]][] {
         facts: { settled, excused: excuseCounts(spec.excuses, id) },
       })),
     ],
+    pagesRead(spec, ""),
   ];
 }
 
@@ -234,6 +248,8 @@ function earlierCases(spec: Spec, before: Spec | undefined): [string, Case[]][] 
       }),
     ],
     ["32", one("status", { statusBefore: before.status, status: spec.status })],
+    // Another version of a spec it depends on is no change to what it says of a page
+    pagesRead(spec, spd1.call("Changed", sameText, sameJson, true) ? before.updatedAt : ""),
   ];
 }
 

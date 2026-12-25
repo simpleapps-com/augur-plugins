@@ -9,7 +9,7 @@ allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/cleanup-plan.ts *)
 
 Everything that touches git history or the remote: commits, branches, pull requests, releases, deploys and issues. Its partner skill `code` checks the code and never touches git; `repo` edits no code, except the version bump a `publish` makes.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
@@ -85,15 +85,15 @@ Read-only, for every subcommand:
 
 ## Safeguards no setting can remove
 
-- **Approval.** `repo` writes (commits, pushes, PRs, merges, tags, releases, deploys, issues, branch deletes) only when the user typed `/repo <subcommand>`, or asked in their own words for that operation. Then that is the approval: MUST NOT ask to confirm again, or ask for the version. When the model picked this skill for another request, MUST NOT write: report what would run, and stop. An approval covers that subcommand in `<repo>` only; each reference lists what its approval covers.
+- **Approval.** `repo` writes (commits, pushes, PRs, merges, tags, releases, deploys, issues, branch deletes) only when the user typed `/repo <subcommand>`. That is the approval: MUST NOT ask to confirm again, or ask for the version. A plain request ("commit this", "ship it") is not, since plain words can be misread, or taken for more permission than was meant, where a command states one intent and all it covers: MUST NOT write, and MUST answer with the command to type and what it will do, then stop. For finished work that is `/repo submit`; `/repo commit` when they want a commit and no more. One exception: an issue asked for in plain words is drafted, and filed on a yes to that draft. When the model picked this skill for another request, MUST NOT write: report what would run, and stop. An approval covers that subcommand in `<repo>` only; each reference lists what its approval covers.
 - **Git:**
 
 <!-- shared:git-safeguard -->
-- No history rewrite: no force push (`--force`, `--force-with-lease`, a `+` refspec), no `--amend`, no `reset`, no rebase of commits already pushed.
-- No hook bypass: no `--no-verify` or `commit -n`, no `git -c <key>=<value>` config override, no environment-variable prefix (`LEFTHOOK=0`, `HUSKY=0`, `GIT_*`).
-- Nothing that discards work: no `clean`, `checkout --`, `checkout -f`, `restore`, `stash drop` or `stash clear`.
-- Push only to `origin`. No `git config` or `git remote` except the read-only `git config --get <key>` and `git remote get-url origin`. Never change hooks or credentials; on a 401 or 403, stop and tell the user to fix their credentials.
-- A rebase or merge in progress, unmerged paths, or a detached HEAD: stop and report. A conflict goes to the user, unresolved.
+- MUST NOT rewrite history: no force push (`--force`, `--force-with-lease`, a `+` refspec), no `--amend`, no `reset`, no rebase of commits already pushed.
+- MUST NOT bypass a hook: no `--no-verify` or `commit -n`, no `git -c <key>=<value>` config override, no environment-variable prefix (`LEFTHOOK=0`, `HUSKY=0`, `GIT_*`).
+- MUST NOT discard work: no `clean`, `checkout --`, `checkout -f`, `restore`, `stash drop` or `stash clear`.
+- MUST push only to `origin`. MUST NOT run `git config` or `git remote`, except the read-only `git config --get <key>` and `git remote get-url origin`. MUST NOT change hooks or credentials; on a 401 or 403, MUST stop and tell the user to fix their credentials.
+- A rebase or merge in progress, unmerged paths, or a detached HEAD: MUST stop and report. A conflict MUST go to the user, unresolved.
 <!-- /shared:git-safeguard -->
 
 - **Branch deletes** only under cleanup's guard: never `<default>` or the current branch. In Claude Code the guard is a proved script ([references/cleanup.md](references/cleanup.md)); a branch it does not mark for deletion is kept.

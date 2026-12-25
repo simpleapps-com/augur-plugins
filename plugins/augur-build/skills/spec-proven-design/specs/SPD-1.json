@@ -102,6 +102,68 @@
     "SPD-1-33": {
       "good": [],
       "broken": [{ "index": [], "current": ["| ABC-1 | draft |"] }]
+    },
+    "SPD-1-34": {
+      "good": [
+        {
+          "status": "approved",
+          "links": ["https://calver.org"],
+          "listed": ["https://calver.org"],
+          "readOn": ["2026-11-03"],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        },
+        {
+          "status": "draft",
+          "links": [],
+          "listed": [],
+          "readOn": [],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        },
+        {
+          "status": "retired",
+          "links": ["https://calver.org"],
+          "listed": [],
+          "readOn": [],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        }
+      ],
+      "broken": [
+        {
+          "status": "draft",
+          "links": ["https://calver.org"],
+          "listed": [],
+          "readOn": [],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        },
+        {
+          "status": "draft",
+          "links": ["https://calver.org"],
+          "listed": ["https://calver.org"],
+          "readOn": ["2026-12-25"],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        },
+        {
+          "status": "draft",
+          "links": ["https://calver.org"],
+          "listed": ["https://calver.org"],
+          "readOn": ["2026-02-30"],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        },
+        {
+          "status": "draft",
+          "links": ["https://calver.org"],
+          "listed": ["https://calver.org"],
+          "readOn": [""],
+          "updatedAt": "2026-12-24T20:15:00Z",
+          "changedSince": ""
+        }
+      ]
     }
   },
   "bugs": {
@@ -112,5 +174,9 @@
       }
     ]
   },
-  "excuses": {}
+  "excuses": {},
+  "links": {
+    "https://calver.org": "2026-12-24",
+    "https://semver.org/spec/v2.0.0.html": "2026-12-24"
+  }
 }

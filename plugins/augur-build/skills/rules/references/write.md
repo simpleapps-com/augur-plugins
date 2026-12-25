@@ -35,7 +35,7 @@ Under 200 lines, evergreen ([efficiency.md](efficiency.md#evergreen-wording)):
 
 1. One line on what the project is.
 2. A quick reference: setup, the check and test commands (from the manifest's scripts), and the project facts that are not behaviours (where the version lives, what is read-only).
-3. A link to every wiki content page, one line each, saying what it holds.
+3. Links to the wiki's `Home.md` and `_Sidebar.md`, with one line telling the agent to read `Home` and open the page for the work. Not a list of the pages: those two hold it.
 
 An existing `CLAUDE.md` is edited, not rewritten: keep the project's own lines, and propose each change in step 3.
 

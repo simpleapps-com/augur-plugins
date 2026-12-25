@@ -1686,9 +1686,10 @@ module WorkData {
     }
   }
 
-  // A report's hub is named for its site id (the owner, 2026-12-10: "the siteId is the link
-  // between everything"): `hubs/<siteId>/`, created when missing. A site id that is not an id gives
-  // no hub, and its reports are skipped, so a Sync never writes a hub `work validate` rejects.
+  // A report's hub is named for its site id, which links a site's Basecamp project, repos and API
+  // data (decided by the owner, 2026-12-10): `hubs/<siteId>/`, created when missing. A site id that
+  // is not an id gives no hub, and its reports are skipped, so a Sync never writes a hub `work
+  // validate` rejects.
   function SiteHub(siteId: string): string { if IsId(siteId) then siteId else "" }
 
   // GH91 c-hub: a report's hub is its own site id, or none; never another site's hub.

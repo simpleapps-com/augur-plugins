@@ -8,7 +8,7 @@ license: MIT
 
 Checks the code in the working tree: runs its checks, tries it in a browser, reviews it against the request and its contracts, and writes the formal model the code will be proved against. It edits code only where a subcommand says so, and never touches git: committing and shipping belong to the `repo` skill.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 

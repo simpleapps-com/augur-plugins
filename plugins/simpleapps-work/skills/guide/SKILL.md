@@ -8,7 +8,7 @@ license: MIT
 
 A tour for SimpleApps staff of how everything fits. The tour names each part in a line and points to where it lives; the detail stays in each skill, so the tour cannot drift from it.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
@@ -33,7 +33,7 @@ Every project is one folder holding `repo/` (the code repo), `wiki/` (its own gi
 
 ## 3. Which skill does what
 
-Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each. A command that shares a skill's name only adds the typed hint.
+Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each. In these plugins, a command that shares a skill's name only calls that skill and adds the typed hint.
 
 **augur-build**
 
@@ -83,6 +83,8 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 /strategize discuss               when the approach is unclear
 /wip implement              do the work against the acceptance criteria
 /wip left                   questions waiting on you, then the work left
+/wip status                 quick summary: what is complete, what is open
+/wip update                 correct outdated notes in the WIP
 /code quality               every check, every failure fixed
 /code sanity-check          did the work solve the request
 /repo submit                commit, push, open the pull request
@@ -91,7 +93,7 @@ Commands are skills: `/<skill> <subcommand>`, and `/<skill> help` explains each.
 
 ## 5. What always holds
 
-The project's rules in `repo/.claude/rules/` load on every prompt (`/rules write` composes them; `/rules audit` checks them). The ones a newcomer meets first: no git write unless you ask for it (`repo`); one plain shell command per call (`bash-simplicity`); MUST, SHOULD, MAY in capitals (`writing-style`); client data stays in Basecamp, never in a repo or the wiki (`basecamp`).
+The project's rules in `repo/.claude/rules/` load at the start of every session, except one tied to certain files ([rules](https://code.claude.com/docs/en/memory.md#set-up-rules)). `/rules write` composes them; `/rules audit` checks them. The ones a newcomer meets first: no commit or push until you type the command, such as `/repo submit` (`repo`); one plain shell command per call (`bash-simplicity`); MUST, SHOULD, MAY in capitals (`writing-style`); client data stays in Basecamp, never in a repo or the wiki (`basecamp`).
 
 <!-- shared:help -->
 ## Help

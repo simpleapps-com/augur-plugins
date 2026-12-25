@@ -66,6 +66,9 @@ export interface Spec {
   listed: string[];
   bugs: Bug[];
   excuses: Record<string, string>;
+  /** The outside pages its text links, and the day the JSON file says each page was read. */
+  links: string[];
+  readOn: Record<string, string>;
   /** The text under the front matter, and the JSON file's, for comparing two copies. */
   body: string;
   json: string;
@@ -173,7 +176,29 @@ function ruleOf(block: Block, problems: string[]): Rule {
   return rule;
 }
 
-/** Reads the JSON file into the spec: more examples for its rules, its bugs, and its excuses. */
+/**
+ * The pages at a web address in the text, each once and without its `#` part. An address in a code
+ * block or between backticks is a value, not a link.
+ */
+function outsidePages(lines: string[]): string[] {
+  const pages = new Set<string>();
+  let fenced = false;
+  for (const line of lines) {
+    if (line.startsWith("```")) fenced = !fenced;
+    if (fenced) continue;
+    for (const [address] of line.replace(/`[^`]*`/g, "").matchAll(/https?:\/\/[^\s<>()[\]"'|]+/gi))
+      pages.add(address.replace(/#.*$/, "").replace(/[.,;:!?*_]+$/, ""));
+  }
+  return [...pages];
+}
+
+/** A section of texts by key; anything that is no text is read as an empty one. */
+const textsOf = (section: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(section).map(([key, value]) => [key, typeof value === "string" ? value : ""]),
+  );
+
+/** Reads the JSON file into the spec: more examples, its bugs, its excuses, and the pages read. */
 function readSections(spec: Spec): void {
   const file = parseJson(spec.json, `${spec.fileName}'s JSON file`, spec.problems);
   spec.sections = Object.keys(file);
@@ -182,12 +207,15 @@ function readSections(spec: Spec): void {
       spec.problems.push(`the section "${section}" is not an object`);
       continue;
     }
+    // The one section that is keyed by page, and not by rule
+    if (section === "links") {
+      spec.readOn = textsOf(value);
+      continue;
+    }
     spec.listed.push(...Object.keys(value));
     if (section === "examples") addExamples(spec, value);
     if (section === "bugs") addBugs(spec, value);
-    if (section === "excuses")
-      for (const [id, reason] of Object.entries(value))
-        spec.excuses[id] = typeof reason === "string" ? reason : "";
+    if (section === "excuses") spec.excuses = textsOf(value);
   }
 }
 
@@ -250,6 +278,8 @@ export function parseSpec(path: string, text: string, json: string | undefined):
     listed: [],
     bugs: [],
     excuses: {},
+    links: outsidePages(lines.slice(end)),
+    readOn: {},
     body: lines.slice(end).join("\n"),
     json: json ?? "",
     problems,

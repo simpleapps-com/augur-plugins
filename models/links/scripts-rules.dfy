@@ -8,43 +8,14 @@ include "../Marketplace.dfy"
 import FormalUtils = AugurFormal.Utils
 import FormalCode = AugurFormal.CodeScans
 import FormalWords = AugurFormal.WordScan
-import FormalCalVer = AugurFormal.CalVer
-import FormalIds = AugurFormal.UtilsIdText
-import FormalDigits = AugurFormal.Digits
 import FormalF = AugurFormal.Foundation
 import FormalScanInstances = AugurFormal.UtilsScanInstances
 import FormalScans = AugurFormal.UtilsScans
-import FormalTexts = AugurFormal.UtilsTextFacts
 
 // ---------------------------------------------------------------- words, lines, added lines
 
 lemma IsWhiteUnitMatchesModel(c: int)
   ensures isWhiteUnit(c) == FormalF.JsSpaceCode(c)
-{
-}
-
-lemma WordsFromMatchesModel(s: string, i: nat, inWord: bool)
-  requires i <= |s|
-  ensures wordsFrom(s, i, inWord) == Marketplace.WordsFrom(s, i, inWord)
-  decreases |s| - i
-{
-  if i < |s| {
-    IsWhiteUnitMatchesModel(s[i] as int);
-    WordsFromMatchesModel(s, i + 1, false);
-    WordsFromMatchesModel(s, i + 1, true);
-  }
-}
-
-lemma WordCountMatchesModel(s: string)
-  ensures wordCount(s) == Marketplace.WordCount(s)
-{
-  WordsFromMatchesModel(s, 0, false);
-}
-
-lemma ClaudeMdFitMatchesModel(lines: nat)
-  ensures claudeMdFit(lines) == fits <==> Marketplace.ClaudeMdFit(lines) == Marketplace.Fits
-  ensures claudeMdFit(lines) == near <==> Marketplace.ClaudeMdFit(lines) == Marketplace.Near
-  ensures claudeMdFit(lines) == over <==> Marketplace.ClaudeMdFit(lines) == Marketplace.Over
 {
 }
 
@@ -472,21 +443,6 @@ lemma SharedMarkersMatchesModel(text: string)
   MarkerCountFromMatchesModel(text, 0);
 }
 
-lemma AsSharedKeepsLength(bs: seq<SharedBlock>)
-  ensures |AsShared(bs)| == |bs|
-  decreases |bs|
-{
-  if |bs| > 0 { AsSharedKeepsLength(bs[1..]); }
-}
-
-lemma MarkersPairedMatchesModel(text: string)
-  ensures markersPaired(text) == Marketplace.MarkersPaired(text)
-{
-  MarkerCountFromMatchesModel(text, 0);
-  SharedFromMatchesModel(text, 0);
-  AsSharedKeepsLength(sharedFrom(text, 0));
-}
-
 lemma IsAddedMatchesModel(line: string, generated: seq<string>)
   ensures isAdded(line, generated) == Marketplace.IsAdded(line, generated)
 {
@@ -504,156 +460,6 @@ lemma ScanEndMatchesModel(s: string, i: nat, ok: int -> bool)
   decreases |s| - i
 {
   if i < |s| { ScanEndMatchesModel(s, i + 1, ok); }
-}
-
-// ---------------------------------------------------------------- CalVer
-// The model is augur-formal's `CalVer`, which reads digits as characters; the code reads codes,
-// and `Digits.AllDigitsByCode` says the two agree.
-
-lemma YearPartMatchesModel(s: string)
-  requires |s| >= 8
-  ensures yearPart(s) <==> (FormalCalVer.YearText(s[..4]) && s[4] == '.')
-{
-  ScanEndMatchesModel(s, 1, isDigitCode);
-  AugurFormal.Scans.ScanReaches(s, 1, 4, isDigitCode);
-  FormalDigits.AllDigitsByCode(s[..4]);
-}
-
-lemma SeqFromMatchesModel(s: string, a: nat)
-  requires a < |s|
-  ensures seqFrom(s, a) <==> FormalIds.IdText(s[a..])
-{
-  ScanEndMatchesModel(s, a + 1, isDigitCode);
-  AugurFormal.Scans.ScanReaches(s, a + 1, |s|, isDigitCode);
-  var q := s[a..];
-  FormalDigits.AllDigitsByCode(q);
-  if FormalIds.IdText(q) {
-    forall k | a + 1 <= k < |s| ensures isDigitCode(s[k] as int) { assert s[k] == q[k - a]; }
-  }
-}
-
-lemma ShortMonthMatchesModel(s: string)
-  requires |s| >= 8
-  ensures shortMonth(s) <==> (s[6] == '.' && FormalCalVer.MonthText(s[5..6]) && FormalIds.IdText(s[7..]))
-{
-  SeqFromMatchesModel(s, 7);
-}
-
-lemma LongMonthMatchesModel(s: string)
-  requires |s| >= 8
-  ensures longMonth(s) <==> (|s| >= 9 && s[7] == '.' && FormalCalVer.MonthText(s[5..7]) && FormalIds.IdText(s[8..]))
-{
-  if |s| >= 9 { SeqFromMatchesModel(s, 8); }
-}
-
-lemma IsCalVerMatchesModel(s: string)
-  ensures isCalVer(s) == FormalCalVer.IsCalVer(s)
-{
-  if |s| >= 8 {
-    YearPartMatchesModel(s);
-    ShortMonthMatchesModel(s);
-    LongMonthMatchesModel(s);
-  }
-}
-
-// ---------------------------------------------------------------- skills
-
-lemma IsSkillKeyMatchesModel(k: string)
-  ensures isSkillKey(k) == Marketplace.IsSkillKey(k)
-{
-}
-
-lemma IsSkillNameMatchesModel(n: string)
-  ensures isSkillName(n) == Marketplace.IsSkillName(n)
-{
-  if |n| >= 1 {
-    ScanEndMatchesModel(n, 1, isNameCode);
-    AugurFormal.Scans.ScanReaches(n, 1, |n|, isNameCode);
-  }
-}
-
-// The code's search is augur-formal's IncludesFrom.
-lemma OccursFromMatchesModel(s: string, w: string, i: nat)
-  requires i <= |s|
-  ensures occursFrom(s, w, i) == FormalUtils.IncludesFrom(s, w, i)
-  decreases |s| - i
-{
-  FormalTexts.IncludesFromStep(s, w, i);
-  if i < |s| { OccursFromMatchesModel(s, w, i + 1); }
-}
-
-lemma IsReservedNameMatchesModel(n: string)
-  ensures isReservedName(n) == Marketplace.IsReservedName(n)
-{
-  OccursFromMatchesModel(n, "anthropic", 0);
-  OccursFromMatchesModel(n, "claude", 0);
-}
-
-lemma HasHelpSectionMatchesModel(text: string)
-  ensures hasHelpSection(text) == Marketplace.HasHelpSection(text)
-{
-  OccursFromMatchesModel(text, "<!-- shared:help -->\n## Help\n", 0);
-}
-
-lemma HintListsHelpMatchesModel(hint: string)
-  ensures hintListsHelp(hint) == Marketplace.HintListsHelp(hint)
-{
-  OccursFromMatchesModel(hint, " | help]", 0);
-  OccursFromMatchesModel(hint, "[help]", 0);
-}
-
-lemma SameDescriptionMatchesModel(command: string, skill: string)
-  ensures sameDescription(command, skill) == Marketplace.SameDescription(command, skill)
-{
-}
-
-lemma DescriptionFitsMatchesModel(length: nat)
-  ensures descriptionFits(length) == Marketplace.DescriptionFits(length)
-{
-}
-
-lemma BudgetOfMatchesModel(words: nat)
-  ensures budgetOf(words) == fits <==> Marketplace.BudgetOf(words) == Marketplace.Fits
-  ensures budgetOf(words) == near <==> Marketplace.BudgetOf(words) == Marketplace.Near
-  ensures budgetOf(words) == over <==> Marketplace.BudgetOf(words) == Marketplace.Over
-{
-}
-
-// ---------------------------------------------------------------- connectors
-
-lemma IsAugurUrlMatchesModel(u: string)
-  ensures isAugurUrl(u) == Marketplace.IsAugurUrl(u)
-{
-  if |u| >= 8 {
-    ScanEndMatchesModel(u, 8, isNameCode);
-    AugurFormal.Scans.ScanEndAgree(u, 8, isNameCode, Marketplace.NameCode);
-  }
-}
-
-lemma IsVendorUrlMatchesModel(u: string)
-  ensures isVendorUrl(u) == Marketplace.IsVendorUrl(u)
-{
-}
-
-lemma IsConnectorUrlMatchesModel(u: string)
-  ensures isConnectorUrl(u) == Marketplace.IsConnectorUrl(u)
-{
-  IsAugurUrlMatchesModel(u);
-  IsVendorUrlMatchesModel(u);
-}
-
-// ---------------------------------------------------------------- LSP plugins (GH36)
-
-lemma IsSecretKeyMatchesModel(k: string)
-  ensures isSecretKey(k) == Marketplace.IsSecretKey(k)
-{
-}
-
-lemma IsLspCommandMatchesModel(c: string)
-  ensures isLspCommand(c) == Marketplace.IsLspCommand(c)
-{
-  ScanEndMatchesModel(c, 0, isNonSpaceCode);
-  AugurFormal.Scans.ScanEndAgree(c, 0, isNonSpaceCode, Marketplace.NonSpaceCode);
 }
 
 // ---------------------------------------------------------------- proof escapes

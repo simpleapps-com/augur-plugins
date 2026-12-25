@@ -32,11 +32,11 @@ From Claude Code's docs; re-check them when Claude Code changes ([skills](https:
 
 - **`CLAUDE.md`:** under 200 lines. A bloated file makes Claude ignore the instructions that matter.
 - **Skill listing:** every skill's description shares a budget of about 1% of the model's context window. Names are always listed; descriptions are what get trimmed. When the listing overflows, the least-used skills lose their descriptions first, so a rarely used skill is the first to lose the words that would trigger it. Users can raise the budget (`skillListingBudgetFraction`, or `SLASH_COMMAND_TOOL_CHAR_BUDGET` for a fixed count).
-- **One description:** capped at 1,536 characters in Claude Code, `description` and `when_to_use` together (`skillListingMaxDescChars`). A plugin skill that must also work in claude.ai chat is limited to 1,024 characters. Put the trigger words first: truncation cuts the end.
+- **One description:** capped at 1,536 characters in Claude Code, `description` and `when_to_use` together (`skillListingMaxDescChars`). A plugin skill that must also work in claude.ai chat is limited to 1,024 characters ([Agent Skills specification](https://agentskills.io/specification#description-field)). Put the trigger words first: truncation cuts the end.
 - **`SKILL.md`:** under 500 lines; move detail to referenced files.
 - **Overhead:** the system prompt, tool definitions and the autocompact buffer take a share of the window before the first prompt; MCP servers add to it. Claude Code's `/context` shows the current split.
 
-Estimate tokens as words × 1.3 (about 0.75 words per token), or characters ÷ 4 for counts kept in characters (skill descriptions).
+Estimate tokens as words × 1.3, or characters ÷ 4 for counts kept in characters (skill descriptions). Both are the team's rough figures, for comparing files; newer models make more tokens of the same text ([tokens](https://platform.claude.com/docs/en/about-claude/glossary#tokens)).
 
 ## Which layer
 
@@ -47,7 +47,7 @@ Estimate tokens as words × 1.3 (about 0.75 words per token), or characters ÷ 4
 | Does it matter only for some files? | A rule with `paths` |
 | Is it detailed behaviour? | A skill |
 | Is it project knowledge? | The wiki |
-| Is it a correction or a mistake caught? | The `lessons` rule |
+| Is it a correction or a mistake caught? | Wherever its cause is fixed ([lessons.md](lessons.md#finding-the-cause)); the `lessons` rule only when nothing else can hold it |
 | Is it something to remember? | Never memory: a rule, the wiki or `CLAUDE.md` (the `no-memory` core) |
 
 ## The pointer pattern
@@ -62,7 +62,7 @@ Load Skill("repo") for the full guardrails.
 
 That rule costs about 40 tokens a prompt; the skill costs nothing until it is used. Point only at a skill that is installed, or a page that exists; a dead pointer costs tokens and loads nothing.
 
-**Wiki links are the best pointer.** A link in `CLAUDE.md` such as `[Deployment](../../wiki/Deployment.md)` costs about 15 tokens and gives the agent a whole page on demand. `CLAUDE.md` SHOULD link every wiki content page: it is the agent's table of contents, and a missing link means the agent guesses or asks.
+**Wiki links are the best pointer.** A link in `CLAUDE.md` such as `[Deployment](../../wiki/Deployment.md)` costs about 15 tokens and gives the agent a whole page on demand. `CLAUDE.md` SHOULD link `Home.md` and `_Sidebar.md`, which list every page, and tell the agent to read `Home` first. Its own list of the pages would be one more copy to keep in step. A rule still links the section it needs.
 
 ## Evergreen wording
 
@@ -83,7 +83,7 @@ A dated owner decision ("owner, 2026-11-22") is the exception: it records why a 
 - The detail in a skill or the wiki, named by the rule.
 - A rule never restates a skill, a wiki page or another rule; if two say the same thing, keep one and point.
 - Project facts (paths, scripts, tools) come from the project, never from this skill's examples.
-- Most rules fit in under 150 words; a written rule over 300 words is a skill or a wiki page in the wrong place. The fixed cores are exempt: their length is the cost of not rewording them. So is the lessons file, which grows by design: each lesson is paid for by a failure it stops from coming back.
+- Most rules fit in under 150 words; a written rule over 300 words is a skill or a wiki page in the wrong place. The fixed cores are exempt: their length is the cost of not rewording them. So is the lessons file, so that a limit never blocks a lesson; it stays short because most mistakes are fixed at their cause and need no lesson.
 
 ## Skill frontmatter that changes the cost
 
@@ -96,7 +96,7 @@ These are Claude Code fields, useful in a project's own `.claude/skills/`. Four 
 | `paths` | Limits auto-activation to matching files |
 | `context: fork` | Runs the skill in a subagent; only the result enters the main context |
 
-A plugin skill that must also work in claude.ai chat MUST NOT use them: chat rejects any frontmatter key outside `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`.
+A plugin skill that must also work in claude.ai chat MUST NOT use them: chat rejects any frontmatter key outside `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` ([frontmatter outside Claude Code](https://code.claude.com/docs/en/skills.md#using-skill-frontmatter-outside-claude-code)).
 
 ## Navigator tables
 

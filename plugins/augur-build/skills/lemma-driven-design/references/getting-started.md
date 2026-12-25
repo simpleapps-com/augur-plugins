@@ -247,7 +247,7 @@ A loop that builds a result uses `acc + f_fun_spec(s, j) == f_fun_spec(s, i)`; o
 Dafny names the clause and the return path, not an input. To find the input:
 
 1. Read the failing clause against the return path it names, and work out by hand which input reaches that path and breaks it.
-2. Ask Dafny: `--extract-counterexample` (on a `dafny verify` run) prints values for the first failing assertion. It is experimental: a hint to check, not a receipt.
+2. Ask Dafny: `--extract-counterexample` (on a `dafny verify` run) prints values for the first failing assertion. `dafny verify --help` calls it experimental (4.11): a hint to check, not a receipt.
 3. Narrow it: `dafny verify` with the gate's options (`--unicode-char:false --allow-deprecation --manual-lemma-induction --resource-limit:200000000`, and `--solver-path` to the pinned Z3) and `--filter-symbol=ClampPercentMatchesModel` verifies one lemma; an `assert` of each step you expect, placed before the failing line, shows where your reasoning and the prover's part.
 4. Make the input a test, watch it fail, then fix the code or the spec.
 

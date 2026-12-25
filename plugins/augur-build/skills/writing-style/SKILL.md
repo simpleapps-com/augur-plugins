@@ -8,7 +8,7 @@ license: MIT
 
 One standard for everything written: code comments, docs, specs, PRDs, wiki pages, skills, rules, issues, commit messages and posts to a team or a client.
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
@@ -16,11 +16,11 @@ Text only, so it works the same in chat, Claude Desktop, Cowork and Claude Code:
 
 ## Directives use RFC 2119 keywords
 
-A sentence that tells a reader or an agent what to do is a directive. Every directive MUST carry an RFC 2119 keyword in capitals: MUST, MUST NOT, SHOULD, SHOULD NOT, MAY. Agents weight a capitalised keyword reliably; soft wording ("make sure", "try to", "avoid") is silently downgraded or ignored, so it MUST be rewritten.
+A sentence that tells a reader or an agent what to do is a directive. Every directive MUST carry an RFC 2119 keyword in capitals: MUST, MUST NOT, SHOULD, SHOULD NOT, MAY. A capitalised keyword says how binding the sentence is; soft wording ("make sure", "try to", "avoid") leaves that to the reader, so it MUST be rewritten.
 
 - Choose by consequence: the system breaks without it, MUST; it degrades, SHOULD; no effect, MAY.
 - Lowercase "should" or "must" is for description only: "the build should finish in a minute" observes; "the build SHOULD finish in a minute" requires.
-- Prohibitions, approval gates and safety conditions MUST come before the steps they govern, and an approval gate MUST NOT sit in a closing paragraph. A MUST NOT after the procedure is read too late; aerospace manuals put warnings before the step for the same reason.
+- Prohibitions, approval gates and safety conditions MUST come before the steps they govern, and an approval gate MUST NOT sit in a closing paragraph. A MUST NOT after the procedure is read too late.
 
 **Reading them.** Keywords bind the reader; they are not suggestions to weigh against convenience.
 
@@ -33,14 +33,14 @@ The keyword table (with SHALL, REQUIRED and the rest), the soft-wording rewrite 
 
 ## One term, one meaning
 
-RFC 2119 is controlled language for one word class: it fixes what the modal verbs mean, so they cannot be read two ways. ASD-STE100 (Simplified Technical English, the aerospace maintenance standard) applies the same idea to a whole document: **one word, one meaning, one part of speech**. Its approved dictionary is aerospace vocabulary and MUST NOT be adopted; two of its rules apply here.
+RFC 2119 is controlled language for one word class: it fixes what the modal verbs mean, so they cannot be read two ways. The team applies the same idea to a whole document: **one word, one meaning, one part of speech**. Two rules follow.
 
 - MUST use one word for one thing across a document set, and MUST NOT vary it for style: repetition is correct, and elegant variation is a defect. A synonym reads to an agent as a second thing, and it hunts for a difference that does not exist. Where a project has defined terms (a rule, a skill, a command), MUST use exactly those, never a substitute ("guardrail", "convention", "standard").
 - SHOULD define a term once, where the reader first meets it, then reuse it word for word.
 - MUST NOT open a sentence with "This" or "It" pointing back at the whole sentence before. Repeat the noun:
   - ❌ "The validator compares same-named files only. This means repo-only rules are safe."
   - ✅ "The validator compares same-named files only. The same-name comparison means repo-only rules are safe."
-  - "This", "it" and "that" pointing at a whole clause are the commonest ambiguity in technical prose, and the one agents most often resolve wrongly. Repeating a noun costs a few tokens; the wrong referent costs a wrong edit.
+  - "This", "it" and "that" pointing at a whole clause can be read as pointing at more than one thing. Repeating a noun costs a few tokens; the wrong referent costs a wrong edit.
 
 ## Short, answer first
 

@@ -43,7 +43,7 @@ Check each page against the conventions and the code:
 - **Organisation.** Is information where a reader would look? Is the sidebar complete and logical?
 - **Cross-links.** Are concepts explained elsewhere linked to the section that explains them? Are there isolated pages (fewer than `wiki-min-links`)? Link where a reader needs to go next, not to raise a count.
 - **Usability.** Can a reader find what they need fast? Is each page self-contained?
-- **Directive language.** Every requirement uses MUST, MUST NOT, SHOULD, SHOULD NOT or MAY. Rewrite soft wording ("always", "never", "make sure", "try to", "should probably", "needs to", "remember to"): agents downgrade soft language.
+- **Directive language.** Every requirement uses MUST, MUST NOT, SHOULD, SHOULD NOT or MAY. Rewrite soft wording ("always", "never", "make sure", "try to", "should probably", "needs to", "remember to"), which leaves the reader to decide how binding it is.
 - **Consolidation.** Merge duplicated or scattered content; one page is the source, others link to it.
 - **Pruning.** Remove what is outdated, filler, or not worth its tokens.
 - **Relocation.** A page over about 1,000 tokens on one subsystem's internals, needed in fewer than half of sessions, is a candidate to move next to the code with a signpost left behind (the conventions' "Colocated detail docs"). Prefer relocating to compressing when the detail is valuable and tied to code. If a stale colocated file already exists, reconcile the two against the code first.
@@ -55,7 +55,7 @@ For each page in `wiki-required-pages` (default `Deployment, Testing`) that does
 
 **Deployment** explains, for people, how the project submits (commit and open a PR, or push), deploys to staging, and releases. The `repo` skill's `repo-*` settings live on it too; propose them through `/repo publish` or `/repo deploy`, which draft them, not here.
 
-1. Scan for the process: CI workflows, package scripts (`deploy`, `release`, `build`), deploy configs, version files and their scheme, tag-triggered workflows, branch rules. In a pnpm workspace, Submit MUST include running `pnpm install` at the root after any package change and committing the updated lockfile (CI installs with `--frozen-lockfile`).
+1. Scan for the process: CI workflows, package scripts (`deploy`, `release`, `build`), deploy configs, version files and their scheme, tag-triggered workflows, branch rules. In a pnpm workspace, Submit MUST include running `pnpm install` at the root after any package change and committing the updated lockfile (in CI, pnpm installs with a [frozen lockfile](https://pnpm.io/cli/install#--frozen-lockfile)).
 2. Draft from what was found.
 3. Ask the user about anything the code does not show ("Does merging to main deploy to staging?"). MUST NOT guess; wait for the answers.
 4. Finish the draft from the code and the answers.

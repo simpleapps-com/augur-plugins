@@ -2,7 +2,7 @@
 
 ## Does
 
-Files a GitHub issue the user asked for, on this repo or another one: something to track, or an upstream change the current work depends on. It runs only on the user's request: `/repo issue`, or their own words ("file an issue for that", "file it upstream on `<owner>/<repo>`"). No other subcommand creates an issue, and no issue is created just to link it to a PR.
+Files a GitHub issue the user asked for, on this repo or another one: something to track, or an upstream change the current work depends on. It runs only on the user's request: `/repo issue`, which is the approval to file, or their own words ("file an issue for that", "file it upstream on `<owner>/<repo>`"), which ask for the draft: MUST show the exact title and body, and file only on their yes to it. No other subcommand creates an issue, and no issue is created just to link it to a PR.
 
 ## Reads
 

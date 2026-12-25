@@ -6,11 +6,11 @@ license: MIT
 
 # Launcher
 
-`cld` is a shell command for macOS, Linux and WSL. It runs `claude update` (a failed update is reported and does not block), then `exec claude "$@"`, so every argument reaches `claude` unchanged. `cld -c` updates, then continues the most recent conversation.
+`cld` is a shell command for macOS, Linux and WSL. It runs `claude update` (a failed update is reported and does not block), then `exec claude "$@"`, so every argument reaches `claude` unchanged. `cld -c` updates, then continues the most recent conversation in the current folder ([CLI commands](https://code.claude.com/docs/en/cli-reference.md#cli-commands)).
 
 The command's only source is this skill's copy, `${CLAUDE_SKILL_DIR}/scripts/cld`. It is copied as a file, never retyped, so the installed copy is byte for byte the skill's.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
@@ -29,7 +29,7 @@ Plain Windows is not supported (no shell); WSL works.
 - **`<target>`**: `<bin>/cld`.
 - **Ours**: a file is this skill's when it contains the line `Written by the augur-build \`launcher\` skill`.
 
-`printenv PATH` and `command -v cld` run in Claude Code's shell, whose `PATH` can differ from the user's terminal (Claude Code adds plugin folders, for example). The report says so, and that `command -v cld` in a new terminal shows which `cld` the user's terminal runs.
+`printenv PATH` and `command -v cld` run in Claude Code's shell, whose `PATH` can differ from the user's terminal (Claude Code adds each enabled plugin's `bin/`, for example: [executables](https://code.claude.com/docs/en/plugins/components.md#executables)). The report says so, and that `command -v cld` in a new terminal shows which `cld` the user's terminal runs.
 
 ## Subcommands
 
@@ -70,7 +70,7 @@ Read-only. Changes no file.
 - **Commands.** Only these: `printenv PATH`, `command -v cld`, `ls -la <bin>` or `<target>`, `diff <target> ${CLAUDE_SKILL_DIR}/scripts/cld`, and, for `write` after the yes, `mkdir -p <bin>`, `cp ${CLAUDE_SKILL_DIR}/scripts/cld <target>` and `chmod +x <target>`. No `sudo`, no other folder, no shell profile edits, no deletes, no git.
 - **Never retype the script.** It is always copied from `<skill-copy>`. In chat, show that file's text unchanged.
 - **Another `cld`.** A `cld` elsewhere on `PATH` is reported, never removed or edited.
-- **Blocked outside the project.** `<bin>` is outside the project folder, so Claude Code may prompt for, or its sandbox may refuse, a read or write there. A refused step is reported as not checked or not written, never worked around with another command; the report gives the exact commands for the user to run themselves (in Claude Code, typed with a leading `!`).
+- **Blocked outside the project.** `<bin>` is outside the project folder, so Claude Code may prompt for, or its sandbox may refuse, a write there ([permissions and sandboxing](https://code.claude.com/docs/en/sandboxing.md#how-permissions-and-sandboxing-work-together)). A refused step is reported as not checked or not written, never worked around with another command; the report gives the exact commands for the user to run themselves (in Claude Code, typed with a leading `!`: [shell mode](https://code.claude.com/docs/en/interactive-mode.md#shell-mode-with-prefix)).
 
 <!-- shared:help -->
 ## Help

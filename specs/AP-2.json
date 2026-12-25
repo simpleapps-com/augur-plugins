@@ -1,0 +1,58 @@
+{
+  "examples": {
+    "AP-2-1": {
+      "good": [],
+      "broken": [{ "fields": [] }]
+    },
+    "AP-2-2": {
+      "good": [],
+      "broken": [{ "name": "Augur" }, { "name": "" }]
+    },
+    "AP-2-4": {
+      "good": [{ "fields": ["name", "renames", "forceRemoveDeletedPlugins"] }],
+      "broken": [{ "fields": ["$schema", "name"] }, { "fields": ["name", "metadata"] }]
+    },
+    "AP-2-5": {
+      "good": [{ "fields": ["name", "source"] }],
+      "broken": [
+        { "fields": ["name", "source", "version"] },
+        { "fields": ["name", "source", "engines"] }
+      ]
+    },
+    "AP-2-6": {
+      "good": [],
+      "broken": [
+        { "name": "augur-api", "source": "plugins/augur-api" },
+        { "name": "augur-api", "source": "" }
+      ]
+    },
+    "AP-2-7": {
+      "good": [],
+      "broken": [{ "listed": ["augur-api", "ghost"], "folders": ["augur-api"] }]
+    },
+    "AP-2-8": {
+      "good": [],
+      "broken": [{ "category": "" }]
+    },
+    "AP-2-9": {
+      "good": [
+        { "tags": ["claude-code-only"], "files": [".lsp.json"], "fields": [], "hooks": [] },
+        { "tags": ["erp"], "files": ["skills", ".mcp.json"], "fields": ["name"], "hooks": [] },
+        { "tags": [], "files": ["hooks"], "fields": ["name"], "hooks": ["hooks"] },
+        { "tags": ["claude-code-only"], "files": ["hooks"], "fields": [], "hooks": ["hooks"] }
+      ],
+      "broken": [
+        { "tags": [], "files": [".lsp.json"], "fields": [], "hooks": [] },
+        { "tags": [], "files": [], "fields": ["lspServers"], "hooks": [] },
+        { "tags": [], "files": ["hooks"], "fields": [], "hooks": ["hooks", "modules"] }
+      ]
+    }
+  },
+  "bugs": {},
+  "excuses": {},
+  "links": {
+    "https://claude.com/docs/plugins/platform-support": "2026-12-24",
+    "https://code.claude.com/docs/en/plugins/marketplace-reference.md": "2026-12-24",
+    "https://github.com/anthropics/claude-plugins-official/blob/main/.claude-plugin/marketplace.json": "2026-12-24"
+  }
+}

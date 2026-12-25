@@ -14,7 +14,7 @@ MUST NOT give up after the first failure. Pages are dynamic: an element may not 
 
 Before giving up on a browser task, SHOULD try, in order:
 
-1. ARIA labels, roles and semantic elements: the most reliable selectors.
+1. ARIA labels, roles and semantic elements, which Playwright recommends first ([locators](https://playwright.dev/docs/locators#quick-guide)).
 2. A different selector or approach: text search, a CSS selector, coordinates.
 3. Scrolling, to reveal an element off-screen.
 4. Waiting for the page to finish loading, then retrying.

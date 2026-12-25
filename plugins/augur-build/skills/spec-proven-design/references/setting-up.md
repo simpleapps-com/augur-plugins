@@ -53,7 +53,7 @@
 
 ## Keeping it running
 
-An installed skill's folder moves with each version, so a build must not point into it. Copy `scripts/` and `specs/` into the repo, side by side in one folder, and run them from there.
+An installed skill's folder moves with each version ([where plugins are kept](https://code.claude.com/docs/en/plugins/loading.md#find-plugins-on-disk)), so a build must not point into it. Copy `scripts/` and `specs/` into the repo, side by side in one folder, and run them from there.
 
 | When | Run |
 |------|-----|

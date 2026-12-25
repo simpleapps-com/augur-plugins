@@ -82,7 +82,7 @@ The gate's other commands and flags are in [augur-formal.md](augur-formal.md#the
 
 ## Loops
 
-Recursion is the natural way to state a rule, and Dafny proves it, but JavaScript runs it on the stack, one frame per element, and overflows at about 10,000 frames. Anything that walks a string, a list, lines or edges MUST be a loop.
+Recursion is the natural way to state a rule, and Dafny proves it, but JavaScript runs it on the stack, one frame per element, and overflows at about 10,000 frames (measured: 11,717 for a small function on Node 26). Anything that walks a string, a list, lines or edges MUST be a loop.
 
 1. In the `.ts`, write a `while` loop and mark the function `//@ pure`, with `//@ invariant` bounds and `//@ decreases` on the loop. lsc emits it as Dafny `function f(...) { f_fun_spec(...) } by method { <the loop> }`, with `f_fun_spec` a bodyless stub.
 2. In the `.dfy`, as additions: give `f_fun_spec` the recursive definition (what a recursive `f` would have been, calling `f_fun_spec`), its `decreases`, and its `ensures`.
@@ -91,7 +91,7 @@ Recursion is the natural way to state a rule, and Dafny proves it, but JavaScrip
 
 Notes:
 
-- **lsc drops `//@ ensures` on a `//@ pure` loop**: it emits no lemma and checks nothing. Put those `ensures` on `f_fun_spec` in the `.dfy`; keep them in the `.ts` as the contract a reader sees.
+- **A caller does not see `//@ ensures` on a `//@ pure` loop.** lsc 0.6.24 writes it as an `<f>_ensures` lemma, so it is checked; 0.6.11 dropped it (both seen in use). Put those `ensures` on `f_fun_spec` in the `.dfy` too; keep them in the `.ts` as the contract a reader sees.
 - **`push`, not a spread.** `acc.push(x)` on a local becomes `acc := acc + [x]`, so the proof is the same, and JavaScript appends in place. `[...acc, x]` copies every time.
 - **Test each walk at 100,000 elements** against the oracle.
 - **Joining by halves** (recursing on each half of a range) is an alternative to a loop for building a long result: its depth is logarithmic, and it stays an expression a spec can call.
@@ -104,7 +104,7 @@ Notes:
 
 ## Where lsc differs from JavaScript
 
-Re-check this list on each lsc upgrade.
+Seen in use by the team on lsc 0.6 releases, not taken from lsc's docs. Re-check this list on each lsc upgrade.
 
 - **Numbers are not IEEE doubles.** LemmaScript's `number` is an unbounded integer, or an exact real wherever a non-integer literal appears. A proof of float or money arithmetic proves nothing about what runs: keep it to integers.
 - **`toLowerCase` translates to an `{:axiom}`.** Lower ASCII with a proved function instead.
@@ -124,7 +124,7 @@ Re-check this list on each lsc upgrade.
 
 - **Coverage must not depend on what a property-based generator draws.** Give every branch a fixed example as well, and sweep seeds.
 - **Exhaustive loops collect, then assert once.** Checking all 65,536 code units with one assertion each is slow enough to time out CI; gather the mismatches and assert the list is empty.
-- **Use the real library's error classes in mocks** (`vi.importActual`), or run the library in memory: a hand-made mock hid that field errors never surfaced and that a missing record gave a 500, not a 404.
+- **Use the real library's error classes in mocks** (`vi.importActual`), or run the library in memory: a hand-made mock hid from the team that field errors never surfaced and that a missing record gave a 500, not a 404.
 - **Without a mutation tool,** find unpinned decisions by the break-it step and by reading each branch: every one must change some test's result.
 
 ## Checks and measurement
@@ -134,10 +134,12 @@ A repo SHOULD measure its proofs, not just run them. augur-formal's commands do 
 - **Proof coverage per workspace**: proved functions and lines, the share whose functions have their own `ensures` (specced), and the share named in a `…MatchesModel` lemma's `ensures` or called by one (linked). An `include` path does not count as linked. Render-only functions (markup on every path, no decision) are left out; a render function holding a decision is listed until it moves into a rule.
 - **A drop is explained, not forbidden.** Aim for the most coverage, but do not require the numbers to only go up. A floor makes a drop visible: when code got less proved, prove more; when code moved into a more general spec, layer or package, reset the giving workspace's floor in the same change, with the move named in the commit. The update command writes lower numbers too, so compare before running it.
 - **Structural checks**: every link premise (`requires forall … code(…) == Model.F(…)`) is the `ensures` of some link lemma; each link file includes one code file; the same contract proved in two workspaces fails (prove it once, higher up); no unlisted `//@ verify`; no dead `//@ skip`.
-- **Pin Dafny and Z3.** Record both versions in the repo and install the pinned Z3: a Z3 upgrade alone made links time out. Cache proof results by a hash of the file, every file it includes, and the tool versions.
+- **Pin Dafny and Z3.** Record both versions in the repo and install the pinned Z3: a Z3 upgrade alone made links time out (seen in use). Cache proof results by a hash of the file, every file it includes, and the tool versions.
 - **Budget the time.** A full run SHOULD finish in under 5 minutes; record each run's time and treat one much slower than its last as a defect. Split a large link into chunks and give the slowest more cores.
 
 ## When a proof is slow or fails
+
+What has worked for the team. `{:fuel}`, `{:isolate_assertions}` and `hide` are in [Dafny's reference](https://dafny.org/latest/DafnyRef/DafnyRef); `{:vcs_split_on_every_assert}` is not, and is used here because it works (seen in use).
 
 - **The function is usually too big.** Split it, and let the tests protect the split.
 - **Assert the step.** Name each fact a step needs (`assert f(x) == f_fun_spec(x);`) before the step that uses it; with function-by-method, one unfolding of each side often lines a link up.

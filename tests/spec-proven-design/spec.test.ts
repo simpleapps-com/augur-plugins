@@ -127,7 +127,7 @@ test("the worked example's spec passes, and its lemmas can be generated", () => 
 
 test("the JavaScript gives SPD-1's examples the answers Dafny proved", () => {
   checkExamples(readSpec(SPD1_PATH), spd1);
-  assert.equal(spd1.numbers().length, 31);
+  assert.equal(spd1.numbers().length, 32);
 });
 
 test("SPD-1's committed files are current: examples, rules and the shipped model", () => {
@@ -396,6 +396,55 @@ test("--since: a number never goes, a change needs a version, a tool approves on
 });
 
 const RETIRED = { status: "retired", approved_by: "person" };
+
+const PAGE = "https://example.com/limits";
+const linking = (text: string): string[] => [...RULES, `\n${text}\n`];
+const readOn = (links: unknown) => ({ ...JSON_FILE, links });
+
+test("an outside page a spec links is listed with the day it was read, or it blocks", () => {
+  const rules = linking(`The limit is [theirs](${PAGE}#size), or see ${PAGE}.`);
+  blocks({ rules }, "SPD-1-34");
+  blocks({ rules, json: readOn({ "https://example.com/other": "2026-01-02" }) }, "SPD-1-34");
+  // Not a day, a day that never was, and one after the spec's last update
+  for (const day of ["", "today", 7, "2025-02-29", "2026-01-03"])
+    blocks({ rules, json: readOn({ [PAGE]: day }) }, "SPD-1-34");
+  assert.equal(check(write({ rules, json: readOn({ [PAGE]: "2026-01-02" }) })).code, 0);
+  assert.equal(check(write({ rules, front: RETIRED })).code, 0);
+});
+
+test("every form of a link counts, and an address that is only a value does not", () => {
+  const pages = ["a", "b", "c", "d"].map((name) => `https://example.com/${name}`);
+  const [a, b, c, d] = pages;
+  const forms = `[one](${a} "title"), <${b}>, **${c}**\n\n[four]: ${d}#part`;
+  assert.deepEqual(readSpec(write({ rules: linking(forms) })).links, pages);
+  const values = `Send it to \`${PAGE}\`.\n\n\`\`\`text\n${PAGE}\n\`\`\``;
+  assert.deepEqual(readSpec(write({ rules: linking(values) })).links, []);
+});
+
+test("--since: a changed spec has its pages read again, and other versions alone need no reading", () => {
+  const rules = linking(`See ${PAGE}.`);
+  const json = readOn({ [PAGE]: "2026-01-02" });
+  const person = { status: "approved", approved_by: "person" };
+  const dir = committed({ rules, json, front: { ...person, depends_on: "SPD-1@1" } });
+  const now = (parts: Parts): string =>
+    check(write({ rules, json, dir, ...parts }), "--since", "HEAD").output;
+  const next = { ...person, version: "2026.2.1", updated_at: "2026-02-03T00:00:00Z" };
+  const changed = { front: next, rules: [...rules, "\nMore.\n"] };
+  // The day of the last update still counts; a day before it does not
+  assert.doesNotMatch(now(changed), /SPD-1-34 /);
+  const old = readOn({ [PAGE]: "2026-01-01" });
+  assert.match(now({ ...changed, json: old }), /blocks: SPD-1-34 /);
+  assert.doesNotMatch(now({ ...changed, json: readOn({ [PAGE]: "2026-02-03" }) }), /SPD-1-34 /);
+
+  const older = committed({ rules, json: old, front: { ...person, depends_on: "SPD-1@1" } });
+  const moved = { ...next, approved_by: "tool", depends_on: "SPD-1@2" };
+  const { output } = check(
+    write({ rules, json: old, front: moved, dir: older }),
+    "--since",
+    "HEAD",
+  );
+  assert.doesNotMatch(output, /SPD-1-(15|34) /);
+});
 
 test("a person retires a spec; it holds up approved specs that depend on it, and no rule of it repeats", () => {
   blocks({ front: { status: "retired" } }, "SPD-1-19");

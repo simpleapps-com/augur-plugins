@@ -28,7 +28,7 @@ A small, opinionated set. MUST stay narrow: each glyph the agent emits should be
 
 ### What stays ASCII
 
-- Tag prefixes (`@requires`, `@ensures`, `@invariant`, `@trusted`, `@pure`), for tooling compatibility (Psalm, PHPStan, JSDoc tooling, mypy, pyright)
+- Tag prefixes (`@requires`, `@ensures`, `@invariant`, `@trusted`, `@pure`), since tools read tags in ASCII ([Psalm](https://psalm.dev/docs/annotating_code/supported_annotations/), [PHPStan](https://phpstan.org/writing-php-code/phpdocs-basics#all-supported-tags), [ESLint's jsdoc rules](https://github.com/gajus/eslint-plugin-jsdoc#rules))
 - Operators inside type signatures (TS/PHP/Python syntax: `&`, `|`, `:`, `?`, etc.)
 - Inline gloss text on every clause (the dual-audience pattern)
 
@@ -39,11 +39,11 @@ Unicode lives inside the *clause body*. ASCII gloss lives on the same or next li
 - `⇒` (implication) vs `→` (function arrow) vs `↦` (mapsto). Use `⇒` for logical implication, `→` for "function from A to B," `↦` for "x mapsto f(x)."
 - `≡` (logical equivalence / equal-by-definition in some traditions) vs `≜` (definition). Prefer `≜` for definitions, `≡` for "same up to" relations.
 - `⊆` (subset-or-equal) vs `⊂` (proper subset). Most contract uses want `⊆`.
-- `Θ(f)` (tight bound) vs `O(f)` (upper bound only) vs `Ω(f)` (lower bound). Most code calling itself "O(n log n)" is actually `Θ(n log n)`: the bound is tight, not just an upper limit. SHOULD use `Θ` when the bound is tight; `O` is correct only when the function may run *faster* than f. Loose `O` claims prime the wrong reasoning ("this is at most O(n²)" when the agent should think "this is exactly Θ(n log n)").
+- `Θ(f)` (tight bound) vs `O(f)` (upper bound only) vs `Ω(f)` (lower bound). SHOULD use `Θ` when the bound is tight; `O` is correct only when the function may run *faster* than f. Loose `O` claims prime the wrong reasoning ("this is at most O(n²)" when the agent should think "this is exactly Θ(n log n)").
 
 ## Pairing patterns
 
-Pick one and apply consistently within a file. **The gloss MUST carry assumption-naming, not just translation** (see "Two surfaces per clause" in [contracts.md](contracts.md)). The Unicode formal surface activates careful reasoning in readers with bandwidth to parse it; the prose gloss carries the same content for readers without that bandwidth, plus the assumptions the formal notation cannot express.
+Pick one and apply consistently within a file. **The gloss MUST carry assumption-naming, not just translation** (see "Two surfaces per clause" in [contracts.md](contracts.md)). The formal surface is exact, for a reader who knows the symbols; the prose gloss carries the same content for one who does not, plus the assumptions the formal notation cannot express.
 
 ### Pattern A: inline assumption-naming gloss after the formal clause
 

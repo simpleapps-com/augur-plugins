@@ -160,8 +160,8 @@ module WorkLog {
   // ---------------------------------------------------------------- an item's time
   // The moment of an item's time or a date, for telling ages (WorkData.IsQuiet, IsDueSoon,
   // IsStale): a date (`YYYY-MM-DD`) is its start in UTC, as `Date.parse` reads one; a date-time
-  // with an offset is DateTimeMs; one with none is UTC (the owner, 2026-12-17: "It should be
-  // UTC"), where `Date.parse` took the machine's zone. -1 for anything else.
+  // with an offset is DateTimeMs; one with none is UTC (decided by the owner,
+  // 2026-12-17), where `Date.parse` took the machine's zone. -1 for anything else.
   function WhenMs(s: string): int
   {
     if |s| == 10 then DateTimeMs(s + "T00:00:00Z")

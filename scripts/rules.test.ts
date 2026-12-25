@@ -4,9 +4,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  budgetOf,
-  claudeMdFit,
-  descriptionFits,
   escapesProof,
   frontmatterEnd,
   frontmatterFields,
@@ -14,21 +11,9 @@ import {
   isAdded,
   listedFile,
   sharedBlocks,
-  markersPaired,
   sharedMarkers,
   skillNameOf,
   skillRefs,
-  wordCount,
-  hasHelpSection,
-  hintListsHelp,
-  sameDescription,
-  isCalVer,
-  isConnectorUrl,
-  isLspCommand,
-  isReservedName,
-  isSecretKey,
-  isSkillKey,
-  isSkillName,
 } from "./rules.ts";
 
 /** A seeded generator (mulberry32), so a failure reproduces. */
@@ -54,53 +39,6 @@ function samples(alphabet, max, count, seeds) {
   }
   return out;
 }
-
-function agrees(rule, oracle, inputs) {
-  for (const s of inputs) assert.equal(rule(s), oracle.test(s), JSON.stringify(s));
-}
-
-test("isCalVer is YYYY.M.seq, no leading zeros", () => {
-  const oracle = /^[1-9]\d{3}\.([1-9]|1[0-2])\.[1-9]\d*$/;
-  const seeds = [
-    "2026.11.1",
-    "2026.1.1",
-    "2026.12.30",
-    "2026.01.1",
-    "2026.13.1",
-    "2026.10.0",
-    "0026.1.1",
-    "2026.1.",
-    "2026.11",
-    "2026x11.1",
-    "20261.1.1",
-    "2026.1.1a",
-    "2026.10.1",
-    "2026.1a.1",
-  ];
-  const generated = samples("0123456789.", 11, 20000, seeds);
-  // Mostly well-formed shapes, so the month and release branches are well covered
-  const shaped = samples("0129.", 3, 3000, []).map((t) => `2026.${t}`);
-  agrees(isCalVer, oracle, [...generated, ...shaped]);
-});
-
-test("isSkillKey is exactly the six claude.ai keys", () => {
-  const keys = ["name", "description", "license", "compatibility", "metadata", "allowed-tools"];
-  for (const k of keys) assert.equal(isSkillKey(k), true, k);
-  for (const k of ["when_to_use", "model", "Name", "", "allowed_tools", "names"])
-    assert.equal(isSkillKey(k), false, k);
-});
-
-test("isSkillName is kebab-case, a letter first, at most 64", () => {
-  const oracle = /^[a-z][a-z0-9-]{0,63}$/;
-  const seeds = ["a", "site-data", "a".repeat(64), "a".repeat(65), "", "1abc", "-a", "Ab", "a_b"];
-  agrees(isSkillName, oracle, samples("ab09-_A", 70, 20000, seeds));
-});
-
-test("isReservedName finds anthropic or claude anywhere", () => {
-  const oracle = /anthropic|claude/;
-  const seeds = ["claude", "my-claude-helper", "anthropic", "xanthropicx", "clau", "", "claud"];
-  agrees(isReservedName, oracle, samples("claudenthropi-", 14, 20000, seeds));
-});
 
 /**
  * `count` texts that hold `needle`, or a near miss (one code unit changed, or one dropped), between
@@ -129,103 +67,7 @@ function embedded(needle: string, alphabet: string, count: number): string[] {
   return out;
 }
 
-test("hasHelpSection finds the shared Help block's marker and heading", () => {
-  const needle = "<!-- shared:help -->\n## Help\n";
-  const oracle = /<!-- shared:help -->\n## Help\n/;
-  const seeds = [
-    `# Repo\n\n${needle}\nHow.`,
-    "# Repo\n\n## Help\n\nHow.",
-    "<!-- shared:help -->\n## Help",
-    "<!-- shared:help -->\n\n## Help\n",
-    "",
-  ];
-  agrees(hasHelpSection, oracle, [...seeds, ...embedded(needle, "\n# Help<!->", 20000)]);
-});
-
-test("hintListsHelp finds | help] or [help]", () => {
-  const oracle = / \| help\]|\[help\]/;
-  const seeds = [
-    "[write | audit | help]",
-    "[status | help] [...]",
-    "[help]",
-    "[write | audit]",
-    "| help]",
-    "[help",
-    "",
-  ];
-  const generated = [
-    ...embedded(" | help]", " |help[]a", 10000),
-    ...embedded("[help]", " |help[]a", 10000),
-  ];
-  agrees(hintListsHelp, oracle, [...seeds, ...generated]);
-});
-
-test("sameDescription is exact equality", () => {
-  assert.equal(sameDescription("Ships code.", "Ships code."), true);
-  for (const [a, b] of [
-    ["Ships code", "Ships code."],
-    ["ships code.", "Ships code."],
-    ["", "x"],
-  ] as const)
-    assert.equal(sameDescription(a, b), false, `${a} vs ${b}`);
-});
-
-test("descriptionFits is at most 1,024", () => {
-  assert.equal(descriptionFits(0), true);
-  assert.equal(descriptionFits(1024), true);
-  assert.equal(descriptionFits(1025), false);
-});
-
-test("budgetOf fits to 3,375, warns to 3,750, fails above", () => {
-  assert.equal(budgetOf(0), "fits");
-  assert.equal(budgetOf(3375), "fits");
-  assert.equal(budgetOf(3376), "near");
-  assert.equal(budgetOf(3750), "near");
-  assert.equal(budgetOf(3751), "over");
-});
-
-test("isConnectorUrl is https://<label>.augur-mcp.com/... or https://mcp.semrush.com/... (GH #64)", () => {
-  const oracle = /^https:\/\/[a-z0-9-]+\.augur-mcp\.com\/|^https:\/\/mcp\.semrush\.com\//;
-  const seeds = [
-    "https://mcp.semrush.com/v2/mcp",
-    "https://mcp.semrush.com/",
-    "https://mcp.semrush.com",
-    "https://mcp.semrush.com.example.io/mcp",
-    "https://xmcp.semrush.com/v2/mcp",
-    "http://mcp.semrush.com/v2/mcp",
-    "https://intelligence.augur-mcp.com/mcp",
-    "https://api.augur-mcp.com/mcp",
-    "https://augur-mcp.com/mcp",
-    "https://evil.example.com/.augur-mcp.com/",
-    "http://api.augur-mcp.com/mcp",
-    "https://API.augur-mcp.com/mcp",
-    "https://a.augur-mcp.com",
-    "https:/",
-    "",
-  ];
-  const labels = samples("ab-.A", 6, 20000, []);
-  const inputs = labels.map((l) => `https://${l}.augur-mcp.com/x`);
-  const vendors = embedded("https://mcp.semrush.com/", "mcp.semrush/v2", 20000);
-  agrees(isConnectorUrl, oracle, [...seeds, ...inputs, ...vendors]);
-});
-
-test("isSecretKey is a licence key in either spelling; isLspCommand is a binary (GH #36)", () => {
-  for (const k of ["licenceKey", "licenseKey", "LicenceKey", "licence", "maxMemory", ""])
-    assert.equal(isSecretKey(k), k === "licenceKey" || k === "licenseKey", k);
-  // The oracle: non-empty, and an absolute path or no space
-  const oracle = /^(\/.*|[^ ]+)$/s;
-  agrees(isLspCommand, oracle, samples("a/ -", 6, 20000, ["intelephense", "/opt/x y", "a b", ""]));
-});
-
-test("wordCount is split(/\\s+/).filter(Boolean).length; claudeMdFit and isAdded as validate.ts had them", () => {
-  const spaces = " \t\n\r\u000b\f\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
-  const texts = samples(`ab-${spaces}\u180e\u200b`, 12, 20000, ["", " ", "a", " a  b\nc "]);
-  for (const s of texts)
-    assert.equal(wordCount(s), s.split(/\s+/).filter(Boolean).length, JSON.stringify(s));
-  for (const lines of [0, 180, 181, 200, 201, 500]) {
-    const old = lines > 200 ? "over" : lines > 180 ? "near" : "fits";
-    assert.equal(claudeMdFit(lines), old, String(lines));
-  }
+test("isAdded as validate.ts had it", () => {
   const generated = ["a", "b", "", "  c"];
   for (const line of ["a", "b", "", "  c", "c", "A", "a "])
     assert.equal(isAdded(line, generated), !new Set(generated).has(line), JSON.stringify(line));
@@ -321,13 +163,15 @@ test("hookFiles is the ${CLAUDE_PLUGIN_ROOT}/<file> regex validate.ts had", () =
 });
 
 test("listedFile is line.trim().split(/\\s+/)[0]", () => {
-  const pieces = ["a", "b.ts", " ", "\t", "\u00a0", "\u2028", "\ufeff", "\u200b", "#", "\r"];
+  // Every space JavaScript knows, and two characters it does not count as one
+  const spaces = " \t\n\r\u000b\f\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+  const pieces = ["a", "b.ts", "#", ...spaces, "\u180e", "\u200b"];
   const lines = samples(pieces, 8, 20000, ["", "   ", "scripts/rules.ts", "  x y  "]);
   for (const line of lines)
     assert.equal(listedFile(line), String(line.trim().split(/\s+/)[0]), JSON.stringify(line));
 });
 
-test("sharedBlocks, sharedMarkers and markersPaired are the regexes validate.ts had", () => {
+test("sharedBlocks and sharedMarkers are the regexes validate.ts had", () => {
   const BLOCK = /<!-- shared:([a-z-]+) -->([\s\S]*?)<!-- \/shared:\1 -->/g;
   const MARKER = /<!--\s*\/?shared:/g;
   const pieces = [
@@ -349,11 +193,7 @@ test("sharedBlocks, sharedMarkers and markersPaired are the regexes validate.ts 
     const old = [...text.matchAll(BLOCK)].map((m) => ({ name: String(m[1]), body: String(m[2]) }));
     assert.deepEqual(sharedBlocks(text), old, JSON.stringify(text));
     assert.equal(sharedMarkers(text), [...text.matchAll(MARKER)].length, JSON.stringify(text));
-    const paired = old.length * 2 === [...text.matchAll(MARKER)].length;
-    assert.equal(markersPaired(text), paired, JSON.stringify(text));
   }
-  assert.equal(markersPaired("<!-- shared:x --><!-- /shared:x -->"), true);
-  assert.equal(markersPaired("<!-- shared:x -->"), false);
 });
 
 test("escapesProof is the old escape regex on a line with no literal", () => {

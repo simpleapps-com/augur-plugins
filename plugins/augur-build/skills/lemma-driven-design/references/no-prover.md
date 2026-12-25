@@ -1,6 +1,6 @@
 # When the language has no prover
 
-Some code cannot be proved: no tool translates its language for a prover (PHP, for one). The model still pays. Built from the code, in a prover's language such as Dafny, it explains the logic, finds defects, and tests a proposed change before it is made. What it cannot do is check the code by machine, so this file is about keeping the model honest without a link.
+Some code cannot be proved: the team has no tool that translates its language for a prover (PHP, for one). The model still pays. Built from the code, in a prover's language such as Dafny, it explains the logic, finds defects, and tests a proposed change before it is made. What it cannot do is check the code by machine, so this file is about keeping the model honest without a link.
 
 ## Contents
 

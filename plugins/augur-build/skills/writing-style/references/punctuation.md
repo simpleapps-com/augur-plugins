@@ -4,7 +4,7 @@ Detail for the em-dash rule in the `writing-style` skill.
 
 ## Replacing the em-dash
 
-The em-dash (`—`) is a strong sign of machine-written text: language models use far more of them than people do, and readers notice. Almost every one has a plainer replacement:
+To the team, an em-dash (`—`) reads as machine-written (the team's practice). Almost every one has a plainer replacement:
 
 | The em-dash is doing | Use |
 |----------------------|-----|

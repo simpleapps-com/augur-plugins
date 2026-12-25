@@ -1,0 +1,26 @@
+{
+  "examples": {
+    "AP-1-1": {
+      "good": [{ "version": "2026.1.10" }],
+      "broken": [{ "version": "1.4.0" }, { "version": "" }]
+    },
+    "AP-1-2": {
+      "good": [],
+      "broken": [{ "id": "SPD-1" }, { "id": "" }]
+    },
+    "AP-1-3": {
+      "good": [{ "proved": [], "given": [] }],
+      "broken": []
+    },
+    "AP-1-4": {
+      "good": [],
+      "broken": [{ "heldTo": ["AP-1"] }, { "heldTo": [] }]
+    },
+    "AP-1-8": {
+      "good": [{ "cited": [], "inUse": ["AP-2-4"] }],
+      "broken": [{ "cited": ["AP-2-4"], "inUse": [] }]
+    }
+  },
+  "bugs": {},
+  "excuses": {}
+}

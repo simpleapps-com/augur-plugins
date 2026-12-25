@@ -158,6 +158,51 @@ module SPD1 {
 
   predicate R33(index: seq<string>, current: seq<string>) { index == current }
 
+  // `readOn[k]` is the day `listed[k]` was last read. `changedSince` is when the earlier copy was
+  // updated, if the text or the JSON file has changed since; "" if not, or with no earlier copy.
+  predicate R34(status: string, links: seq<string>, listed: seq<string>, readOn: seq<string>, updatedAt: string, changedSince: string)
+  {
+    InForce(status) ==>
+      |listed| == |readOn| && (forall k :: 0 <= k < |links| ==> links[k] in listed) &&
+      forall k :: 0 <= k < |listed| && listed[k] in links ==> ReadInTime(readOn[k], updatedAt, changedSince)
+  }
+
+  // ---------------------------------------------------------------- when an outside page was read
+
+  // A real day, `YYYY-MM-DD`: the start of it is an RFC 3339 date and time.
+  predicate IsDay(day: string) { |day| == 10 && T.IsDateTime(day + "T00:00:00Z") }
+
+  // The day a date, or a date and time, starts with, as a number that is larger for a later day;
+  // 0 for a text too short to hold one.
+  function DayNumber(text: string): nat
+  {
+    if |text| < 10 then 0 else T.Four(text, 0) * 10000 + T.Two(text, 5) * 100 + T.Two(text, 8)
+  }
+
+  // Not after the spec's last update, and not before the update of the copy it was changed from.
+  predicate ReadInTime(day: string, updatedAt: string, changedSince: string)
+  {
+    IsDay(day) && DayNumber(changedSince) <= DayNumber(day) <= DayNumber(updatedAt)
+  }
+
+  // A page read before the last version was written has to be read again when the spec is changed.
+  lemma AnOldReadingDoesNotCoverAChange(page: string, day: string, updatedAt: string, changedSince: string)
+    requires DayNumber(day) < DayNumber(changedSince)
+    ensures !R34("draft", [page], [page], [day], updatedAt, changedSince)
+  {
+    assert [page][0] == page && [day][0] == day;
+  }
+
+  // A later day has a larger number, whichever part of the date differs.
+  lemma ALaterDayIsLarger(a: string, b: string)
+    requires |a| >= 10 && |b| >= 10
+    ensures DayNumber(a) < DayNumber(b) <==>
+            T.Four(a, 0) < T.Four(b, 0) ||
+            (T.Four(a, 0) == T.Four(b, 0) && (T.Two(a, 5) < T.Two(b, 5) ||
+            (T.Two(a, 5) == T.Two(b, 5) && T.Two(a, 8) < T.Two(b, 8))))
+  {
+  }
+
   // ---------------------------------------------------------------- what no excuse reaches
 
   // Who approves and who retires (R15, R19), that every SPD spec applies (R21), and this list
@@ -930,6 +975,29 @@ module SPD1 {
     ensures !R33(["| ABC-1 | draft |"], ["| ABC-1 | approved |"]) && !R33([], ["| ABC-1 | draft |"])
   {
     assert ["| ABC-1 | draft |"][0][10] != ["| ABC-1 | approved |"][0][10];
+  }
+
+  lemma R34Steps()
+    ensures R34("draft", ["https://calver.org"], ["https://calver.org"], ["2026-12-24"], "2026-12-24T20:15:00Z", "2026-12-24T18:34:30Z")
+    ensures R34("approved", ["https://calver.org"], ["https://calver.org"], ["2026-11-03"], "2026-12-24T20:15:00Z", "")
+    ensures !R34("draft", ["https://calver.org"], [], [], "2026-12-24T20:15:00Z", "")
+    ensures !R34("draft", ["https://calver.org"], ["https://calver.org"], ["2026-11-03"], "2026-12-24T20:15:00Z", "2026-12-01T09:00:00Z")
+    ensures !R34("draft", ["https://calver.org"], ["https://calver.org"], ["2026-12-25"], "2026-12-24T20:15:00Z", "")
+    ensures !R34("draft", ["https://calver.org"], ["https://calver.org"], ["2026-02-30"], "2026-12-24T20:15:00Z", "")
+    ensures !R34("draft", ["https://calver.org"], ["https://calver.org"], [""], "2026-12-24T20:15:00Z", "")
+  {
+    var page := "https://calver.org";
+    assert [page][0] == page;
+    ADayIsRead("2026-12-24", "2026-11-03", "2026-02-30");
+    assert ["2026-11-03"][0] == "2026-11-03" && ["2026-12-25"][0] == "2026-12-25";
+    assert ["2026-02-30"][0] == "2026-02-30" && [""][0] == "";
+  }
+
+  lemma ADayIsRead(a: string, b: string, c: string)
+    requires a == "2026-12-24" && b == "2026-11-03" && c == "2026-02-30"
+    ensures IsDay(a) && IsDay(b) && !IsDay(c)
+  {
+    reveal T.Parse();
   }
 
   // Retiring any set of rules keeps every number, so it conforms to R8; and a rule kept with its

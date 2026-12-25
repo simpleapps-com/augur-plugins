@@ -8,7 +8,7 @@ license: MIT
 
 Core Web Vitals and the Lighthouse performance score are the team's marker of a good site and a good experience. This skill measures them for live pages through PageSpeed Insights (PSI) and reports what is good and what is not. It needs no Semrush units.
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 

@@ -6,7 +6,7 @@ license: MIT
 
 # Work habits
 
-How to work autonomously: what to do, what not to do, and when to stop. Keywords MUST, SHOULD, MAY per RFC 2119. The project's always-loaded `work-habits` rule (written by the `rules` skill) holds the short musts; this skill is the detail behind them.
+How to work autonomously: what to do, what not to do, and when to stop. Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119). The project's always-loaded `work-habits` rule (written by the `rules` skill) holds the short musts; this skill is the detail behind them.
 
 ## Where it runs
 
@@ -17,7 +17,7 @@ How to work autonomously: what to do, what not to do, and when to stop. Keywords
 
 ## Every failure is omission or commission
 
-The two error types, from Eliyahu Goldratt (named here as the team's practice):
+The two error types, as the team uses them:
 
 - **Commission:** something that should not have been done was done anyway. Commission makes the work **ineffective**.
 - **Omission:** something that should have been done was not. Omission makes the work **unreliable**.
@@ -104,7 +104,7 @@ Wrong approach: stop, revert, try differently. MUST NOT layer fixes on a broken 
 Gene Kim's Third Way of DevOps includes allocating time for the improvement of daily work ([The Three Ways](https://itrevolution.com/articles/the-three-ways-principles-underpinning-devops/)). The team's practice: continuous feedback, automation over heroics, and less friction for future work as a first-class output of current work.
 
 - SHOULD notice friction while working: needless manual steps, a pattern repeated where it could be shared, an error-prone process that could be automated, custom code that duplicates a package export.
-- SHOULD flag it: suggest a package addition, a script, a skill change or a workflow change; file an issue, update the skill, or name it in the report.
+- SHOULD flag it: suggest a package addition, a script, a skill change or a workflow change, named in the report. MUST NOT file an issue for it unless the user asks; a draft in the report is fine.
 - "Do exactly what was asked" still governs the task's code. Improving the system the task runs in (clearer skills, smoother workflows, more complete shared code) is in scope.
 
 <!-- shared:help -->

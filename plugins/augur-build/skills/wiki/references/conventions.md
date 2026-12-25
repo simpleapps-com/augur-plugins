@@ -27,7 +27,7 @@ The payoff: the agent and the person share one model of the project, so less is 
 
 ## Token budget
 
-The default budget is 20,000 tokens for the whole wiki (about 15,000 words; count with `wc -w <wiki>/*.md`, times 1.3). It is an editing constraint, not a capacity: it forces pruning as the project grows. A project MAY raise it with two comments near the top of `Home.md`:
+The default budget is 20,000 tokens for the whole wiki (about 15,000 words; count with `wc -w <wiki>/*.md`, times 1.3, the team's rough figure). It is an editing constraint, not a capacity: it forces pruning as the project grows. A project MAY raise it with two comments near the top of `Home.md`:
 
 ```
 <!-- wiki-token-budget: 25000 -->
@@ -56,9 +56,9 @@ Every page serves newer developers (explanations, examples), experienced ones (q
 ## Pages and links
 
 - Page names are Pascal-Case with hyphens (`Getting-Started.md`).
-- Every wiki has a `_Sidebar.md` for navigation and a `Home.md` to orient.
+- Every wiki has a `_Sidebar.md` for navigation and a `Home.md` to orient. Both list every content page, `Home.md` with a line on what each holds.
 - Links: `[[Page-Name]]`, `[[Display text|Page-Name]]`, and anchors to a section, `[[Versioning#version-bump-procedure]]`.
-- The repo's `CLAUDE.md` SHOULD link every content page: a dozen tokens that make each page one Read away. It holds pointers, not content.
+- The repo's `CLAUDE.md` SHOULD link `Home.md` and `_Sidebar.md` and tell the agent to read `Home` first. It holds pointers, not content, and no page list of its own.
 
 ## Cross-linking
 
@@ -77,7 +77,7 @@ When asked to save, document or record knowledge, write it to the wiki (or, for 
 |-----------|-------|
 | Conventions, patterns, decisions, how a problem was solved, architecture and process | Wiki |
 | A correction to how the agent behaves | The relevant skill or rule |
-| Personal preferences, the user's role | Memory |
+| Personal preferences, the user's role | Not saved to memory (the `rules` skill's `no-memory` rule). A project rule, when it should hold for everyone who works there |
 
 When a memory conflicts with the wiki, a rule, `CLAUDE.md` or a skill, the versioned source wins: follow it, fix or remove the memory, and tell the user. A memory MUST NOT override a MUST.
 
@@ -95,7 +95,7 @@ When a topic grows detail needed only while working on one code path, move the d
   **Load when:** adding, editing or debugging attributes.
   ```
 
-  Without the "Load when" line, agents either ignore the file or load every one, losing the saving. Include the words an agent will meet in that code: the subsystem's name, its terms, its API.
+  Without the "Load when" line, an agent can't tell whether it needs the file. Include the words an agent will meet in that code: the subsystem's name, its terms, its API.
 - **Many items:** a `<subsystem>/README.md` as the hub, indexing `<subsystem>/<item>.md` only for items that are complex or non-obvious; an item whose name and signature say it all gets no doc. The wiki signposts the hub.
 - **Keep current:** read the detail file before editing its code, and update it (and the hub's index) in the same commit when the behaviour it describes changes.
 - **Moving a topic** that exists in both places: reconcile both against the code, land the result in the colocated file, and cut the wiki page to summary and signpost in the same change. After that the colocated file wins any conflict.

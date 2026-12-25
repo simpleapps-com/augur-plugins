@@ -1,6 +1,6 @@
 ---
 name: bash-simplicity
-description: Runs shell work in Claude Code the way that never waits on a permission prompt. One command per Bash call with no shell plumbing; the Read, Edit and Write tools by default, with `cat` and `sed` allowed when simpler; search with the Grep and Glob tools or plain `grep` and `find`; background tasks stopped with TaskStop, never `kill`; other repos read through `clones/<name>`. Claude Code only; in chat there is no shell and the skill does nothing. Use when running a Bash command, when a command is denied or prompts, when stopping a dev server or freeing a port, when searching another repo, or when briefing a subagent that will use the shell.
+description: Runs shell work in Claude Code the way that never waits on a permission prompt. One command per Bash call with no shell plumbing; the Read, Edit and Write tools by default, with `cat` and `sed` allowed when simpler; search with the Grep and Glob tools or plain `grep` and `find`; background tasks stopped with TaskStop, never `kill`; other repos read through `clones/[name]`. Claude Code only; in chat there is no shell and the skill does nothing. Use when running a Bash command, when a command is denied or prompts, when stopping a dev server or freeing a port, when searching another repo, or when briefing a subagent that will use the shell.
 license: MIT
 ---
 
@@ -8,15 +8,15 @@ license: MIT
 
 The detail behind the project's short `bash-simplicity` rule, which the `rules` skill writes into `.claude/rules/`. The rule holds the musts; this skill holds why, the tables and the cases.
 
-Keywords MUST, SHOULD, MAY per RFC 2119.
+Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Where it runs
 
-Claude Code only. Chat, Claude Desktop chat and Cowork have no Bash tool for the project, so the skill does nothing there; a command it would run is shown as text for the user to run.
+Claude Code only: it is about Claude Code's Bash tool. In chat, Claude Desktop chat and Cowork it does nothing; a command is shown as text for the user to run.
 
 ## Why it matters
 
-A permission prompt blocks the agent until the user answers. If the user is away for an hour, the hour is lost. Ten simple commands that run at once beat one clever command that waits for approval: every prompt puts the user back in the critical path.
+A permission prompt blocks the agent until the user answers, and the user often can't tell that it is waiting, or for how long. If the user is away for an hour, the hour is lost. Ten simple commands that run at once beat one clever command that waits for approval: every prompt puts the user back in the critical path.
 
 Per the [permissions docs](https://code.claude.com/docs/en/permissions.md) ("Compound commands"), every subcommand of a compound command must be allowed for it to run without a prompt, so each added part is another chance to prompt. One command per call also keeps each call readable, matchable by one allow rule, and safe to retry. One command per call is the team's practice, not a docs requirement.
 
@@ -38,12 +38,21 @@ The Bash tool already returns stdout, stderr and the exit code ([tools reference
 |-----|--------------------------|--------------|
 | Capture stderr | Captured | `2>&1`, `2>/dev/null` |
 | Get the exit code | Returned | `; echo $?`, `; echo "Exit code: $?"` |
-| Limit output | Returned in full | `\| head`, `\| tail`, `\| grep` |
+| Limit output | Past about 30,000 characters, a short preview and the output saved to a file; a failed command's is cut to about 10,000, with no file ([output limits](https://code.claude.com/docs/en/tools-reference.md#timeout-and-output-limits)) | `\| head`, `\| tail`, `\| grep` |
 | Pass output to another command | Write it to a scratch file | `$(...)`, backticks |
 | Run inline code | Use the Read and Edit tools, or reason over the output | `node -e`, `python -c` |
 | Run the next step | Make a separate tool call | `&&`, `;`, `\|\|` |
 
-A command containing `;`, `&&`, `||`, `|`, `$()`, backticks, `2>&1` or `2>/dev/null` is wrong. A `|` inside a quoted `jq` or `gh --jq` filter counts as plumbing too: run the plain command and parse the JSON in the reply.
+A command containing `;`, `&&`, `||`, `|`, `$()`, backticks, an array, a loop, `2>&1` or `2>/dev/null` is wrong. A `|` inside a quoted `jq` or `gh --jq` filter counts as plumbing too: run the plain command and parse the JSON in the reply.
+
+## Paths: relative, inside the project
+
+Paths in a command MUST be relative to the project folder, where the session starts, and stay inside it. Even most read-only commands (`ls`, `cat`, `grep`) prompt for a path outside the session's working directories ([read-only commands](https://code.claude.com/docs/en/permissions.md#read-only-commands)).
+
+- Right: `grep -rn "pattern" repo/src`, `git -C repo status`
+- Wrong: `grep -rn "pattern" ~/Projects/<project>/repo/src`, `ls ../<other-project>`
+
+This is about shell commands. The Read, Edit and Write tools take the absolute path that they ask for, and a file that a tool result names outside the project (saved output) is opened with Read.
 
 ## Files: tools or shell
 
@@ -55,11 +64,11 @@ Read, Edit and Write are the default: they need no prompt for project files and 
 | Read | Read tool | `sed -n '40,60p' file`, `tail -n 50 log` |
 | Write | Write tool | A short heredoc |
 
-- SHOULD use Edit for exact or multi-line replacements: `sed` escaping is fragile, and its flags differ between GNU and BSD/macOS (`sed -i ''`).
+- SHOULD use Edit for exact or multi-line replacements (the team's practice).
 - MUST NOT batch a multi-file rewrite into one clever `sed` or `rg` command: one file per call, or ask.
 - Scratch files (commit messages, PR bodies, output to pass on) go where the project's rule says, and are removed after use.
 
-**Search.** When the Grep and Glob tools are in the tool list, MUST use them. Per the [tools reference](https://code.claude.com/docs/en/tools-reference.md), Claude Code leaves them out of the default tool set on macOS, Linux and WSL, and there `grep` and `find` in Claude's shell run embedded versions of `ugrep` and `bfs`. `rg` is faster and respects `.gitignore`, but MAY be missing. One command each:
+**Search.** When the Grep and Glob tools are in the tool list, MUST use them. Per the [tools reference](https://code.claude.com/docs/en/tools-reference.md), Claude Code leaves them out of the default tool set on macOS, Linux and WSL, and there `grep` and `find` in Claude's shell run embedded versions of `ugrep` and `bfs`. `rg` skips what `.gitignore` lists ([ripgrep](https://github.com/BurntSushi/ripgrep#why-should-i-use-ripgrep)), but MAY be missing. One command each:
 
 | Job | Bash command |
 |-----|--------------|
@@ -67,7 +76,7 @@ Read, Edit and Write are the default: they need no prompt for project files and 
 | List a folder | `ls <path>` |
 | Search file contents | `grep -rn <pattern> <path>`, or `rg <pattern> <path>` if installed |
 
-Quote a glob passed to `grep` (`--include="*.ts"`): zsh expands an unquoted one and fails with "no matches found".
+Quote a glob passed to `grep` (`--include="*.ts"`): in zsh, an unquoted one that matches no file is an error ([NOMATCH](https://zsh.sourceforge.io/Doc/Release/Options.html#index-NOMATCH)).
 
 MUST NOT state tool availability as a version fact ("removed in 2.1.N") in a rule or skill: it depends on platform and launch flags, and a pinned claim goes stale silently.
 

@@ -8,7 +8,7 @@ license: MIT
 
 How a SimpleApps project folder is laid out, the settings it carries, and `/project init` to set one up or repair it.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 **Before anything else:**
 

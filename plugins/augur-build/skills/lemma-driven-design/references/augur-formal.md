@@ -2,7 +2,7 @@
 
 [`@simpleapps-com/augur-formal`](https://www.npmjs.com/package/@simpleapps-com/augur-formal) is the proved Dafny library every model builds on, and the proof gate every project runs. Its README (`node_modules/@simpleapps-com/augur-formal/README.md`, once installed) is the reference for what it holds and how its commands behave; this file is how to use it in lemma-driven design. Where they disagree, the README of the installed version wins.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Contents
 
@@ -155,7 +155,7 @@ A `.dafny-version` change waits for a release built with that Dafny: a `.doo` lo
 
 ## What goes upstream
 
-augur-formal's own repo is where a general fact belongs; a project never edits its installed copy. File an issue there (the `repo` skill's `/repo issue`) for:
+augur-formal's own repo is where a general fact belongs; a project never edits its installed copy. With the user's yes, file an issue there (the `repo` skill's `/repo issue`) for:
 
 - a local lemma about a package definition that the package does not state, or states only nearly;
 - a helper the layers report places in a lower layer;

@@ -1,30 +1,18 @@
 #!/usr/bin/env node
 
-// Plugin validator for the augur marketplace. Catches what `claude plugin validate` does not:
-//   - marketplace.json: no `version` anywhere; every entry's source is ./plugins/<name> and exists
-//   - plugin.json: name matches its folder, CalVer YYYY.M.seq version, no privacyPolicyUrl
-//     (claude.ai's sync rejects it), and every plugin folder is listed in the marketplace
-//   - no top-level bin/ in a plugin (chat and Cowork refuse the whole plugin)
-//   - SKILL.md: only the six frontmatter keys claude.ai accepts, name rules, description
-//     length, name/directory match, 5K-token budget, the shared Help block
-//   - commands: Skill("X") references resolve; `argument-hint` lists help; the description is
-//     the same-named skill's, word for word
-//   - .mcp.json: http servers on augur-mcp.com or a named vendor host (rules.ts), keyed by their title, with a description,
-//     and no headers, headersHelper, or oauth
-//   - hooks/hooks.json parses, has hooks or modules, and every ${CLAUDE_PLUGIN_ROOT} file exists
-//   - .lsp.json parses; each server has a binary `command` and an `extensionToLanguage` map, and
-//     no key anywhere holds a secret (a licence key would ship to every installer)
+// Plugin validator for the augur marketplace. Catches what `claude plugin validate` does not. The
+// rules for this repo are the specs AP-2 to AP-6 (`specs/`), which `scripts/specs.ts` checks; this
+// script checks the rest:
+//   - .mcp.json is JSON with an `mcpServers` object: AP-3 judges the connectors found in it, and an
+//     unreadable file has none (`claude plugin validate .` passes such a file, Claude Code 2.1.358)
 //   - proofs: every proved file is listed in LemmaScript-files.txt, and no hand-written Dafny
 //     uses assume, {:axiom}, {:verify false}, {:trusted} or expect in its code (a comment or a
 //     string or character literal may name them)
-//   - CLAUDE.md under 200 lines
-//   - shared blocks (`<!-- shared:<name> -->` … `<!-- /shared:<name> -->`) in SKILL.md and references/*.md are
-//     closed, and every copy of a name is identical, so safeguards copied between skills cannot drift
 //
-// Rules: wiki/Plugin-Format.md and wiki/Skill-Authoring.md. Decisions about a value are proved
-// functions in `rules.ts` (model: models/Marketplace.dfy); the ones still made here are listed in
-// wiki Proofs, "Not yet proved", until they move there. Run with Node's type stripping:
-// `node scripts/validate.ts`, from the repo root.
+// Rules: wiki/Development.md. Decisions about a value are proved functions in `rules.ts`
+// (model: models/Marketplace.dfy); the ones still made here are listed in wiki Proofs, "Not yet
+// proved", until they move there. Run with Node's type stripping: `node scripts/validate.ts`, from
+// the repo root.
 // `validate(root)` is exported for scripts/validate.test.ts.
 
 import { realpathSync } from "node:fs";
@@ -32,71 +20,18 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  budgetOf,
-  claudeMdFit,
-  descriptionFits,
-  escapesProof,
-  hasHelpSection,
-  hintListsHelp,
-  sameDescription,
-  isAdded,
-  isCalVer,
-  frontmatterEnd,
-  frontmatterFields,
-  hookFiles,
-  isConnectorUrl,
-  isLspCommand,
-  isReservedName,
-  isSecretKey,
-  isSkillKey,
-  isSkillName,
-  listedFile,
-  markersPaired,
-  sharedBlocks,
-  skillNameOf,
-  skillRefs,
-  wordCount,
-} from "./rules.ts";
-
-const CONNECTOR_BANNED = ["headers", "headersHelper", "oauth"];
-
-/** Parsed JSON whose shape is checked field by field. */
-type Json = Record<string, unknown>;
+import { escapesProof, isAdded, listedFile } from "./rules.ts";
 
 /** One validation run: the paths it reads and what it found. */
 interface Run {
   root: string;
   pluginsDir: string;
   errors: string[];
-  warnings: string[];
-  shared: { name: string; rel: string; block: string }[];
-  /** Each skill's description, by `<plugin>/<skill>`, for its command's word-for-word check. */
-  descriptions: Map<string, string>;
 }
 
 export interface Result {
   errors: string[];
-  warnings: string[];
-  skillCount: number;
-}
-
-/** A file's frontmatter as key and value, the last of a repeated key kept; null without one
-    (proved frontmatterEnd and frontmatterFields). */
-function parseFrontmatter(text: string): Record<string, string> | null {
-  if (frontmatterEnd(text) < 0) return null;
-  const fm: Record<string, string> = {};
-  for (const field of frontmatterFields(text)) fm[field.key] = field.value;
-  return fm;
-}
-
-/** A JSON file under the root; null when missing or invalid. */
-async function readJson(run: Run, relPath: string): Promise<Json | null> {
-  try {
-    return JSON.parse(await readFile(join(run.root, relPath), "utf8")) as Json;
-  } catch {
-    return null;
-  }
+  pluginCount: number;
 }
 
 /** A directory's entries, sorted so reports are stable on every filesystem; [] when it does not exist. */
@@ -117,11 +52,6 @@ async function readText(path: string): Promise<string | null> {
   }
 }
 
-/** True when `path` exists. */
-async function exists(path: string): Promise<boolean> {
-  return (await stat(path).catch(() => null)) !== null;
-}
-
 /** The plugin folders under plugins/. */
 async function listPlugins(run: Run): Promise<string[]> {
   const plugins: string[] = [];
@@ -131,351 +61,23 @@ async function listPlugins(run: Run): Promise<string[]> {
   return plugins;
 }
 
-/**
- * marketplace.json: no versions, every entry points at an existing ./plugins/<name>.
- * Returns the listed names; null when the file is missing or invalid.
- */
-async function checkMarketplace(run: Run): Promise<Set<string> | null> {
-  const rel = ".claude-plugin/marketplace.json";
-  const marketplace = await readJson(run, rel);
-  if (!marketplace) {
-    run.errors.push(`Missing or invalid ${rel}`);
-    return null;
-  }
-  if ("version" in marketplace)
-    run.errors.push(`${rel} MUST NOT set version (versions live in plugin.json)`);
-  const names = new Set<string>();
-  const entries = (marketplace.plugins ?? []) as Json[];
-  for (const [i, entry] of entries.entries()) {
-    names.add(String(entry.name));
-    await checkEntry(run, `${rel} plugins[${i}] (${String(entry.name)})`, entry);
-  }
-  return names;
-}
-
-/** One marketplace entry: no version; source is ./plugins/<name> and exists. */
-async function checkEntry(run: Run, where: string, entry: Json): Promise<void> {
-  if ("version" in entry) run.errors.push(`${where} MUST NOT set version`);
-  const expected = `./plugins/${String(entry.name)}`;
-  if (entry.source !== expected)
-    run.errors.push(`${where} source is ${String(entry.source)}, expected ${expected}`);
-  else if (!(await exists(join(run.root, expected))))
-    run.errors.push(`${where} source ${expected} does not exist`);
-}
-
-/** One plugin's plugin.json, its marketplace listing, and its top level. */
-async function checkPlugin(run: Run, plugin: string, listed: Set<string> | null): Promise<void> {
-  const rel = `plugins/${plugin}/.claude-plugin/plugin.json`;
-  const pj = await readJson(run, rel);
-  if (!pj) run.errors.push(`Missing or invalid ${rel}`);
-  else checkPluginJson(run, rel, plugin, pj);
-  if (listed && !listed.has(plugin))
-    run.errors.push(`plugins/${plugin} is not listed in .claude-plugin/marketplace.json`);
-  if (await exists(join(run.pluginsDir, plugin, "bin")))
-    run.errors.push(`plugins/${plugin}/bin/ makes chat and Cowork refuse the plugin`);
-}
-
-/** name matches the folder, CalVer version, no privacyPolicyUrl. */
-function checkPluginJson(run: Run, rel: string, plugin: string, pj: Json): void {
-  if (pj.name !== plugin)
-    run.errors.push(`${rel} name="${String(pj.name)}" but folder="${plugin}"`);
-  if (!isCalVer(String(pj.version)))
-    run.errors.push(`${rel} version="${String(pj.version)}" is not CalVer YYYY.M.seq`);
-  if ("privacyPolicyUrl" in pj)
-    run.errors.push(
-      `${rel} MUST NOT set privacyPolicyUrl (claude.ai's sync rejects it; use a README Privacy section)`,
-    );
-}
-
-async function checkPlugins(run: Run, plugins: string[]): Promise<void> {
-  const listed = await checkMarketplace(run);
-  for (const plugin of plugins) await checkPlugin(run, plugin, listed);
-}
-
-/**
- * Frontmatter `name`/`description` present; `name` equals `expected`. Null when there is none.
- * `shown` is how a mismatch names the source (`directory="x"`, `file="x.md"`).
- */
-function checkFrontmatter(
-  run: Run,
-  text: string,
-  rel: string,
-  expected: string,
-  shown: string,
-): Record<string, string> | null {
-  const fm = parseFrontmatter(text);
-  if (!fm) {
-    run.errors.push(`No frontmatter: ${rel}`);
-    return null;
-  }
-  if (!fm.name) run.errors.push(`Missing name in frontmatter: ${rel}`);
-  if (!fm.description) run.errors.push(`Missing description in frontmatter: ${rel}`);
-  if (fm.name && fm.name !== expected)
-    run.errors.push(`Name mismatch: ${rel} frontmatter name="${fm.name}" but ${shown}`);
-  return fm;
-}
-
-/** Keys claude.ai rejects, name rules, and description length. */
-function checkSkillFields(run: Run, fm: Record<string, string>, rel: string): void {
-  for (const key of Object.keys(fm)) {
-    if (!isSkillKey(key))
-      run.errors.push(`Frontmatter key "${key}" in ${rel} is rejected by claude.ai`);
-  }
-  if (fm.name && !isSkillName(fm.name))
-    run.errors.push(
-      `Invalid name "${fm.name}" in ${rel} (must be kebab-case, start with a letter, <=64 chars)`,
-    );
-  if (fm.name && isReservedName(fm.name))
-    run.errors.push(`Invalid name "${fm.name}" in ${rel} (must not contain anthropic or claude)`);
-  if (fm.description && !descriptionFits(fm.description.length))
-    run.errors.push(`Description in ${rel} is ${fm.description.length} characters (limit 1024)`);
-}
-
-/** One SKILL.md: frontmatter, fields, token budget. True when it counts as a skill. */
-async function checkSkill(
-  run: Run,
-  skillDir: string,
-  rel: string,
-  skillName: string,
-  key: string,
-): Promise<boolean> {
-  const text = await readText(join(skillDir, "SKILL.md"));
-  if (text === null) {
-    run.errors.push(`Missing SKILL.md: ${rel}`);
-    return false;
-  }
-
-  const fm = checkFrontmatter(run, text, rel, skillName, `directory="${skillName}"`);
-  if (!fm) return false;
-  checkSkillFields(run, fm, rel);
-  if (!hasHelpSection(text))
-    run.errors.push(`${rel} MUST have the shared Help block: every skill answers help`);
-  collectShared(run, rel, text);
-  run.descriptions.set(key, fm.description ?? "");
-  // A reference file MAY carry a shared block too, so detail loads only when it is read
-  const refDir = join(skillDir, "references");
-  for (const file of await listDir(refDir)) {
-    if (!file.endsWith(".md")) continue;
-    const refText = await readFile(join(refDir, file), "utf8");
-    collectShared(run, rel.replace(/SKILL\.md$/, `references/${file}`), refText);
-  }
-
-  const words = wordCount(text);
-  const budget = budgetOf(words);
-  if (budget === "over")
-    run.errors.push(
-      `Token budget exceeded: ${rel} is ${words} words (5K-token limit ~= 3750 words)`,
-    );
-  else if (budget === "near")
-    run.warnings.push(`Approaching token limit: ${rel} is ${words} words (limit 3750)`);
-  return true;
-}
-
-/** Record a SKILL.md's shared blocks; every marker MUST belong to a matched block (proved
-    markersPaired). */
-function collectShared(run: Run, rel: string, text: string): void {
-  if (!markersPaired(text))
-    run.errors.push(`Shared-block marker outside a matched block in ${rel}`);
-  for (const b of sharedBlocks(text)) run.shared.push({ name: b.name, rel, block: b.body });
-}
-
-/** Every shared block has at least two copies, and every copy matches the first one found. */
-function checkShared(run: Run): void {
-  const first = new Map<string, { rel: string; block: string; copies: number }>();
-  for (const copy of run.shared) {
-    const seen = first.get(copy.name);
-    if (!seen) first.set(copy.name, { ...copy, copies: 1 });
-    else {
-      seen.copies += 1;
-      if (seen.block !== copy.block)
-        run.errors.push(`Shared block "${copy.name}" in ${copy.rel} differs from ${seen.rel}`);
-    }
-  }
-  for (const [name, seen] of first)
-    if (seen.copies < 2) run.errors.push(`Shared block "${name}" has only one copy (${seen.rel})`);
-}
-
-async function checkSkills(run: Run, plugins: string[]): Promise<Set<string>> {
-  const known = new Set<string>();
-  for (const plugin of plugins) {
-    const skillsDir = join(run.pluginsDir, plugin, "skills");
-    for (const skillName of await listDir(skillsDir)) {
-      const skillDir = join(skillsDir, skillName);
-      if (!(await stat(skillDir)).isDirectory()) continue;
-      const rel = `plugins/${plugin}/skills/${skillName}/SKILL.md`;
-      if (await checkSkill(run, skillDir, rel, skillName, `${plugin}/${skillName}`))
-        known.add(skillName);
-    }
-  }
-  return known;
-}
-
-/**
- * One command file: frontmatter, a hint that lists help, the description of the same-named skill
- * word for word (`skillDescription`, when the plugin has that skill), and every `Skill("X")` in
- * its prose resolves.
- */
-function checkCommand(
-  run: Run,
-  text: string,
-  rel: string,
-  file: string,
-  knownSkills: Set<string>,
-  skillDescription: string | undefined,
-): void {
-  const fm = checkFrontmatter(run, text, rel, file.replace(/\.md$/, ""), `file="${file}"`);
-  if (!fm) return;
-  if (!hintListsHelp(fm["argument-hint"] ?? ""))
-    run.errors.push(`${rel} argument-hint MUST list help: "[... | help]"`);
-  if (skillDescription !== undefined && !sameDescription(fm.description ?? "", skillDescription))
-    run.errors.push(`${rel} description MUST be its skill's description, word for word`);
-  checkSkillRefs(run, text, rel, knownSkills);
-}
-
-/** Every `Skill("X")` in a command's prose names a real skill. Code is left out: fenced blocks and
-    inline spans are illustrative documentation, not operative skill loads (proved skillRefs and
-    skillNameOf: `plugin:skill` names its second part). */
-function checkSkillRefs(run: Run, text: string, rel: string, knownSkills: Set<string>): void {
-  for (const ref of skillRefs(text))
-    if (!knownSkills.has(skillNameOf(ref))) run.errors.push(`Unknown Skill("${ref}") in ${rel}`);
-}
-
-async function checkCommands(run: Run, plugins: string[], knownSkills: Set<string>): Promise<void> {
-  for (const plugin of plugins) {
-    const cmdDir = join(run.pluginsDir, plugin, "commands");
-    for (const file of await listDir(cmdDir)) {
-      if (!file.endsWith(".md")) continue;
-      const text = await readFile(join(cmdDir, file), "utf8");
-      const skillDescription = run.descriptions.get(`${plugin}/${file.replace(/\.md$/, "")}`);
-      checkCommand(
-        run,
-        text,
-        `plugins/${plugin}/commands/${file}`,
-        file,
-        knownSkills,
-        skillDescription,
-      );
-    }
-  }
-}
-
-/** One connector entry: http on augur-mcp.com or a named vendor host, keyed by its title, described, no auth fields. */
-function checkConnector(run: Run, where: string, key: string, value: unknown): void {
-  const server = (value ?? {}) as Json;
-  if (server.type !== "http") run.errors.push(`${where} type MUST be "http"`);
-  if (!isConnectorUrl(String(server.url)))
-    run.errors.push(
-      `${where} url MUST be https://<service>.augur-mcp.com/... or a named vendor host`,
-    );
-  if (server.title !== key) run.errors.push(`${where} title MUST equal its key "${key}"`);
-  if (!server.description) run.errors.push(`${where} MUST have a description`);
-  for (const field of CONNECTOR_BANNED.filter((f) => f in server))
-    run.errors.push(`${where} MUST NOT set ${field}`);
-}
-
-/** The parsed JSON at `rel`, or undefined (with an error) when it does not parse. */
-function parseJson(run: Run, rel: string, text: string): Json | undefined {
-  try {
-    return JSON.parse(text) as Json;
-  } catch {
-    run.errors.push(`${rel} is not valid JSON`);
-    return undefined;
-  }
-}
-
-async function checkConnectors(run: Run, plugins: string[]): Promise<void> {
+/** Every `.mcp.json` can be read, so AP-3 (specs/AP-3.md) sees each connector in it. */
+async function checkConnectorFiles(run: Run, plugins: string[]): Promise<void> {
   for (const plugin of plugins) {
     const rel = `plugins/${plugin}/.mcp.json`;
     const text = await readText(join(run.root, rel));
-    if (text === null) continue;
-    const config = parseJson(run, rel, text);
-    if (config === undefined) continue;
-    const servers = config?.mcpServers;
-    if (typeof servers !== "object" || servers === null) {
-      run.errors.push(`${rel} MUST have an "mcpServers" object`);
-      continue;
-    }
-    for (const [key, server] of Object.entries(servers))
-      checkConnector(run, `${rel} "${key}"`, key, server);
+    if (text !== null && !holdsServers(text))
+      run.errors.push(`${rel} MUST be JSON with an "mcpServers" object`);
   }
 }
 
-/**
- * hooks/hooks.json: valid JSON with a `hooks` object or a `modules` list, and every
- * `${CLAUDE_PLUGIN_ROOT}/<file>` it runs exists, so a typo cannot ship a hook that fails on every event.
- */
-async function checkHooks(run: Run, plugins: string[]): Promise<void> {
-  for (const plugin of plugins) {
-    const rel = `plugins/${plugin}/hooks/hooks.json`;
-    const text = await readText(join(run.root, rel));
-    if (text !== null && checkHooksShape(run, rel, text))
-      await checkHookFiles(run, plugin, rel, text);
+function holdsServers(text: string): boolean {
+  try {
+    const { mcpServers } = JSON.parse(text) as { mcpServers?: unknown };
+    return typeof mcpServers === "object" && mcpServers !== null && !Array.isArray(mcpServers);
+  } catch {
+    return false;
   }
-}
-
-/** True when `text` parses; errors for bad JSON or a config with neither hooks nor modules. */
-function checkHooksShape(run: Run, rel: string, text: string): boolean {
-  const config = parseJson(run, rel, text);
-  if (config === undefined) return false;
-  if (typeof config?.hooks !== "object" && !Array.isArray(config?.modules)) {
-    run.errors.push(`${rel} MUST have a "hooks" object or a "modules" list`);
-  }
-  return true;
-}
-
-/** Every `${CLAUDE_PLUGIN_ROOT}/<file>` the hooks run exists in the plugin (proved hookFiles). */
-async function checkHookFiles(run: Run, plugin: string, rel: string, text: string): Promise<void> {
-  for (const file of hookFiles(text)) {
-    if ((await readText(join(run.pluginsDir, plugin, file))) === null) {
-      run.errors.push(`${rel} runs plugins/${plugin}/${file}, which does not exist`);
-    }
-  }
-}
-
-/**
- * .lsp.json (an LSP plugin, Claude Code only): valid JSON; each server has a binary `command`
- * (proved `isLspCommand`) and an `extensionToLanguage` map; and no key anywhere holds a secret
- * (proved `isSecretKey`), since the file ships to every installer.
- */
-async function checkLspServers(run: Run, plugins: string[]): Promise<void> {
-  for (const plugin of plugins) {
-    const rel = `plugins/${plugin}/.lsp.json`;
-    const text = await readText(join(run.root, rel));
-    if (text === null) continue;
-    const config = parseJson(run, rel, text);
-    if (config === undefined) continue;
-    if (typeof config !== "object" || config === null || Array.isArray(config)) {
-      run.errors.push(`${rel} MUST be an object of servers`);
-      continue;
-    }
-    for (const [name, server] of Object.entries(config))
-      checkLspServer(run, `${rel} "${name}"`, server);
-    for (const key of secretKeys(config))
-      run.errors.push(`${rel} MUST NOT hold a secret: "${key}"`);
-  }
-}
-
-function checkLspServer(run: Run, where: string, server: unknown): void {
-  const s = (typeof server === "object" && server !== null ? server : {}) as Record<
-    string,
-    unknown
-  >;
-  if (typeof s.command !== "string" || !isLspCommand(s.command))
-    run.errors.push(
-      `${where} MUST have a "command" naming a binary (no spaces unless an absolute path)`,
-    );
-  const map = s.extensionToLanguage;
-  if (typeof map !== "object" || map === null || Array.isArray(map))
-    run.errors.push(`${where} MUST have an "extensionToLanguage" object`);
-}
-
-/** Every key, at any depth, that holds a secret. */
-function secretKeys(value: unknown): string[] {
-  if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([key, inner]) => [
-    ...(isSecretKey(key) ? [key] : []),
-    ...secretKeys(inner),
-  ]);
 }
 
 /** The lines of `text` that `base` lacks: what was added by hand to a generated file (proved
@@ -543,54 +145,28 @@ function checkEscapes(run: Run, rel: string, lines: string[]): void {
   }
 }
 
-async function checkClaudeMd(run: Run): Promise<void> {
-  const rel = ".claude/CLAUDE.md";
-  const text = await readText(join(run.root, rel));
-  if (text === null) return;
-  const lines = text.split("\n").length;
-  const fit = claudeMdFit(lines);
-  if (fit === "over") run.errors.push(`${rel} is ${lines} lines (Claude Code limit is 200)`);
-  else if (fit === "near") run.warnings.push(`${rel} is ${lines} lines (approaching 200 limit)`);
-}
-
 /** Validate the repo at `root`. */
 export async function validate(root: string): Promise<Result> {
   const run: Run = {
     root,
     pluginsDir: join(root, "plugins"),
     errors: [],
-    warnings: [],
-    shared: [],
-    descriptions: new Map(),
   };
   const plugins = await listPlugins(run);
-  await checkPlugins(run, plugins);
-  const skills = await checkSkills(run, plugins);
-  checkShared(run);
-  await checkCommands(run, plugins, skills);
-  await checkConnectors(run, plugins);
-  await checkHooks(run, plugins);
-  await checkLspServers(run, plugins);
+  // A run in the wrong folder never passes
+  if (plugins.length === 0) run.errors.push("No plugin folder in plugins/");
+  await checkConnectorFiles(run, plugins);
   await checkProofs(run, plugins);
-  await checkClaudeMd(run);
-  return { errors: run.errors, warnings: run.warnings, skillCount: skills.size };
+  return { errors: run.errors, pluginCount: plugins.length };
 }
 
 /** The report `pnpm validate` prints, and its exit code. */
-export function report({ errors, warnings, skillCount }: Result): {
-  text: string;
-  exitCode: number;
-} {
-  const lines: string[] = [];
-  if (warnings.length) {
-    lines.push(`WARN (${warnings.length}):`, ...warnings.map((w) => `  - ${w}`), "");
-  }
+export function report({ errors, pluginCount }: Result): { text: string; exitCode: number } {
   if (errors.length) {
-    lines.push(`FAIL (${errors.length}):`, ...errors.map((e) => `  - ${e}`));
+    const lines = [`FAIL (${errors.length}):`, ...errors.map((e) => `  - ${e}`)];
     return { text: lines.join("\n"), exitCode: 1 };
   }
-  lines.push(`PASS: ${skillCount} skill(s) validated`);
-  return { text: lines.join("\n"), exitCode: 0 };
+  return { text: `PASS: ${pluginCount} plugin(s) validated`, exitCode: 0 };
 }
 
 // Run only when executed directly, not when imported by the tests. Node resolves symlinks for

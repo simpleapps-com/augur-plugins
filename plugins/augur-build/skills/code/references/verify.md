@@ -56,7 +56,7 @@ For web vitals, name the pages that matter most, for example `<!-- code-vitals-p
 ## Safeguards
 
 - The browser acts only on the checklist's steps, on the environment it names.
-- On a site that is not local (staging, production): MUST NOT submit forms, place orders, send messages, or change data, unless the checklist item says to and the environment is a test one. Never enter real credentials or payment details; use the test data on the page.
+- MUST NOT submit forms, place orders, send messages, or change data, unless the checklist item says to and the services behind the site are test ones. A local site counts as live when it uses live services: check its configuration or `Testing.md`, and when neither says, treat it as live. For a step that would change live data, show the exact change and wait for the user's yes, or report the item as not checked. Never enter real credentials or payment details; use the test data on the page.
 - Fixes edit code only. No git writes.
 
 ## Report

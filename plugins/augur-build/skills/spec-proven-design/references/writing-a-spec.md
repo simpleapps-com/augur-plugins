@@ -2,18 +2,28 @@
 
 The rules for a spec file are SPD-1's: [../specs/SPD-1.md](../specs/SPD-1.md). It is short; read it first. This page is how to write one well.
 
+## Contents
+
+- [The files](#the-files)
+- [A rule](#a-rule)
+- [The predicate](#the-predicate)
+- [Front matter](#front-matter)
+- [An excuse](#an-excuse)
+
 ## The files
 
 | File | Holds |
 |------|-------|
 | `README.md` | The index of the folder's specs, written by `index` between two marks. The rest of the page is yours |
 | `ABC-1.md` | The rules, each with a good and a broken example |
-| `ABC-1.json` | More examples, bugs and excuses, by rule |
+| `ABC-1.json` | More examples, bugs and excuses, by rule, and the day each outside page was read |
 | `Abc1.dfy` | The model: one predicate for each rule |
 | `Abc1Examples.dfy` | Generated: a lemma for each example |
 | `abc1.cjs`, `bignumber.cjs` | Generated: the rules as JavaScript, and the one library they need ([bignumber.js](https://github.com/MikeMcl/bignumber.js), MIT, with its licence) |
 
 A new spec's JSON file is `{ "examples": {}, "bugs": {}, "excuses": {} }`. SPD-1 gives what each section holds.
+
+A spec that links outside pages also has `"links": { "https://example.com/page": "2026-12-24" }`: each page, without its `#` part, and the day it was last read in full. Read them all again before the spec is approved, and whenever it is reviewed or changed (SPD-1-34). An address that is only a value goes between backticks or in a code block, and is not counted.
 
 ## A rule
 
@@ -41,7 +51,7 @@ Notes go here. They are not part of the rule.
 - Say what must be true, not how to do it.
 - **Name:** a few words, so that a report can be read without the spec open. The number is what never changes; the name may.
 - **Applies to:** the kinds of case the rule is about, and any that look alike and are not. "All but the old ones, for now" is not a limit but an excuse.
-- **Reason:** what goes wrong without the rule. It settles the case nobody thought of.
+- **Reason:** what goes wrong without the rule. It settles the case nobody thought of. It comes from a source or from the owner, never from the writer alone; give a decision in plain words with its date, not as a quote from a chat.
 - **Proof:** how far the predicate goes, no further. **Review:** what is left for a person, or `Nothing.` Most rules are part proof, part review.
 - A rule no program can decide has a Review line only, and no predicate. A proof still to be written goes under **Proof, not built yet:**, and every report says so.
 - **Broken case:** optional, the name of a lemma in the model that shows what goes wrong when the rule is broken.

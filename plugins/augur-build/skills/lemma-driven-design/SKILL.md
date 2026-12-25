@@ -13,7 +13,7 @@ Each check covers the other's blind spot:
 - **The proof checks the tests.** Tests cover only the examples someone thought of; the proof covers every input, and the case it fails on becomes the next test.
 - **The tests check the proof.** A proof shows only that the code meets its spec; a test you trust exposes a wrong spec, and shows the translation the prover read matches what actually runs.
 
-Key words MUST, SHOULD, MAY per RFC 2119.
+Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## The pieces
 
