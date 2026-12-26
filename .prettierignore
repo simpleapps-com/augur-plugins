@@ -6,6 +6,9 @@ pnpm-lock.yaml
 .claude/
 # What Dafny generates, and the library it needs
 **/*.cjs
+# The index of a folder of specs, as the spec tool writes it
+**/specs/index.json
+**/examples/index.json
 # What Claude Code generates into a mod under --plugin-dir
 plugins/*/.claude-plugin/types/
 plugins/*/tsconfig.json

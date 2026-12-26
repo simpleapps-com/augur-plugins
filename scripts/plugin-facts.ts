@@ -132,6 +132,7 @@ function folderCases({ where, path, tags }: Plugin): Cases {
     "AP-3-8": one(where, { files }),
     "AP-3-10": one(`${where}/README.md`, { tags, bold: readReadme(join(path, "README.md")).bold }),
     "AP-3-11": one(where, { tags, files }),
+    "AP-3-12": one(where, { tags, files }),
     "AP-3-24": one(where, { files: namesIn(join(path, ".claude-plugin")) }),
   };
 }
@@ -192,7 +193,7 @@ function serverCases({ where, path }: Plugin): Cases {
 // ---------------------------------------------------------------- every plugin
 
 /** The rules with a proof. One that no plugin has a case for is still given: there was nothing to check. */
-const PROVED = Array.from({ length: 24 }, (_, i) => i + 1).filter((number) => number !== 12);
+const PROVED = Array.from({ length: 24 }, (_, i) => i + 1);
 
 export function pluginFacts(root: string): Cases {
   const folders = foldersIn(join(root, "plugins"));

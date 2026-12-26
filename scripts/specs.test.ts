@@ -123,14 +123,14 @@ test("this repo's specs pass, against SPD-1 and against AP-1", () => {
   assert.equal(code, 0, output);
   assert.match(output, /^SPD-1\.md \(approved\): ok$/m);
   assert.match(output, /^AP-1\.md \(\w+\): ok$/m);
-  assert.match(output, /^AP-1 [\d.]+: ok\n {2}for a person to review: AP-1-6, AP-1-7$/m);
+  assert.match(output, /^AP-1 [\d.]+: ok$/m);
   assert.match(output, /^AP-2 [\d.]+: ok$/m);
   assert.match(output, /^AP-3 [\d.]+: ok$/m);
 });
 
 test("the JavaScript gives AP-1's examples the answers Dafny proved", () => {
   checkExamples(AP1, RULES);
-  assert.deepEqual(RULES.numbers(), ["1", "2", "3", "4", "5", "8"]);
+  assert.deepEqual(RULES.numbers(), ["1", "2", "3", "4", "5", "7", "8"]);
 });
 
 test("a copy of AP-1 that breaks SPD-1 is blocked: AP-1 extends it", () => {
@@ -193,6 +193,30 @@ test("AP-1-5: a model or a spec that moved on without its generated files blocks
   assert.match(lemmas.output, /models\/Ap1Examples\.dfy: /);
 });
 
+test("AP-1-7: a rule repeated word for word on a page or in a comment blocks", () => {
+  const { text } = AP1.rules.find(({ number }) => number === "2")!;
+  const root = copy();
+  const says = (file: string, page: string) => {
+    mkdirSync(join(root, file, ".."), { recursive: true });
+    writeFileSync(join(root, file), page);
+    const report = reportOn(root);
+    rmSync(join(root, file));
+    return report;
+  };
+  const half = text.lastIndexOf(" ");
+  const wrapped = `${text.slice(0, half)}\n// ${text.slice(half + 1)}`;
+  for (const [file, page] of [
+    ["README.md", `# A\n\nFirst. ${text} Then more.\n`],
+    ["README.md", `- One.\n- ${text}\n- It MAY rest.\n`],
+    ["README.md", `| A | ${text} |\n`],
+    [".claude/rules/a.md", `${text}\n`],
+    ["scripts/a.ts", `// ${wrapped}\nconst a = 1;\n`],
+  ] as const)
+    blocked(says(file, page), "AP-1-7");
+  for (const page of [`Every id MUST be short, AP-1-2 says.\n`, `\`\`\`\n${text}\n\`\`\`\n`])
+    assert.equal(says("README.md", page).code, 0);
+});
+
 test("AP-1-8: a page or script that cites no rule in use blocks; an example does not", () => {
   // Its own parent folder, since the wiki is beside the repo
   const placed = (): string => {
@@ -227,12 +251,23 @@ test("AP-1-8: a page or script that cites no rule in use blocks; an example does
 });
 
 test("with no wiki beside the repo, the check says its pages were not looked at", () => {
-  const said = /^no wiki beside this repo: its pages were not checked \(AP-1-8, AP-5, AP-6\)$/m;
+  const said =
+    /^no wiki beside this repo: its pages were not checked \(AP-1-7, AP-1-8, AP-5, AP-6\)$/m;
   const root = copy();
   assert.match(reportOn(root).output, said);
   const beside = join(tmp, `placed-${++copies}`);
   cpSync(root, join(beside, "repo"), { recursive: true });
   mkdirSync(join(beside, "wiki"));
+  assert.doesNotMatch(reportOn(join(beside, "repo")).output, said);
+});
+
+test("with no list of banned strings, the check says that nothing was checked for them", () => {
+  const said = /^no list of banned strings beside this repo: .* \(AP-5-4, AP-6-13\)$/m;
+  const beside = join(tmp, `placed-${++copies}`);
+  cpSync(copy(), join(beside, "repo"), { recursive: true });
+  assert.match(reportOn(join(beside, "repo")).output, said);
+  mkdirSync(join(beside, ".simpleapps"));
+  writeFileSync(join(beside, ".simpleapps/banned-strings.txt"), "zebra\n");
   assert.doesNotMatch(reportOn(join(beside, "repo")).output, said);
 });
 
@@ -254,7 +289,7 @@ test("a marketplace, a plugin, a skill or a rule that breaks its spec blocks the
 
 test("an index left behind blocks", () => {
   const root = copy();
-  edit(join(root, "specs/README.md"), "What an AP spec is", "What it was");
+  edit(join(root, "specs/index.json"), "What an AP spec is", "What it was");
   blocked(runSpecs(root, ["check"]), "SPD-1-33");
 });
 

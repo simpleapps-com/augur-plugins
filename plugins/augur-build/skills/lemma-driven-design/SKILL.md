@@ -15,6 +15,10 @@ Each check covers the other's blind spot:
 
 Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
+## Where it runs
+
+Proofs and tests need a shell and a prover, so the whole loop needs Claude Code, or Cowork where it has both (unverified). In chat, write and review models, lemmas and code as text, and say that nothing was proved or run.
+
 ## The pieces
 
 | Piece | What it is |

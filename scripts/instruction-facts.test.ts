@@ -63,7 +63,7 @@ function placed(files: Files): string {
   return join(beside, "repo");
 }
 
-const MEETS_ALL = `AP-6 ${AP6.version}: ok\n  for a person to review: AP-6-10, AP-6-11, AP-6-12, AP-6-13, AP-6-15, AP-6-16, AP-6-17`;
+const MEETS_ALL = `AP-6 ${AP6.version}: ok`;
 
 const meets = (files: Files): void => assert.equal(judge(placed(files)).output, MEETS_ALL);
 
@@ -183,6 +183,39 @@ test("AP-6-9: an AGENTS.md is imported", () => {
   fails({ ...agents, [MAIN]: `${WHOLE[MAIN]}\`@AGENTS.md\`\n` }, "AP-6-9", "CLAUDE.md");
   fails({ "repo/.claude/AGENTS.md": "# Agents\n" }, "AP-6-9", "CLAUDE.md");
   meets({ ...agents, [MAIN]: `${WHOLE[MAIN]}\n@../AGENTS.md\n` });
+});
+
+const WORK = ".claude/rules/work-habits.md";
+const work = (text: string): Files => ({ [rule("work-habits")]: `# Work\n\n${text}\n` });
+
+test("AP-6-12: no version, and no path of one machine", () => {
+  for (const text of ["It is v1.4.0.", "`2026.12.1`", "In `/Users/me/repo`.", "(/home/me)"])
+    fails(work(text), "AP-6-12", WORK);
+  for (const text of [
+    "(2026-12-24)",
+    "`~/.claude/plugins/`",
+    "RFC 2119, 1.3 tokens",
+    "```\n1.4.0\n```",
+  ])
+    meets(work(text));
+});
+
+test("AP-6-13: no banned string, where there is a list", () => {
+  const list = { ".simpleapps/banned-strings.txt": "zebra\n" };
+  fails({ ...list, ...work("For Zebra.") }, "AP-6-13", WORK);
+  meets({ ...list, ...work("For a client.") });
+  meets(work("For Zebra."));
+});
+
+test("AP-6-17: a soft word is no key word", () => {
+  for (const text of [
+    "Prefer `sed`.",
+    "Always try to verify.",
+    "Verify if possible.",
+    "Avoid `sed`.",
+  ])
+    fails(work(text), "AP-6-17", WORK);
+  meets(work("MUST verify. It is preferred. Never write `prefer`."));
 });
 
 test("with no wiki, its links are not judged", () => {

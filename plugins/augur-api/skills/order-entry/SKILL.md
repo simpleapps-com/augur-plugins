@@ -8,6 +8,10 @@ license: MIT
 
 The Augur API connector's checkout form tool opens a checkout form filled with an order's header and lines. You cannot submit it: only the admin's submit creates the checkout, and the submit checks the customer again. A submitted checkout then goes to the ERP for review before it becomes an order. Your job is to fill the form with values the site's data confirms, and to say plainly what you could not match.
 
+## Where it runs
+
+On a surface where the Augur API connector is connected and can show its checkout form. It needs no shell or browser. Where no form can be shown, give the table of step 5 and say that no form was opened.
+
 ## Rules
 
 - MUST NOT invent a customer, company, contact, ship-to, item, unit, quantity or PO number. A value you could not confirm in the site's data is left out of the form and named to the admin. One exception: a ship-to address that matches none of the customer's ship-tos goes in as the order gives it, flagged (step 3).

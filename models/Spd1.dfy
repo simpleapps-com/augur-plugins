@@ -29,13 +29,26 @@ module SPD1 {
     U.EndsWith(fileName, ".md") && frontMatter
   }
 
-  // A prefix is capital letters and digits, a letter first; the number has no leading zero.
+  // A prefix is one part or more, with a hyphen between two. A part is capital letters and digits, a
+  // letter first; the number has no leading zero.
   predicate PrefixCode(c: int) { 65 <= c <= 90 || F.DigitCode(c) }
 
-  predicate IsSpecId(id: string)
+  predicate PartStarts(id: string, at: nat) { at < |id| && 65 <= id[at] as int <= 90 }
+
+  predicate NumberFollows(id: string, at: nat)
   {
-    var h := Scans.ScanEnd(id, 0, PrefixCode);
-    h > 0 && 65 <= id[0] as int <= 90 && h < |id| && id[h] == '-' && IsRuleNumber(id[h + 1..])
+    at < |id| && id[at] == '-' && IsRuleNumber(id[at + 1..])
+  }
+
+  predicate IsSpecId(id: string) { PartsThenNumber(id, 0) }
+
+  // From `at` on: a part, then the number or a further part.
+  predicate PartsThenNumber(id: string, at: nat)
+    decreases |id| - at
+  {
+    PartStarts(id, at) &&
+    var h := Scans.ScanEnd(id, at, PrefixCode);
+    NumberFollows(id, h) || (h < |id| && id[h] == '-' && PartsThenNumber(id, h + 1))
   }
 
   // At most 15 digits, so a JavaScript number holds it exactly.
@@ -126,14 +139,27 @@ module SPD1 {
 
   predicate R25(appliesTo: string) { !U.Blank(appliesTo) }
 
-  predicate R27(proof: string, planned: string, review: string)
+  // A proof still to be written will do in a draft only. Review is no proof, so it is no parameter.
+  predicate R27(status: string, proof: string, planned: string)
   {
-    !U.Blank(proof) || !U.Blank(planned) || !U.Blank(review)
+    status == "retired" || !U.Blank(proof) || (status == "draft" && !U.Blank(planned))
   }
 
   predicate R28(proof: string, planned: string, review: string)
   {
     !U.Blank(proof) || !U.Blank(planned) ==> !U.Blank(review)
+  }
+
+  // `cited` are the specs of the rules that this spec's own rules cite.
+  predicate R29(cited: seq<string>, dependsOn: seq<string>)
+  {
+    forall k :: 0 <= k < |cited| ==> cited[k] in dependsOn
+  }
+
+  lemma ADependencyLeftOutIsFound(id: string, cited: seq<string>, dependsOn: seq<string>)
+    requires id in cited && id !in dependsOn
+    ensures !R29(cited, dependsOn)
+  {
   }
 
   // `dependsOn[k]` holds the ids that `ids[k]` depends on.
@@ -171,6 +197,129 @@ module SPD1 {
   predicate R35(file: string, sameId: seq<string>)
   {
     forall k :: 0 <= k < |sameId| ==> sameId[k] == file
+  }
+
+  // `named` are the lemmas a rule's line names, and `lemmas` those of the repo's models.
+  predicate R36(named: seq<string>, lemmas: seq<string>)
+  {
+    named != [] && forall k :: 0 <= k < |named| ==> named[k] in lemmas
+  }
+
+  // `subjects` are all there are; `judged` have facts, and `leftOut` a reason why the rule is not
+  // about them.
+  predicate R37(subjects: seq<string>, judged: seq<string>, leftOut: seq<string>)
+  {
+    (forall k :: 0 <= k < |subjects| ==> (subjects[k] in judged) != (subjects[k] in leftOut)) &&
+    forall s :: s in judged + leftOut ==> s in subjects
+  }
+
+  // A subject that nobody gathered facts for is found, whatever the others are.
+  lemma AMissedSubjectIsFound(subjects: seq<string>, judged: seq<string>, leftOut: seq<string>, missed: string)
+    requires missed in subjects && missed !in judged && missed !in leftOut
+    ensures !R37(subjects, judged, leftOut)
+  {
+    var k :| 0 <= k < |subjects| && subjects[k] == missed;
+    assert !((subjects[k] in judged) != (subjects[k] in leftOut));
+  }
+
+  // ---------------------------------------------------------------- an id reads one way
+
+  // A rule's id is never also a spec's, so `ABC-1-4` is rule 4 of ABC-1 and nothing else.
+  lemma ARuleIdIsNoSpecId(spec: string, number: string)
+    requires IsSpecId(spec) && IsRuleNumber(number)
+    ensures !IsSpecId(spec + "-" + number)
+  {
+    ANumberMoreIsNoSpecId(spec, number, 0);
+  }
+
+  lemma ANumberMoreIsNoSpecId(spec: string, number: string, at: nat)
+    requires PartsThenNumber(spec, at) && IsRuleNumber(number)
+    ensures !PartsThenNumber(spec + "-" + number, at)
+    decreases |spec| - at
+  {
+    var id := spec + "-" + number;
+    assert id[|spec|] == '-';
+    var h := Scans.ScanEnd(spec, at, PrefixCode);
+    assert h < |spec| && spec[h] == '-';
+    Scans.ScanEndIs(id, at, h, PrefixCode);
+    AHyphenIsInNoNumber(id, h, |spec|);
+    if NumberFollows(spec, h) {
+      assert spec[h + 1..][0] == spec[h + 1] == id[h + 1];
+      assert F.DigitCode(id[h + 1] as int);
+    } else {
+      ANumberMoreIsNoSpecId(spec, number, h + 1);
+    }
+  }
+
+  lemma AHyphenIsInNoNumber(id: string, at: nat, hyphen: nat)
+    requires at < hyphen < |id| && id[hyphen] == '-'
+    ensures !NumberFollows(id, at)
+  {
+    assert id[at + 1..][hyphen - at - 1] == '-';
+  }
+
+  // And it names one spec and one number.
+  lemma ARuleIdReadsOneWay(a: string, m: string, b: string, n: string)
+    requires IsRuleNumber(m) && IsRuleNumber(n)
+    requires a + "-" + m == b + "-" + n
+    ensures a == b && m == n
+  {
+    var id := a + "-" + m;
+    assert id[|a|] == '-' && id[|b|] == '-';
+    if |a| < |b| { assert id[|a| + 1..] == m; AHyphenIsInNoNumber(id, |a|, |b|); }
+    if |b| < |a| { assert id[|b| + 1..] == n; AHyphenIsInNoNumber(id, |b|, |a|); }
+    assert id[..|a|] == a && id[..|b|] == b;
+    assert id[|a| + 1..] == m && id[|b| + 1..] == n;
+  }
+
+  // ---------------------------------------------------------------- specs under specs
+
+  // A spec's id without its number and the hyphen before it.
+  function PrefixOf(id: string): string
+  {
+    var digits := Scans.RunStart(id, 0, |id|, F.DigitCode);
+    if digits == 0 then "" else id[..digits - 1]
+  }
+
+  // `id` is somewhere under `above`: its prefix goes on from that one's with a further part.
+  predicate Under(id: string, above: string)
+  {
+    U.StartsWithAt(PrefixOf(id), PrefixOf(above) + "-", 0)
+  }
+
+  // Of all the specs there are, none is between the two.
+  predicate DirectlyUnder(id: string, above: string, all: seq<string>)
+  {
+    Under(id, above) && forall k :: 0 <= k < |all| ==> !(Under(id, all[k]) && Under(all[k], above))
+  }
+
+  lemma UnderCarries(a: string, b: string, c: string)
+    requires Under(a, b) && (Under(b, c) || PrefixOf(b) == PrefixOf(c))
+    ensures Under(a, c) && |PrefixOf(b)| < |PrefixOf(a)|
+  {
+    var pa, pb, pc := PrefixOf(a), PrefixOf(b), PrefixOf(c);
+    assert pa[..|pb| + 1] == pb + "-";
+    if Under(b, c) {
+      assert pb[..|pc| + 1] == pc + "-";
+      assert pa[..|pc| + 1] == pa[..|pb| + 1][..|pc| + 1] == pb[..|pc| + 1];
+    }
+  }
+
+  // No spec is lost: one under `top`, at any depth, is directly under `top` or under another spec
+  // that is itself under `top`. So going down from index to index reaches every one.
+  lemma EverySpecBelowIsReached(id: string, top: string, all: seq<string>) returns (over: string)
+    requires Under(id, top)
+    ensures DirectlyUnder(id, over, all)
+    ensures over == top || (over in all && Under(over, top))
+    decreases |PrefixOf(id)| - |PrefixOf(top)|
+  {
+    UnderCarries(id, top, top);
+    if DirectlyUnder(id, top, all) { return top; }
+    var k :| 0 <= k < |all| && Under(id, all[k]) && Under(all[k], top);
+    UnderCarries(all[k], top, top);
+    UnderCarries(id, all[k], top);
+    over := EverySpecBelowIsReached(id, all[k], all);
+    if over != all[k] { UnderCarries(over, all[k], top); }
   }
 
   // ---------------------------------------------------------------- when an outside page was read
@@ -670,7 +819,7 @@ module SPD1 {
   // The lines that say something about a rule: `- **<label>:** <value>`. A bold label that is none
   // of these is `BadPart`, so a misspelt one is never passed over.
   const Labels: seq<string> :=
-    ["Applies to", "Reason", "Proof", "Proof, not built yet", "Review", "Broken case"]
+    ["Applies to", "Reason", "Proof", "Proof, by lemma", "Proof, not built yet", "Review", "Broken case"]
 
   datatype Part = NoPart | BadPart | RulePart(title: string, value: string)
 
@@ -743,11 +892,29 @@ module SPD1 {
 
   // ---------------------------------------------------------------- code with a spec
 
-  // A line that names a rule: its id, not the start of a longer number.
+  // A line that names a rule: its id, not the start of a longer number, nor the end of a longer id.
   predicate CitesRule(line: string, id: string)
   {
     exists k :: 0 <= k < |line| && U.StartsWithAt(line, id, k) &&
+                (k > 0 ==> !IdCode(line[k - 1] as int)) &&
                 (k + |id| < |line| ==> !F.DigitCode(line[k + |id|] as int))
+  }
+
+  // What an id is made of: a prefix's letters and digits, and the hyphen.
+  predicate IdCode(c: int) { PrefixCode(c) || c == 45 }
+
+  lemma ALongerPrefixIsAnotherRule()
+    ensures CitesRule("ABC-WEB-1-1", "ABC-WEB-1-1") && !CitesRule("ABC-WEB-1-1", "WEB-1-1")
+  {
+    var line, id := "ABC-WEB-1-1", "WEB-1-1";
+    assert U.StartsWithAt(line, line, 0);
+    forall k | 0 <= k < |line| && U.StartsWithAt(line, id, k)
+      ensures k > 0 && IdCode(line[k - 1] as int)
+    {
+      assert k + |id| <= |line|;
+      assert line[k..k + |id|][0] == line[k] && id[0] == 'W';
+      assert k == 4;
+    }
   }
 
   lemma ALongerNumberIsAnotherRule()
@@ -767,10 +934,24 @@ module SPD1 {
   // ---------------------------------------------------------------- the proof of each rule
 
   lemma R2Steps()
-    ensures R2("SPD-1", "SPD-1.md")
+    ensures R2("SPD-1", "SPD-1.md") && R2("ABC-WEB-1", "ABC-WEB-1.md")
+    ensures R2("ABC-WEB-UI-1", "ABC-WEB-UI-1.md") && !R2("ABC-1-2", "ABC-1-2.md")
   {
     Scans.ScanEndIs("SPD-1", 0, 3, PrefixCode);
     assert "SPD-1"[4..] == "1";
+    var two := "ABC-WEB-1";
+    Scans.ScanEndIs(two, 0, 3, PrefixCode);
+    Scans.ScanEndIs(two, 4, 7, PrefixCode);
+    assert two[8..] == "1";
+    var rule := "ABC-1-2";
+    Scans.ScanEndIs(rule, 0, 3, PrefixCode);
+    AHyphenIsInNoNumber(rule, 3, 5);
+    var three := "ABC-WEB-UI-1";
+    Scans.ScanEndIs(three, 0, 3, PrefixCode);
+    Scans.ScanEndIs(three, 4, 7, PrefixCode);
+    Scans.ScanEndIs(three, 8, 10, PrefixCode);
+    assert three[11..] == "1";
+    assert PartsThenNumber(three, 8) && PartsThenNumber(three, 4);
   }
 
   lemma R5Steps()
@@ -876,10 +1057,11 @@ module SPD1 {
   }
 
   lemma R27Steps()
-    ensures R27("", "", "Read the wording.") && R27("Every total.", "", "Nothing.")
-    ensures !R27("", "", "")
+    ensures R27("approved", "Every total.", "") && R27("draft", "", "Every total.")
+    ensures R27("retired", "", "")
+    ensures !R27("approved", "", "Every total.") && !R27("draft", "", "")
   {
-    assert !F.JsSpace("Read the wording."[0]) && !F.JsSpace("Nothing."[0]);
+    assert !F.JsSpace("Every total."[0]);
   }
 
   lemma R28Steps()
@@ -887,6 +1069,16 @@ module SPD1 {
     ensures !R28("Every total.", "", "") && !R28("", "Every total.", "")
   {
     assert !F.JsSpace("Every total."[0]) && !F.JsSpace("Nothing."[0]);
+  }
+
+  lemma R29Steps()
+    ensures R29(["ABC-2"], ["ABC-2", "ABC-3"])
+    ensures !R29(["ABC-2", "ABC-4"], ["ABC-2", "ABC-3"]) && !R29(["ABC-2"], [])
+  {
+    assert ["ABC-2", "ABC-3"][0] == "ABC-2";
+    assert ["ABC-2", "ABC-4"][1] == "ABC-4";
+    assert "ABC-4"[4] == '4' && "ABC-2"[4] == '2' && "ABC-3"[4] == '3';
+    assert ["ABC-2"][0] == "ABC-2";
   }
 
   lemma R30Steps()
@@ -979,9 +1171,9 @@ module SPD1 {
   }
 
   lemma R33Steps()
-    ensures !R33(["| ABC-1 | draft |"], ["| ABC-1 | approved |"]) && !R33([], ["| ABC-1 | draft |"])
+    ensures !R33(["ABC-1 draft"], ["ABC-1 approved"]) && !R33([], ["ABC-1 draft"])
   {
-    assert ["| ABC-1 | draft |"][0][10] != ["| ABC-1 | approved |"][0][10];
+    assert ["ABC-1 draft"][0][6] != ["ABC-1 approved"][0][6];
   }
 
   lemma R34Steps()
@@ -1005,6 +1197,26 @@ module SPD1 {
   {
     assert ["ABC-1.md", "../drafts/ABC-1-new.md"][1][0] != "ABC-1.md"[0];
     assert ["../drafts/ABC-1.md"][0][0] != "ABC-1.md"[0];
+  }
+
+  lemma R36Steps()
+    ensures !R36(["Orders.AHeldOrderIsNeverLate"], ["Orders.APaidOrderShips"]) && !R36([], ["Orders.APaidOrderShips"])
+  {
+    assert ["Orders.AHeldOrderIsNeverLate"][0][8] != ["Orders.APaidOrderShips"][0][8] || ["Orders.AHeldOrderIsNeverLate"][0][9] != ["Orders.APaidOrderShips"][0][9];
+  }
+
+  lemma R37Steps()
+    ensures R37(["shop", "help", "lint"], ["shop", "help"], ["lint"])
+    ensures !R37(["shop", "help"], ["shop"], [])
+    ensures !R37(["shop"], ["shop"], ["shop"])
+    ensures !R37([], ["shop"], [])
+  {
+    var all := ["shop", "help", "lint"];
+    assert all[0][0] != all[2][0] && all[1][0] != all[2][0] && all[0][0] != all[1][0];
+    assert all[0] in all && all[1] in all && all[2] in all;
+    assert ["shop", "help"][1] == "help";
+    assert ["shop"][0] == "shop";
+    assert "shop" in ["shop"] + [];
   }
 
   lemma ADayIsRead(a: string, b: string, c: string)

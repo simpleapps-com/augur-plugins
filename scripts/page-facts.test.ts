@@ -61,7 +61,7 @@ function placed(files: Record<string, string | undefined>): string {
   return join(beside, "repo");
 }
 
-const MEETS_ALL = `AP-5 ${AP5.version}: ok\n  for a person to review: AP-5-4, AP-5-10, AP-5-11, AP-5-12, AP-5-13`;
+const MEETS_ALL = `AP-5 ${AP5.version}: ok`;
 
 function meets(files: Record<string, string | undefined>): void {
   assert.equal(judge(placed(files)).output, MEETS_ALL);
@@ -174,6 +174,31 @@ const home = (settings: string, links = LINKS) => ({
   "wiki/Home.md": `# Home\n\n## Two words\n\n${links}\n\n${settings}\n`,
 });
 const LONG = "word ".repeat(200);
+
+const LIST = "# ours\n\nZebra Corp\n";
+
+test("AP-5-4: a page with a banned string blocks, in code and in capitals too, and is not shown", () => {
+  const list = { ".simpleapps/banned-strings.txt": LIST };
+  meets({ ...list, "wiki/Mods.md": "# ours\n" });
+  for (const text of ["# A\n\nFor zebra corp.\n", "# A\n```\nZEBRA CORP\n```\n"]) {
+    fails({ ...list, "wiki/Mods.md": text }, "AP-5-4", "wiki/Mods.md");
+    const { output } = judge(placed({ ...list, "wiki/Mods.md": text }));
+    assert.match(output, /wiki\/Mods\.md: \{"lines":\[3\]\}/);
+    assert.doesNotMatch(output, /zebra/i);
+    // With no list there is nothing to look for
+    meets({ "wiki/Mods.md": text });
+  }
+});
+
+test("AP-5-12: a code block over three lines is mentioned", () => {
+  const block = (lines: number) => ({
+    "wiki/Mods.md": `# A\n\n\`\`\`\n${"a\n".repeat(lines)}\`\`\`\n`,
+  });
+  meets(block(3));
+  const { blocked, output } = judge(placed(block(4)));
+  assert.equal(blocked, false);
+  assert.match(output, /quiet: AP-5-12 .*\n {6}wiki\/Mods\.md, code block 1: \{"lines":4\}/);
+});
 
 test("AP-5-5 and AP-5-6: the wiki fits its budget, and a raised one has a reason", () => {
   const raised = "<!-- wiki-token-budget: 900 -->";

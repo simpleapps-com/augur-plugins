@@ -1,7 +1,7 @@
 ---
 id: AP-3
-version: 2026.12.2
-updated_at: 2026-12-24T21:51:33Z
+version: 2026.12.3
+updated_at: 2026-12-26T18:02:30Z
 status: approved
 approved_by: person
 depends_on: AP-2@2026.12.2
@@ -11,7 +11,7 @@ depends_on: AP-2@2026.12.2
 
 A plugin is one folder in `plugins/`: its `plugin.json`, its README, and what it brings to Claude, which can be skills, commands, a connector, hooks or a language server. This spec says what that folder holds.
 
-A **tagged** plugin is one whose entry in the marketplace has the tag `claude-code-only`; AP-2-9 says which must have it. A **connector** is one server in a plugin's `.mcp.json`. The pages of Anthropic's that a rule links were read on 2026-12-24.
+A **tagged** plugin is one whose entry in the marketplace has the tag `claude-code-only`; AP-2-9 says which must have it. A **connector** is one server in a plugin's `.mcp.json`. The pages of Anthropic's that a rule links were read on 2026-12-26.
 
 ## Rules
 
@@ -218,18 +218,20 @@ A tagged plugin MUST NOT have skills, commands or a connector.
 }
 ```
 
-### AP-3-12 Every other plugin works in chat
+### AP-3-12 Every other plugin has a part that chat loads
 
-A plugin that is not tagged MUST NOT depend on a part that chat ignores for what it is there to do.
+A plugin that is not tagged MUST have at least one of `skills`, `commands` and `.mcp.json`.
 
 - **Applies to:** every plugin that is not tagged. Chat ignores agents, hooks, a server that runs on the user's computer, language servers, output styles, themes and `settings`.
-- **Reason:** the plugin would install in chat and do nothing.
-- **Review:** what the README promises, against what is left when those parts are taken away.
+- **Reason:** without one of the three, the plugin would install in chat and do nothing.
+- **Proof:** one of the three is among the names at the top of the folder.
+- **Review:** what the README promises, against what is left when the parts that chat ignores are taken away.
+- **Broken case:** `APluginWithOnlyHooksIsFound`
 
 ```json
 {
-  "good": { "note": "The skill writes the report. In Claude Code a hook also opens it." },
-  "broken": { "note": "A hook writes the report." }
+  "good": { "tags": ["erp"], "files": ["README.md", "hooks", "skills"] },
+  "broken": { "tags": ["erp"], "files": ["README.md", "hooks"] }
 }
 ```
 
@@ -271,7 +273,7 @@ A connector MUST have the fields `type`, `url`, `title` and `description`, with 
 }
 ```
 
-Anthropic says not to put secrets in this file ([build your first plugin](https://claude.com/docs/plugins/quickstart.md#create-the-plugin)). Leaving out every other field is ours. As fields of a connector, `title` and `description` are on none of the pages read. Anthropic's own [claude-for-legal](https://github.com/anthropics/claude-for-legal/blob/main/ip-legal/.mcp.json) plugins use both.
+Anthropic says not to put secrets in this file ([build your first plugin](https://claude.com/docs/plugins/quickstart.md#create-the-plugin)). Leaving out every other field is ours. As fields of a connector, `title` and `description` are on none of the pages read. Anthropic's own [claude-for-legal](https://github.com/anthropics/claude-for-legal/blob/main/ip-legal/.mcp.json) uses both, for every connector of its `ip-legal` plugin.
 
 ### AP-3-15 A connector is reached over HTTP
 
@@ -447,7 +449,7 @@ A plugin's `.lsp.json` MUST NOT have a field named `licenceKey` or `licenseKey`.
 A plugin SHOULD have an icon at `.claude-plugin/icon.png`.
 
 - **Applies to:** every plugin folder.
-- **Reason:** Anthropic's directory shows it beside the plugin's name.
+- **Reason:** Anthropic's directory reads it for the plugin's listing.
 - **Proof:** the file is there.
 - **Review:** that it is square, 512 to 2,048 pixels a side, and under 2 MB.
 
@@ -464,4 +466,4 @@ A plugin SHOULD have an icon at `.claude-plugin/icon.png`.
 
 - What is inside a skill or a command.
 - A mod's own code: see the wiki's Mods page.
-- What `claude plugin validate` already refuses, such as a field it does not know. This repo runs it too.
+- What `claude plugin validate --strict` already refuses, such as a field it does not know. This repo runs it too.

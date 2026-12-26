@@ -8,19 +8,26 @@ license: MIT
 
 The Augur API connector gives a site admin access to their site's data across the Augur services. Every call runs as the signed-in admin, on the site they signed in to. The connector's own instructions explain how to find services and endpoints and how to page through lists; follow them.
 
+## Where it runs
+
+On every surface where the Augur API connector is connected. It needs no shell, local file or browser. Without the connector it reads and changes nothing: see [below](#when-the-connector-is-unavailable).
+
 ## Reading
 
 Find what you need through the connector's discovery tool before you call anything. MUST NOT guess service names, endpoint ids, or field names, and MUST NOT invent data the connector did not return. Report results in plain business terms, not raw field names, unless the admin asks for them.
 
 ## Changing data
 
-Creating, updating, and deleting records changes the site's live data, and the site's customers may see the change straight away. Before each create, update, or delete:
+<!-- shared:live-data -->
+**Before any change to live data** (a site's data, a client's records, an account), MUST show the exact change, with what it is made to and the values before and after, or the exact text of a post and where it goes. Then MUST wait for a clear yes to it. The request for the change is not that yes. One yes covers what was shown and nothing else: a changed draft needs a new one.
+<!-- /shared:live-data -->
 
-1. Say what will change: the kind of record, which record (by a name or number the admin will recognize), and the exact values before and after. For a delete, say that it removes the record.
-2. Ask the admin to confirm, and wait for a clear yes.
-3. Make only the change they confirmed.
+Creating, updating, and deleting records changes the site's live data, and the site's customers may see the change straight away.
 
-One confirmation covers one change. For a batch, list every record and change first and get one yes for the whole list; if anything about the list changes, ask again. A request to "fix", "clean up", or "update" data is not a confirmation of a specific change.
+- Name each record by a name or number the admin will recognize. For a delete, say that it removes the record.
+- For a batch, list every record and change first and get one yes for the whole list; if anything about the list changes, ask again.
+- A request to "fix", "clean up", or "update" data is not a confirmation of a specific change.
+- Make only the change they confirmed.
 
 After a change, read the record back and tell the admin what it now holds.
 

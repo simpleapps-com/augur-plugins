@@ -1,5 +1,4 @@
-// The model of CMD-1, "A command and its skill". R<n> is rule CMD-1-<n>. Rule 3 has
-// no predicate: only a person can check it.
+// The model of CMD-1, "A command and its skill". R<n> is rule CMD-1-<n>.
 
 module CMD1 {
   predicate R1(command: string, skill: string) { command == skill }
@@ -18,6 +17,22 @@ module CMD1 {
     forall k | 0 <= k < |broken| ensures !HelpAt(broken, k)
     {
       if HelpAt(broken, k) { assert broken[k..k + 4][0] == broken[k] == 'h'; }
+    }
+  }
+
+  predicate R3(skill: string) { exists k :: 0 <= k < |skill| && UseWhenAt(skill, k) }
+
+  predicate UseWhenAt(s: string, k: nat) { k + 8 <= |s| && s[k..k + 8] == "Use when" }
+
+  // The same for rule 3: no place in the broken example starts with a "U".
+  lemma R3Steps()
+    ensures R3("Ships code. Use when asked to.") && !R3("Ships code.")
+  {
+    assert UseWhenAt("Ships code. Use when asked to.", 12);
+    var broken := "Ships code.";
+    forall k | 0 <= k < |broken| ensures !UseWhenAt(broken, k)
+    {
+      if UseWhenAt(broken, k) { assert broken[k..k + 8][0] == broken[k] == 'U'; }
     }
   }
 }

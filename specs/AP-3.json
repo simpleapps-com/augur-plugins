@@ -96,6 +96,24 @@
         }
       ]
     },
+    "AP-3-12": {
+      "good": [
+        {
+          "tags": [],
+          "files": [".mcp.json"]
+        },
+        {
+          "tags": ["claude-code-only"],
+          "files": ["hooks"]
+        }
+      ],
+      "broken": [
+        {
+          "tags": [],
+          "files": []
+        }
+      ]
+    },
     "AP-3-13": {
       "good": [
         {
@@ -234,19 +252,19 @@
   "bugs": {},
   "excuses": {},
   "links": {
-    "https://claude.com/docs/plugins/org-sync.md": "2026-12-24",
-    "https://claude.com/docs/plugins/platform-support": "2026-12-24",
-    "https://claude.com/docs/plugins/pre-submission-checklist.md": "2026-12-24",
-    "https://claude.com/docs/plugins/quickstart.md": "2026-12-24",
-    "https://code.claude.com/docs/en/hooks.md": "2026-12-24",
-    "https://code.claude.com/docs/en/mcp.md": "2026-12-24",
-    "https://code.claude.com/docs/en/plugins/components.md": "2026-12-24",
-    "https://code.claude.com/docs/en/plugins/create-marketplace.md": "2026-12-24",
-    "https://code.claude.com/docs/en/plugins/manifest-reference.md": "2026-12-24",
-    "https://code.claude.com/docs/en/plugins/marketplace-reference.md": "2026-12-24",
-    "https://code.claude.com/docs/en/plugins/mods/reference.md": "2026-12-24",
-    "https://github.com/anthropics/claude-for-legal/blob/main/ip-legal/.mcp.json": "2026-12-24",
-    "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp": "2026-12-24",
-    "https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude": "2026-12-24"
+    "https://claude.com/docs/plugins/org-sync.md": "2026-12-26",
+    "https://claude.com/docs/plugins/platform-support": "2026-12-26",
+    "https://claude.com/docs/plugins/pre-submission-checklist.md": "2026-12-26",
+    "https://claude.com/docs/plugins/quickstart.md": "2026-12-26",
+    "https://code.claude.com/docs/en/hooks.md": "2026-12-26",
+    "https://code.claude.com/docs/en/mcp.md": "2026-12-26",
+    "https://code.claude.com/docs/en/plugins/components.md": "2026-12-26",
+    "https://code.claude.com/docs/en/plugins/create-marketplace.md": "2026-12-26",
+    "https://code.claude.com/docs/en/plugins/manifest-reference.md": "2026-12-26",
+    "https://code.claude.com/docs/en/plugins/marketplace-reference.md": "2026-12-26",
+    "https://code.claude.com/docs/en/plugins/mods/reference.md": "2026-12-26",
+    "https://github.com/anthropics/claude-for-legal/blob/main/ip-legal/.mcp.json": "2026-12-26",
+    "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp": "2026-12-26",
+    "https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude": "2026-12-26"
   }
 }

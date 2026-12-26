@@ -1,7 +1,7 @@
 ---
 id: SPD-1
-version: 2026.12.4
-updated_at: 2026-12-25T03:50:40Z
+version: 2026.12.5
+updated_at: 2026-12-26T17:55:59Z
 status: approved
 approved_by: person
 depends_on:
@@ -32,6 +32,8 @@ The key words are RFC 2119's, read as RFC 8174 reads them: "The words have the m
 
 A spec **depends on** another when it uses that spec's rules or terms, so a change there can change what it means. It only **mentions** another when it names it, to point a reader there or to say what it leaves out. A mention is plain text: it pins no version and holds nothing up. The SPD specs apply to every spec (SPD-1-21), so they are not listed for that alone.
 
+A spec is found by its id: in the folder of the spec that names it, or else anywhere in the same git repo. So specs can sit beside the code they are about.
+
 ## The parts of a rule
 
 - **The heading**, `### <spec id>-<number> <name>`, at any level, with ` (retired)` after it once the rule is retired. The number and the spec's id make the rule's id, `SPD-1-14`, which never changes; the name may.
@@ -45,11 +47,20 @@ A spec **depends on** another when it uses that spec's rules or terms, so a chan
 | Applies to | Which cases the rule is about |
 | Reason | Why the rule is there |
 | Proof | How far the proof reaches: what the rule's predicate decides |
-| Proof, not built yet | The same, for a proof that is still to be written. The model has no predicate for the rule, and every report says so |
-| Review | What is left for a person to check, or `Nothing.` |
+| Proof, by lemma | Lemmas of the repo's own models that prove the rule, each as `` `<module>.<lemma>` `` between backticks, and what they show |
+| Proof, not built yet | The same as Proof, for a proof that is still to be written. The model has no predicate for the rule, and every report says so. Only a draft may have one (SPD-1-27) |
+| Review | What the proof leaves for a person to check, or `Nothing.` It is never the only check (SPD-1-27) |
 | Broken case | Optional: the name of a lemma in the model that shows what goes wrong when the rule is broken |
 
 A rule with a Proof line has a predicate in the model, and a rule with none has no predicate. A lemma named as a broken case is in the model. The generator refuses a spec and a model that differ on either.
+
+Proof, by lemma is for a rule about code that is already proved: the lemma is the proof, so a predicate would only repeat it. The rule needs no predicate and no facts, and its examples only explain it. The checker sees that the lemma is there and does not run the prover, so every report lists the rule as proved at the gate, never as met. The gate is whatever runs the repo's proofs.
+
+## Guidance
+
+A rule is something a program can decide. What only a person can judge is **guidance**, and not a rule. It goes under the heading `## Guidance`, after the rules, with no number and no key word in capitals. It has no verdict, and no report counts it.
+
+A rule nobody can prove is made measurable, moved to guidance, or excused from SPD-1-27 by the owner of the spec.
 
 ## The JSON file
 
@@ -59,7 +70,7 @@ A rule with a Proof line has a predicate in the model, and a rule with none has 
 |---------|----------------------|
 | `examples` | `{ "good": [...], "broken": [...] }`: extra examples, in the same form as the spec's |
 | `bugs` | A list of `{ "found": "...", "settled": "..." }`: each place where the real system, or the spec, was found wrong, and how that was settled |
-| `excuses` | One text: why the rule does not hold here. The rule may be one of this spec's, or one of SPD-1's |
+| `excuses` | One text: why the rule does not hold here. The rule may be one of this spec's, or one of SPD-1's. For a rule judged by subject, the texts of the subjects excused, `{ "<subject>": "..." }`, in place of one text for them all |
 
 A spec that links outside pages also has the section `links`. It is keyed by the page's address, without any `#` part, and holds the day the page was last read in full, `YYYY-MM-DD` (SPD-1-34).
 
@@ -89,7 +100,9 @@ The SPD specs are the defaults for every spec. A spec overrides a SHOULD by doin
 | MUST, MUST NOT, SHOULD, SHOULD NOT | Every good example meets the rule, and every broken one does not |
 | MAY | The same, and that every choice it leaves open conforms (the model's `R<n>EveryChoice`) |
 
-A rule checked by review alone gets no verdict from the checker. Every report lists it as left to a person.
+A rule can be judged by **subject**: each of the things the rule is about, whatever they are. Each subject then gets a verdict of its own from the table, and an excuse for one leaves the others held to the rule. An excuse for a subject that has no facts is a stale one.
+
+A rule with no proof, which only an excuse from SPD-1-27 allows, gets no verdict from the checker. Every report lists it as left to a person.
 
 ## Rules
 
@@ -125,7 +138,9 @@ A spec's id MUST be its prefix, a hyphen and its number, and its file is named b
 }
 ```
 
-A prefix is capital letters and digits, a letter first. Whoever writes a set of specs chooses its prefix.
+A prefix is one part or more, with a hyphen between two: `ABC`, or `ABC-WEB`. A part is capital letters and digits, a letter first. So an id reads one way only: `ABC-WEB-1` is a spec, and `ABC-1-4` a rule of `ABC-1`.
+
+Whoever writes a set of specs chooses its prefix. A further part is for a set of specs within that set. What it stands for is for whoever writes them to say. It shows whose the spec is, not what it uses: that is `depends_on`.
 
 ### SPD-1-3 A spec has a version
 
@@ -394,7 +409,7 @@ A checker MUST give a rule the verdict that the table under "Levels and `excuse`
 - **Applies to:** checkers, not specs.
 - **Reason:** a MUST that fails quietly, or an excused one shown as met, hides what is wrong.
 - **Proof:** the table, for every level, met or not, excused or not. The checker shipped here takes its verdicts from the model itself.
-- **Review:** any other checker.
+- **Review:** any other checker, and that each subject of a rule judged by subject gets a verdict of its own.
 - **Broken case:** `AnExcuseIsNotConformance`
 
 ```json
@@ -522,46 +537,39 @@ A rule MUST say which cases it applies to.
 }
 ```
 
-### SPD-1-26 A limit that will end is an excuse
+### SPD-1-26 A limit that will end is an excuse (retired)
 
 A limit on what a rule applies to MUST NOT be one that is there only for now.
 
-- **Applies to:** the Applies to line of every rule in use.
-- **Reason:** a case left out of a rule is never reported again, while an excuse is shown until it is gone.
-- **Review:** that nothing is left out because it is not fixed yet. Such a case gets an excuse.
+Only a person can judge it, so it is now part of the Guidance below.
+
+### SPD-1-27 A rule is checked by proof
+
+A rule MUST have a proof that decides whether it is met, and a person's review is never that proof.
+
+- **Applies to:** every rule in use, in a spec that is not retired.
+- **Reason:** a spec is there to give proofs, and a checker made from them. A rule that only a person can judge gives neither, and looks enforced when it is not.
+- **Proof:** the line "Proof" or "Proof, by lemma" is not blank. In a draft, "Proof, not built yet" will do.
+- **Review:** that the facts are read from the system itself, and none is somebody's judgement written down as a fact, such as `reviewed: true`.
 
 ```json
 {
-  "good": { "appliesTo": "Every order that has been paid." },
-  "broken": { "appliesTo": "Every order but the imported ones, which are not cleaned up yet." }
+  "good": { "status": "approved", "proof": "Every total.", "planned": "" },
+  "broken": { "status": "approved", "proof": "", "planned": "Every total." }
 }
 ```
 
-### SPD-1-27 A rule says how it is checked
+`planned` is the text of the line "Proof, not built yet", and `proof` the text of "Proof" and "Proof, by lemma" together. The generator sees that a Proof line has its predicate, and SPD-1-36 that a lemma named is there. This rule is judged by subject, each rule being one, so an excuse is for the rule it names and no other.
 
-A rule MUST say how it is checked: by proof, by review, or by both.
-
-- **Applies to:** every rule in use.
-- **Reason:** a rule that nothing checks looks the same as one that is always followed.
-- **Proof:** at least one of the lines Proof, Proof, not built yet and Review is not blank.
-- **Review:** that the check fits the rule.
-
-```json
-{
-  "good": { "proof": "", "planned": "", "review": "Read the wording." },
-  "broken": { "proof": "", "planned": "", "review": "" }
-}
-```
-
-`planned` is the text of the line "Proof, not built yet".
+A person still approves the spec (SPD-1-15) and still checks what a proof leaves over (SPD-1-28). Neither stands in for a proof.
 
 ### SPD-1-28 A proof says what it leaves to a person
 
 A rule that is checked by proof MUST also say what is left for a person to review.
 
-- **Applies to:** every rule in use with a Proof line, built or not.
+- **Applies to:** every rule in use with a Proof line of any kind, built or not.
 - **Reason:** a proof often settles only a part of a rule, and the rest is then taken as proved.
-- **Proof:** a rule with either Proof line has a Review line that is not blank.
+- **Proof:** a rule with any Proof line has a Review line that is not blank.
 - **Review:** that the Proof line claims no more than the predicate decides, and the Review line names all the rest.
 
 ```json
@@ -573,18 +581,22 @@ A rule that is checked by proof MUST also say what is left for a person to revie
 
 ### SPD-1-29 A spec lists what it depends on
 
-A spec MUST list in `depends_on` each spec whose rules or terms it uses, and no spec it only mentions.
+A spec MUST list in `depends_on` each spec whose rules its own rules cite.
 
-- **Applies to:** every spec that is not retired.
-- **Reason:** a dependency left out lets a change pass unseen, and a mention listed as one holds a spec up for nothing.
-- **Review:** each spec named in the text: would a change to its rules or terms change what this one means?
+- **Applies to:** a rule id in the sentence, the Applies to line or a Proof line of a rule in use, in a spec that is not retired. An id in a reason, a review, a note or an example is a mention.
+- **Reason:** a dependency left out lets a change pass unseen.
+- **Proof:** the spec of each rule cited there is among those in `depends_on`.
+- **Review:** a term that is used with no rule id, and a spec that is listed and only mentioned: it holds this one up for nothing.
+- **Broken case:** `ADependencyLeftOutIsFound`
 
 ```json
 {
-  "good": { "text": "An order total, as ABC-2-4 defines it, MUST be positive.", "dependsOn": ["ABC-2"] },
-  "broken": { "text": "Shipping is not covered here: see ABC-3.", "dependsOn": ["ABC-3"] }
+  "good": { "cited": ["ABC-2"], "dependsOn": ["ABC-2", "ABC-3"] },
+  "broken": { "cited": ["ABC-2", "ABC-4"], "dependsOn": ["ABC-2", "ABC-3"] }
 }
 ```
+
+"An order total, as ABC-2-4 defines it, MUST be positive" cites ABC-2.
 
 ### SPD-1-30 Specs do not depend on each other in a circle
 
@@ -644,21 +656,32 @@ The copy in force is the one on the main branch. A branch may hold the change as
 
 ### SPD-1-33 A folder of specs has an index
 
-A folder of specs MUST have a `README.md` with an index that matches its specs.
+A folder of specs MUST have an index that a program can read easily, and that matches its specs and the sets of specs directly under them.
 
 - **Applies to:** every folder that holds a spec.
-- **Reason:** a reader sees which specs there are, which are in force and what depends on what, without opening each one.
-- **Proof:** the index is, line for line, the one generated from the folder's specs.
-- **Review:** Nothing.
+- **Reason:** a person or a program sees which specs there are, which are in force and what depends on what, without opening each one, and gets from any spec to all those under it.
+- **Proof:** the index is, entry for entry, the one generated from the specs. Every spec under another, at any depth, is reached from the index of the one directly above it. A new set of specs blocks until the index above lists it.
+- **Review:** that the format is one the tools of the project read with no parser of their own, and that each title says briefly what its spec is about.
 
 ```json
 {
-  "good": { "index": ["| ABC-1 | draft |"], "current": ["| ABC-1 | draft |"] },
-  "broken": { "index": ["| ABC-1 | draft |"], "current": ["| ABC-1 | approved |"] }
+  "good": { "index": ["ABC-1 draft"], "current": ["ABC-1 draft"] },
+  "broken": { "index": ["ABC-1 draft"], "current": ["ABC-1 approved"] }
 }
 ```
 
-The index sits between two marks, so the rest of the page is free. The examples are shortened: a real line also holds the title, the version and the dependencies both ways.
+A spec is **under** another when its prefix is the other's with one or more further parts: `ABC-WEB-1` and `ABC-WEB-UI-1` are both under `ABC-1`. It is directly under it when no spec of the repo is between them. That can be anywhere in the git repo.
+
+| Section | Holds |
+|---------|-------|
+| `specs` | Each spec of the folder: `id`, `title`, `file`, `status`, `version`, `dependsOn` and `neededBy` |
+| `below` | Each set of specs directly under them: the `id` and `title` of the set's first spec, and `index`, the path from this folder to the index that lists the set. A set in several folders has an entry for each |
+
+That index has a `below` of its own, so there can be any number of levels.
+
+The format is the project's choice. The checker shipped here reads and writes JSON, `index.json`, unless the folder has a YAML one, `index.yaml`. Both hold the same.
+
+The examples are shortened: a real entry has all its fields. `neededBy` lists the specs of the whole git repo. For an SPD spec, `neededBy` and `below` hold only those of its own folder, because that folder is copied from repo to repo.
 
 ### SPD-1-34 Outside pages are read and confirmed
 
@@ -712,6 +735,63 @@ A change to a spec MUST be made in the spec's own file and the JSON file beside 
 ```
 
 `sameId` are the files with the spec's id, as paths from the spec's folder. A file that git ignores is not read, and outside a git repo the rule is reported as not checked.
+
+### SPD-1-36 A lemma that proves a rule exists
+
+A rule proved by lemma MUST name each lemma, and each is in the repo's models.
+
+- **Applies to:** every rule in use with a "Proof, by lemma" line.
+- **Reason:** a lemma that was renamed or removed proves nothing, and the rule would still look proved.
+- **Proof:** the line names at least one lemma, and each is in a Dafny file of the git repo, committed or not, under the module named.
+- **Review:** that the repo's gate proves each lemma, with no `assume` or axiom, and that together they say the whole rule. A comment can promise more than its lemma proves.
+
+```json
+{
+  "good": {
+    "named": ["Orders.AHeldOrderIsNeverLate"],
+    "lemmas": ["Orders.AHeldOrderIsNeverLate", "Orders.APaidOrderShips"]
+  },
+  "broken": {
+    "named": ["Orders.AHeldOrderIsNeverLate"],
+    "lemmas": ["Orders.APaidOrderShips"]
+  }
+}
+```
+
+`lemmas` are those of the modules named. A file that git ignores is not read, and outside a git repo the rule is reported as not checked.
+
+### SPD-1-37 A rule judged by subject misses none
+
+A rule judged by subject MUST account for every subject, by its facts or by the reason why the rule is not about it.
+
+- **Applies to:** the facts of every rule judged by subject.
+- **Reason:** a subject that nobody gathered facts for would pass unseen.
+- **Proof:** each subject listed has either facts or a reason, never both, and no other subject is named.
+- **Review:** that the list of subjects comes from the system itself and not from the facts gathered, and that each reason is true for good. A subject left out only for now needs an excuse.
+- **Broken case:** `AMissedSubjectIsFound`
+
+```json
+{
+  "good": {
+    "subjects": ["shop", "help", "lint"],
+    "judged": ["shop", "help"],
+    "leftOut": ["lint"]
+  },
+  "broken": {
+    "subjects": ["shop", "help"],
+    "judged": ["shop"],
+    "leftOut": []
+  }
+}
+```
+
+The facts of a real system give all three. A rule none of whose cases names a subject is not judged by subject, and where the facts list subjects, the report names it.
+
+## Guidance
+
+No program can decide these, so they are advice and no rules.
+
+- **A limit that will end is an excuse.** When Applies to leaves out a case that is only not fixed yet, nobody is reminded of it again. An excuse is shown until it is gone.
 
 ## What this spec does not cover
 

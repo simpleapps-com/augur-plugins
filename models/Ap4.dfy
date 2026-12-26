@@ -1,6 +1,6 @@
 // The model of AP-4, "A skill and its command" (specs/AP-4.md; GH109 c2). R<n> is rule AP-4-<n>,
 // over the facts `scripts/skill-facts.ts` reads; its parameters are the keys of the rule's JSON
-// examples. A rule that only a person can check (19 to 21) has no predicate. Two things are
+// examples. Two things are
 // generated from this file (`pnpm run specs`): the examples' lemmas, Ap4Examples.dfy, and the
 // JavaScript the checker calls, specs/ap4.cjs. The form of a name is augur-formal's.
 
@@ -92,6 +92,18 @@ module AP4 {
   }
 
   predicate R14(marks: int, blocks: int) { marks == 2 * blocks }
+
+  // `changes` is what the list says of the skill: "yes", "no", or "unlisted".
+  predicate R19(changes: string, blocks: seq<string>) { changes == "no" || "live-data" in blocks }
+
+  // Only a plain "no" frees a skill from the block.
+  lemma ASkillLeftOffTheListIsFound(changes: string, blocks: seq<string>)
+    requires changes != "no" && "live-data" !in blocks
+    ensures !R19(changes, blocks)
+  {
+  }
+
+  predicate R20(headings: seq<string>) { "Where it runs" in headings }
 
   // ---------------------------------------------------------------- the command
 
@@ -264,6 +276,23 @@ module AP4 {
     ensures !R13(["a1", "a1", "b2"])
   {
     ACopyThatDiffersIsFound(["a1", "a1", "b2"], 0, 2);
+  }
+
+  lemma R19Steps()
+    ensures R19("yes", ["help", "live-data"]) && R19("no", ["help"])
+    ensures !R19("yes", ["help"]) && !R19("unlisted", ["help"]) && !R19("", [])
+  {
+    assert ["help", "live-data"][1] == "live-data";
+    assert "help"[0] != "live-data"[0];
+  }
+
+  lemma R20Steps()
+    ensures R20(["Where it runs", "Steps"])
+    ensures !R20(["Steps", "Help"]) && !R20([]) && !R20(["Where it Runs"])
+  {
+    assert ["Where it runs", "Steps"][0] == "Where it runs";
+    assert "Steps"[0] != "Where it runs"[0] && "Help"[0] != "Where it runs"[0];
+    assert "Where it Runs"[9] != "Where it runs"[9];
   }
 
   lemma R18Steps()

@@ -1,7 +1,7 @@
 ---
 id: AP-5
-version: 2026.12.2
-updated_at: 2026-12-24T23:24:48Z
+version: 2026.12.3
+updated_at: 2026-12-26T18:02:30Z
 status: approved
 approved_by: person
 depends_on:
@@ -11,14 +11,14 @@ depends_on:
 
 The **wiki** explains how this marketplace is built and why, for the people and agents who build it. The root **README** is the short guide for the people who use it. This spec says what both hold, and a **page** is either of them: the README, or a Markdown file of the wiki.
 
-The pages that a rule links were read on 2026-12-24.
+The pages that a rule links were read on 2026-12-26.
 
 The wiki is a repo of its own. Where it is not beside this one, as in CI, only the README is checked, and the checker says so.
 
 ## What the wiki is
 
-- **Context.** An agent can load the whole wiki at the start of a session, so that it and the people it works with share one account of the project. The wiki is therefore small, and it says each thing once (AP-5-5, AP-5-6, AP-5-11 to AP-5-13).
-- **This project's half of the commands.** A skill holds the way that any project ships, checks or tracks its work. The wiki says how this project does it, in settings that the skill reads and in steps for people (AP-5-7 to AP-5-10).
+- **Context.** An agent can load the whole wiki at the start of a session, so that it and the people it works with share one account of the project. The wiki is therefore small, and it says each thing once (AP-5-5, AP-5-6, AP-5-12).
+- **This project's half of the commands.** A skill holds the way that any project ships, checks or tracks its work. The wiki says how this project does it, in settings that the skill reads and in steps for people (AP-5-7 to AP-5-9).
 - **Not the rules.** The rules are in the specs, and a page gives a rule by its id (AP-1-7, AP-1-8, AP-5-3).
 
 A **setting** is an HTML comment on a page, `<!-- repo-merge: squash -->`: a skill's name, a key and a value. These are the pages that commands read their settings or steps from:
@@ -31,7 +31,7 @@ A **setting** is an HTML comment on a page, `<!-- repo-merge: squash -->`: a ski
 | `Home` | `/wiki`: the token budget, the required pages, the branch and the index |
 | `Wiki-Maintenance` | `/wiki`: steps of the project's own, where it has any |
 
-The conventions come from the [`wiki` skill](https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/wiki/references/conventions.md), for any project. This spec holds this project's wiki to them.
+The conventions come from the [`wiki` skill](https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/wiki/references/conventions.md), for any project. This spec holds this project's wiki to them, but for one: they put key words on a page for a requirement, and here a requirement goes in a spec (AP-5-3).
 
 ## Rules
 
@@ -97,22 +97,23 @@ A page MUST NOT hold more rule words than its number in `specs/rule-words.json`.
 
 The key words: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
-### AP-5-4 The wiki holds nothing private
+### AP-5-4 The wiki holds no banned word
 
-A page of the wiki MUST NOT hold anything private.
+A page of the wiki MUST NOT hold a string of the banned-strings list.
 
-- **Applies to:** client names, site ids, project ids, credentials and internal host names, in the text, the examples and the commit messages.
-- **Reason:** the wiki is public, and its history keeps what a later edit removes.
-- **Review:** every change, before it is synced. No hook looks at the wiki: `scripts/check-banned-strings.sh` runs on this repo's own commits and pushes, the README included.
+- **Applies to:** every Markdown file of the wiki, code blocks included, in capitals or not. The list is each committer's own, outside the repo, so the rule is checked only where there is one; the checker says when there is none, as in CI.
+- **Reason:** the wiki is public, and its history keeps what a later edit removes. No hook looks at it: `scripts/check-banned-strings.sh` runs on this repo's own commits and pushes, the README included.
+- **Proof:** no line of the page holds a listed string.
+- **Review:** what is private and not on the list, before the wiki is synced: client names, site ids, project ids, credentials and internal host names, in the commit messages too.
 
 ```json
 {
-  "good": { "note": "A client's site showed no prices." },
-  "broken": { "note": "The client's name, and the id of its site." }
+  "good": { "lines": [] },
+  "broken": { "lines": [12] }
 }
 ```
 
-The wiki of a public repo is public ([about wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/about-wikis)), and every change to it is a commit that can be viewed ([history](https://docs.github.com/en/communities/documenting-your-project-with-wikis/viewing-a-wikis-history-of-changes)).
+`lines` are the numbers of the lines that hold one. The string itself is never shown. The wiki of a public repo is public ([about wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/about-wikis)), and every change to it is a commit that can be viewed ([history](https://docs.github.com/en/communities/documenting-your-project-with-wikis/viewing-a-wikis-history-of-changes)).
 
 ### AP-5-5 The wiki fits its token budget
 
@@ -211,65 +212,47 @@ The wiki MUST set `repo-release` and `repo-deploy` on `Deployment`, and `code-ch
 }
 ```
 
-### AP-5-10 The steps and the settings agree
+### AP-5-10 The steps and the settings agree (retired)
 
 The steps that a page gives for people MUST say the same as its settings.
 
-- **Applies to:** `Deployment`, `Development` and `Testing`.
-- **Reason:** a person follows the steps and a command follows the settings, so a difference gives one project two ways to ship.
-- **Review:** both, whenever one of them changes.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "setting": "repo-merge: squash", "step": "Merge the pull request with a squash." },
-  "broken": { "setting": "repo-merge: squash", "step": "Leave the pull request for a reviewer to merge." }
-}
-```
-
-### AP-5-11 A thing is explained once
+### AP-5-11 A thing is explained once (retired)
 
 A page MUST NOT explain what another page explains: it links to it, in the sentence that mentions it.
 
-- **Applies to:** every page of the wiki.
-- **Reason:** two explanations drift apart, and an agent that loads the whole wiki reads both.
-- **Review:** each new explanation, against the other pages.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "text": "Each plugin has its own version; see [[versioning|Plugin-Format#versioning]]." },
-  "broken": { "text": "A second full account of how versions work, on another page." }
-}
-```
+### AP-5-12 A code block on the wiki is short
 
-### AP-5-12 The wiki explains, and the code shows
+A code block on a page of the wiki SHOULD NOT be longer than three lines.
 
-A page SHOULD give the process and the principle, and link to the file that shows it.
-
-- **Applies to:** every page of the wiki. A command to run is one to three lines.
+- **Applies to:** every code block of every page of the wiki. A command to run is one to three lines.
 - **Reason:** code that is copied to a page goes out of date, and a link to the file does not.
-- **Review:** each code block and each long list.
+- **Proof:** the number of lines between the block's two marks.
+- **Review:** a long list that a file holds already. A page gives the process and the principle, and links to the file that shows it.
 
 ```json
 {
-  "good": { "text": "Every decision is a proved function; `scripts/rules.ts` shows one." },
-  "broken": { "text": "The whole function, pasted." }
+  "good": { "lines": 3 },
+  "broken": { "lines": 4 }
 }
 ```
 
-### AP-5-13 The wiki says how things are
+### AP-5-13 The wiki says how things are (retired)
 
 A page MUST say how the project is now, not how it was or will be.
 
-- **Applies to:** every page of the wiki. A decision keeps its date and its reason.
-- **Reason:** an agent takes the wiki as true, and acts on a plan or on an old state as if it were the present. Git keeps the history, and issues hold the plans.
-- **Review:** the pages that a change touches, against the code.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "text": "Each plugin is released on its own." },
-  "broken": { "text": "Plugins will be released on their own once the migration is done." }
-}
-```
+## Guidance
+
+No program can decide these, so they are advice and no rules.
+
+- **The steps and the settings agree.** A person follows the steps on `Deployment`, `Development` and `Testing`, and a command follows the settings, so a difference gives one project two ways to ship. Look at both whenever one of them changes.
+- **A thing is explained once.** A page links to what another page explains, in the sentence that mentions it. Two explanations drift apart, and an agent that loads the whole wiki reads both.
+- **The wiki says how things are.** It describes the project as it is now, not as it was or will be, since an agent takes it as true. A decision keeps its date and its reason. Git keeps the history, and issues hold the plans.
 
 ## What this spec does not cover
 

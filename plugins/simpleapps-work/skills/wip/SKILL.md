@@ -85,6 +85,10 @@ Anything else, including any `gh` write such as a label or a comment, is shown t
 
 ## Writes and approval
 
+<!-- shared:live-data -->
+**Before any change to live data** (a site's data, a client's records, an account), MUST show the exact change, with what it is made to and the values before and after, or the exact text of a post and where it goes. Then MUST wait for a clear yes to it. The request for the change is not that yes. One yes covers what was shown and nothing else: a changed draft needs a new one.
+<!-- /shared:live-data -->
+
 `wip` writes when the user typed the `/wip` invocation, or asked in their own words for that operation ("work on issue 42", "investigate the cart WIP", "implement it", "update the WIP", "tidy the WIPs"). When the model picked this skill for another request, it MUST NOT write: report what it would do, and stop.
 
 | Invocation | Writes | Covered by that request |

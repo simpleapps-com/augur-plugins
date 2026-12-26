@@ -1,6 +1,5 @@
 // The model of AP-5, "The wiki and the README" (specs/AP-5.md; GH109). R<n> is rule AP-5-<n>, over the
-// facts `scripts/page-facts.ts` gathers; its parameters are the keys of the rule's JSON examples. A
-// rule that only a person can check (4, 10 to 13) has no predicate. Two things are generated from this file
+// facts `scripts/page-facts.ts` gathers; its parameters are the keys of the rule's JSON examples. Two things are generated from this file
 // (`pnpm run specs`): the examples' lemmas, Ap5Examples.dfy, and the JavaScript the checker calls,
 // specs/ap5.cjs.
 
@@ -34,6 +33,9 @@ module AP5 {
   }
 
   predicate R3(words: int, recorded: int) { words <= recorded }
+
+  // The numbers of the lines that hold a banned string.
+  predicate R4(lines: seq<int>) { |lines| == 0 }
 
   // 1.3 tokens a word, in whole numbers.
   predicate R5(words: int, budget: int) { words * 13 <= budget * 10 }
@@ -84,6 +86,8 @@ module AP5 {
     "Deployment repo-deploy" in settings &&
     "Development code-checks" in settings
   }
+
+  predicate R12(lines: int) { lines <= 3 }
 
   // ---------------------------------------------------------------- the proof of each rule
   // `R<n>Steps` proves that rule's examples, where the prover needs a step named.

@@ -1,6 +1,6 @@
 # Worked example: a command and its skill
 
-A real finding from the repo this skill comes from, then the loop that would have caught it. The files are in [../examples](../examples): `CMD-1.md`, `CMD-1.json`, `Cmd1.dfy`, `facts.json` and the index, `README.md`. The commands and descriptions in `facts.json` are made up; the fault is the real one.
+A real finding from the repo this skill comes from, then the loop that would have caught it. The files are in [../examples](../examples): `CMD-1.md`, `CMD-1.json`, `Cmd1.dfy`, `facts.json` and the index, `index.json`. The commands and descriptions in `facts.json` are made up; the fault is the real one.
 
 ## What happened
 
@@ -18,7 +18,7 @@ The good example is two equal texts. The broken one is a short description besid
 
 The second rule, that a command's hint SHOULD list `help`, is a SHOULD: worth knowing, not worth stopping for.
 
-The third, that a skill's description says when to use the skill, is one no program can decide. It has a Review line and no Proof line, so every report lists it for a person.
+The third began as "a skill's description says when to use the skill". No program can decide that, so it was no rule yet (SPD-1-27). It was made measurable: the description holds the words `Use when`. What cannot be measured, how to word the rest, went under Guidance.
 
 ## Proof
 
@@ -42,10 +42,9 @@ node $SKILL/scripts/spec-proven.ts facts CMD-1.md --js cmd1.cjs --facts facts.js
 The last one stops:
 
 ```
-CMD-1 2026.12.2: BLOCKED
+CMD-1 2026.12.3: BLOCKED
   blocks: CMD-1-1 A command has its skill's description (MUST): A command's description MUST be its skill's description, word for word.
-      commands/ship.md: {"command":"Runs a git action.","skill":"Ships the project's code."}
-  for a person to review: CMD-1-3
+      commands/ship.md: {"command":"Runs a git action.","skill":"Ships the project's code. Use when asked to release."}
 ```
 
 With `--verbose` it also shows that the same command's hint does not list `help`.

@@ -1,13 +1,14 @@
 // Checks a spec against SPD-1, or a real system's facts against its own spec. This file gathers
 // facts and prints; whether a rule holds and what that means are the generated model's answers.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import {
+  type Excuse,
   findSpec,
   isProved,
   jsonPath,
+  lemmasNamed,
   levelOf,
   parseSpec,
   readSpec,
@@ -16,12 +17,14 @@ import {
   spd1,
   type Spec,
 } from "./spec-file.ts";
-import { currentIndex, specsIn, writtenIndex } from "./spec-index.ts";
+import { git, repoFiles } from "./spec-git.ts";
+import { currentIndex, foldersListing, indexFile, specsIn, writtenIndex } from "./spec-index.ts";
 import { type Facts, isRecord, type Rules, UserError } from "./spec-rules.ts";
 
-/** One thing checked against a rule: where it was found, and its facts. */
+/** One thing checked against a rule: where it was found, whose it is ("" for no one's), its facts. */
 interface Case {
   where: string;
+  subject?: string;
   facts: unknown;
 }
 
@@ -30,52 +33,95 @@ export interface Report {
   lines: string[];
 }
 
+type Excuses = Record<string, Excuse>;
+
 interface Judged {
   rules: Rules;
   /** The spec whose rules are applied. */
   of: Spec;
-  excuses: Record<string, string>;
+  excuses: Excuses;
   /** The cases of each rule number; a rule with no entry was not checked. */
   cases: Map<string, Case[]>;
   verbose: boolean;
 }
 
-const excuseCounts = (excuses: Record<string, string>, id: string): boolean =>
-  id in excuses && spd1.call("ExcuseCounts", id, excuses[id]) === true;
+/** Every reason given for a rule: one, or one for each subject. */
+const reasonsFor = (excuse: Excuse): string[] =>
+  typeof excuse === "string" ? [excuse] : Object.values(excuse);
 
-/** The rules that no proof answers for: a person checks them, or the proof is still to be written. */
+const counts = (id: string, reason: string | undefined): boolean =>
+  reason !== undefined && spd1.call("ExcuseCounts", id, reason) === true;
+
+/** Whether the rule has an excuse that counts, for all of it or for a subject. */
+const excuseCounts = (excuses: Excuses, id: string): boolean =>
+  id in excuses && reasonsFor(excuses[id]!).some((reason) => counts(id, reason));
+
+const idsOf = (rules: Rule[]): string => rules.map((r) => r.id).join(", ");
+
+/** The rules proved by a lemma. The prover is not run here, so they are listed and never passed. */
+function provedAtGate(rules: Rule[]): string[] {
+  const some = rules.filter((r) => !r.retired && r.parts.byLemma !== "");
+  return some.length > 0 ? [`  proved at the gate, not here: ${idsOf(some)}`] : [];
+}
+
+/** The rules that no proof answers for: it is still to be written, or SPD-1-27 is not met. */
 function leftToPeople(rules: Rule[]): string[] {
   const without = rules.filter((r) => !r.retired && !isProved(r));
-  const ids = (some: Rule[]): string => some.map((r) => r.id).join(", ");
   const planned = without.filter((r) => r.parts.planned !== "");
-  const review = without.filter((r) => r.parts.planned === "");
+  const review = without.filter((r) => r.parts.planned === "" && r.parts.byLemma === "");
   return [
-    ...(planned.length > 0 ? [`  proof not built yet: ${ids(planned)}`] : []),
-    ...(review.length > 0 ? [`  for a person to review: ${ids(review)}`] : []),
+    ...provedAtGate(rules),
+    ...(planned.length > 0 ? [`  proof not built yet: ${idsOf(planned)}`] : []),
+    ...(review.length > 0 ? [`  for a person to review: ${idsOf(review)}`] : []),
   ];
 }
 
-/** One verdict for each rule: it holds when it holds in every case. */
-function judge({ rules, of, excuses, cases, verbose }: Judged): Report {
+/** Who gets a verdict: each subject of the cases and of the excuse. "" is no subject in particular. */
+function subjectsOf(found: Case[], excuse: Excuse | undefined): string[] {
+  // One excuse for all of the rule: one verdict for all of it
+  if (typeof excuse === "string") return [""];
+  const named = found.map((c) => c.subject ?? "");
+  const excused = typeof excuse === "object" ? Object.keys(excuse) : [];
+  return [...new Set([...(named.length > 0 ? named : [""]), ...excused])];
+}
+
+/** One verdict for each rule, or for each subject: it holds when it holds in every case. */
+function verdictsOf(
+  { rules, excuses }: Pick<Judged, "rules" | "excuses">,
+  rule: Rule,
+  found: Case[],
+): Outcome[] {
+  const excuse = excuses[rule.id];
+  const wrong = found.filter((c) => !rules.holds(rule.number, c.facts, `${rule.id}, ${c.where}`));
+  return subjectsOf(found, excuse).map((subject) => {
+    const whole = typeof excuse === "string";
+    const failed = wrong.filter((c) => whole || (c.subject ?? "") === subject);
+    const reason = typeof excuse === "object" ? excuse[subject] : excuse;
+    return { subject, failed, met: failed.length === 0, reason };
+  });
+}
+
+/** An excuse for a rule no proof here answers for says that a person found it not met. */
+function foundByAPerson(rule: Rule, excuse: Excuse = {}): Outcome[] {
+  const reasons = typeof excuse === "string" ? { "": excuse } : excuse;
+  return Object.entries(reasons)
+    .filter(([, reason]) => counts(rule.id, reason))
+    .map(([subject, reason]) => ({ subject, failed: [], met: false, reason }));
+}
+
+function judge(judged: Judged): Report {
+  const { of, excuses, cases, verbose } = judged;
   const report: Report = { blocked: false, lines: [] };
   const unchecked: string[] = [];
   for (const rule of of.rules.filter((r) => !r.retired)) {
-    const excused = excuseCounts(excuses, rule.id);
-    const reason = String(excuses[rule.id]);
     const found = cases.get(rule.number);
-    // An excuse for a rule no proof answers for says that a person found it not met
-    if (!found && !isProved(rule)) {
-      if (excused) addVerdict(report, rule, { met: false, failed: [], excused, reason, verbose });
-      continue;
+    if (!found && isProved(rule)) unchecked.push(rule.id);
+    else {
+      const outcomes = found
+        ? verdictsOf(judged, rule, found)
+        : foundByAPerson(rule, excuses[rule.id]);
+      for (const outcome of outcomes) addVerdict(report, rule, outcome, verbose);
     }
-    if (!found) {
-      unchecked.push(rule.id);
-      continue;
-    }
-    const failed = found.filter(
-      (c) => !rules.holds(rule.number, c.facts, `${rule.id}, ${c.where}`),
-    );
-    addVerdict(report, rule, { met: failed.length === 0, failed, excused, reason, verbose });
   }
   if (unchecked.length > 0) report.lines.push(`  not checked: ${unchecked.join(", ")}`);
   report.lines.push(...leftToPeople(of.rules));
@@ -83,20 +129,23 @@ function judge({ rules, of, excuses, cases, verbose }: Judged): Report {
 }
 
 interface Outcome {
+  /** Whose verdict it is; "" when the rule is not judged by subject. */
+  subject: string;
   met: boolean;
   failed: Case[];
-  excused: boolean;
-  reason: string;
-  verbose: boolean;
+  /** The excuse written for it, if any; whether it counts is the model's to say. */
+  reason: string | undefined;
 }
 
-function addVerdict(report: Report, rule: Rule, outcome: Outcome): void {
-  const { met, failed, excused, reason, verbose } = outcome;
+function addVerdict(report: Report, rule: Rule, outcome: Outcome, verbose: boolean): void {
+  const { subject, met, failed, reason } = outcome;
+  const excused = counts(rule.id, reason);
   const level = levelOf(rule);
   const verdict = String(spd1.call("VerdictFor", level, met, excused));
   if (verdict === "blocks") report.blocked = true;
   if (!spd1.call("ShownFor", level, met, excused, verbose)) return;
-  report.lines.push(`  ${verdict}: ${rule.id} ${rule.name} (${level}): ${rule.text}`);
+  const whose = subject === "" ? "" : ` [${subject}]`;
+  report.lines.push(`  ${verdict}: ${rule.id} ${rule.name}${whose} (${level}): ${rule.text}`);
   if (excused) report.lines.push(`      excuse: ${reason}`);
   for (const c of failed) report.lines.push(`      ${c.where}: ${JSON.stringify(c.facts)}`);
 }
@@ -123,10 +172,10 @@ function ownCases(spec: Spec): [string, Case[]][] {
   const { fileName, version, status } = spec;
   const perRule = (rules: Rule[], facts: (rule: Rule) => Facts): Case[] =>
     rules.map((rule) => ({ where: rule.id, facts: facts(rule) }));
-  const counts = (r: Rule): Facts => ({ good: r.good.length, broken: r.broken.length });
+  const examples = (r: Rule): Facts => ({ good: r.good.length, broken: r.broken.length });
   const used = spec.rules.filter((r) => !r.retired);
-  const checkedBy = ({ parts: { proof, planned, review } }: Rule): Facts => ({
-    proof,
+  const checkedBy = ({ parts: { proof, byLemma, planned, review } }: Rule): Facts => ({
+    proof: proof + byLemma,
     planned,
     review,
   });
@@ -139,15 +188,21 @@ function ownCases(spec: Spec): [string, Case[]][] {
     ["6", one("status", { status })],
     ["7", one("rule headings", { numbers: spec.rules.map((r) => Number(r.number)) })],
     ["9", perRule(spec.rules, (r) => ({ text: r.text }))],
-    ["10", perRule(used, counts)],
-    ["16", one("excuses", { reasons: Object.values(spec.excuses) })],
-    ["17", perRule(spec.rules, (r) => ({ retired: r.retired, ...counts(r) }))],
+    ["10", perRule(used, examples)],
+    ["16", one("excuses", { reasons: Object.values(spec.excuses).flatMap(reasonsFor) })],
+    ["17", perRule(spec.rules, (r) => ({ retired: r.retired, ...examples(r) }))],
     ["19", one("approved_by", { status, approvedBy: spec.approvedBy })],
     ["22", one("excuses", { excused: Object.keys(spec.excuses) })],
     ["23", perRule(used, (r) => ({ name: r.name }))],
     ["24", perRule(used, (r) => ({ reason: r.parts.reason }))],
     ["25", perRule(used, (r) => ({ appliesTo: r.parts.appliesTo }))],
-    ["27", perRule(used, checkedBy)],
+    [
+      "27",
+      used.map((r) => {
+        const { proof, planned } = checkedBy(r);
+        return { where: r.id, subject: r.id, facts: { status, proof, planned } };
+      }),
+    ],
     ["28", perRule(used, checkedBy)],
     [
       "31",
@@ -160,14 +215,24 @@ function ownCases(spec: Spec): [string, Case[]][] {
   ];
 }
 
+/** The specs of the rules that a spec's own rules cite, where a citation is a dependency. */
+function citedSpecs(spec: Spec): string[] {
+  if (!inForce(spec)) return [];
+  const text = spec.rules
+    .filter((r) => !r.retired)
+    .flatMap(({ text, parts }) => [text, parts.appliesTo, parts.proof, parts.byLemma])
+    .join("\n");
+  const cited = [...text.matchAll(/([\w-]+)-\d+(?![\w-])/g)].map((match) => String(match[1]));
+  return unique(cited).filter((id) => id !== spec.id && spd1.call("IsSpecId", id) === true);
+}
+
 const ruleIds = (spec: Spec): string[] => spec.rules.map((r) => r.id);
 
-/** The facts that need the specs beside it, or that it depends on. */
+/** The facts that need other specs: its folder's, or those it depends on. */
 function folderCases(spec: Spec): [string, Case[]][] {
   const folder = dirname(spec.path);
   const found = spec.dependsOn.map((d) => findSpec(folder, d.id));
   const reached = withDependencies([spec.path]);
-  const written = `README.md, which "spec-proven.ts index ${folder}" writes`;
   const known = [spec, readSpec(SPD1_PATH), ...found.filter((s) => s !== undefined)];
   return [
     [
@@ -194,13 +259,23 @@ function folderCases(spec: Spec): [string, Case[]][] {
       }),
     ],
     [
+      "29",
+      one("depends_on", { cited: citedSpecs(spec), dependsOn: spec.dependsOn.map((d) => d.id) }),
+    ],
+    [
       "30",
       one("depends_on", {
         ids: reached.map((s) => s.id),
         dependsOn: reached.map((s) => (inForce(s) ? s.dependsOn.map((d) => d.id) : [])),
       }),
     ],
-    ["33", one(written, { index: writtenIndex(folder), current: currentIndex(folder) })],
+    [
+      "33",
+      foldersListing(spec).map((at) => ({
+        where: `${indexFile(at)}, which "spec-proven.ts index ${at}" writes`,
+        facts: { index: writtenIndex(at), current: currentIndex(at) },
+      })),
+    ],
   ];
 }
 
@@ -254,35 +329,53 @@ function earlierCases(spec: Spec, before: Spec | undefined): [string, Case[]][] 
   ];
 }
 
-const GIT_LIMIT_MS = 30_000;
-
-function git(folder: string, args: string[]): string | undefined {
-  try {
-    return execFileSync("git", ["-C", folder, ...args], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: GIT_LIMIT_MS,
-    });
-  } catch {
-    return undefined;
-  }
-}
-
 /** SPD-1-35's facts: the repo's Markdown files, committed or not, that have the spec's id. */
 function copyCases(spec: Spec): [string, Case[]][] {
   const folder = dirname(spec.path);
-  const every = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":/*.md"];
-  const listed = git(folder, every);
+  const listed = repoFiles(folder, ".md");
   // Outside a git repo there is no list of files, so the rule is left unchecked
   if (listed === undefined) return [];
   const hasId = (file: string): boolean => {
     const path = join(folder, file);
-    if (spec.id === "" || !existsSync(path)) return false;
+    if (spec.id === "") return false;
     const text = readFileSync(path, "utf8");
     return text.includes(spec.id) && parseSpec(path, text, undefined).id === spec.id;
   };
-  const sameId = listed.split("\0").filter((file) => file !== "" && hasId(file));
+  const sameId = listed.filter(hasId);
   return [["35", one("files with its id", { file: spec.fileName, sameId })]];
+}
+
+/** The lemmas a Dafny file holds, each under the last module opened above it. */
+function lemmasIn(text: string): string[] {
+  const names: string[] = [];
+  let module = "";
+  for (const line of text.split("\n")) {
+    module = /^\s*(?:abstract\s+)?module\s+(?:\{:[^}]*\}\s*)*([\w.]+)/.exec(line)?.[1] ?? module;
+    const lemma = /^\s*(?:(?:ghost|static|twostate)\s+)*lemma\s+(?:\{:[^}]*\}\s*)*([\w'?]+)/.exec(
+      line,
+    );
+    if (lemma) names.push(`${module}.${lemma[1]}`);
+  }
+  return names;
+}
+
+/** SPD-1-36's facts: the lemmas each rule names, and those of the same modules in the repo. */
+function lemmaCases(spec: Spec): [string, Case[]][] {
+  const byLemma = spec.rules.filter((r) => !r.retired && r.parts.byLemma !== "");
+  if (byLemma.length === 0) return [["36", []]];
+  const folder = dirname(spec.path);
+  const files = repoFiles(folder, ".dfy");
+  // Outside a git repo there is no list of files, so the rule is left unchecked
+  if (files === undefined) return [];
+  const every = files.flatMap((file) => lemmasIn(readFileSync(join(folder, file), "utf8")));
+  const moduleOf = (lemma: string): string => lemma.slice(0, lemma.lastIndexOf("."));
+  const cases = byLemma.map((rule) => {
+    const named = lemmasNamed(rule);
+    const modules = new Set(named.map(moduleOf));
+    const lemmas = every.filter((lemma) => modules.has(moduleOf(lemma)));
+    return { where: rule.id, facts: { named, lemmas } };
+  });
+  return [["36", cases]];
 }
 
 /** The spec as it was at a git revision; undefined when it was not there yet. */
@@ -345,14 +438,17 @@ export function checkSpecs(
   const defaults = one("SPD specs", { spdSpecs: spdSpecs(), heldTo: [of.id] });
   for (const spec of specs) {
     const before = options.since === undefined ? undefined : earlierCopy(spec, options.since);
-    // SPD-1-18 is about a checker, not a spec: its examples test this one
+    // SPD-1-18 and 37 are about a checker and its facts, not a spec: their examples test this one
     const cases = new Map([
       ...ownCases(spec),
       ...folderCases(spec),
       ...copyCases(spec),
+      ...lemmaCases(spec),
       ...earlierCases(spec, before),
       ["18", exampleCases(of, "18")] as const,
       ["21", defaults] as const,
+      // Whether an excuse for it is needed is for `facts` to say
+      ...("SPD-1-37" in spec.excuses ? [] : [["37", exampleCases(of, "37")] as const]),
     ]);
     const { verbose } = options;
     const report = judge({ rules: spd1, of, excuses: spec.excuses, cases, verbose });
@@ -362,6 +458,7 @@ export function checkSpecs(
       `${spec.fileName} (${spec.status || "no status"}): ${blocked ? "BLOCKED" : "ok"}`,
       ...spec.problems.map((p) => `  cannot read: ${p}`),
       ...report.lines,
+      ...provedAtGate(spec.rules),
     );
   }
   total.lines.push(...repeatedRules(specs));
@@ -393,11 +490,52 @@ export function checkExamples(spec: Spec, rules: Rules): void {
   }
 }
 
-function caseOf(value: unknown, id: string): Case {
-  if (!isRecord(value) || typeof value.where !== "string" || !("facts" in value))
-    throw new UserError(`${id}: each case must be { "where": "...", "facts": { ... } }`);
-  return { where: value.where, facts: value.facts };
+const isText = (value: unknown): value is string =>
+  typeof value === "string" && value.trim() !== "";
+
+const CASE =
+  'each case must be { "where": "...", "facts": { ... } }, with a "subject" where the rule is ' +
+  'judged by subject, or { "subject": "...", "leftOut": "<why>" }';
+
+/** The facts file's cases of one rule, and the subjects it says the rule is not about. */
+interface Read {
+  found: Case[];
+  leftOut: string[];
 }
+
+/** One case, or undefined for a value that is none. */
+function caseOf({ where, facts, subject, leftOut }: Facts): Case | undefined {
+  if (typeof where !== "string" || facts === undefined || leftOut !== undefined) return undefined;
+  if (subject === undefined) return { where, facts };
+  return isText(subject) ? { where, facts, subject } : undefined;
+}
+
+function readCases(list: unknown, id: string): Read {
+  if (!Array.isArray(list)) throw new UserError(`${id}: expected a list of cases`);
+  const read: Read = { found: [], leftOut: [] };
+  for (const item of list as unknown[]) {
+    const value = isRecord(item) ? item : {};
+    const { subject, leftOut, facts } = value;
+    if (isText(subject) && isText(leftOut) && facts === undefined) {
+      read.leftOut.push(subject);
+      continue;
+    }
+    const found = caseOf(value);
+    if (!found) throw new UserError(`${id}: ${CASE}`);
+    read.found.push(found);
+  }
+  return read;
+}
+
+/** The list of all subjects in the facts; undefined when they give none. */
+function subjectList(subjects: unknown): string[] | undefined {
+  if (subjects === undefined) return undefined;
+  if (!Array.isArray(subjects) || !subjects.every(isText))
+    throw new UserError("subjects: expected a list of names");
+  return subjects;
+}
+
+const unique = (names: string[]): string[] => [...new Set(names)];
 
 /** `facts`: what was read from the real system, against the spec's generated rules. */
 export function checkFacts(spec: Spec, rules: Rules, facts: unknown, verbose: boolean): Report {
@@ -405,19 +543,41 @@ export function checkFacts(spec: Spec, rules: Rules, facts: unknown, verbose: bo
     throw new UserError(`${spec.id} is retired: no system is judged by its rules`);
   checkExamples(spec, rules);
   if (!isRecord(facts)) throw new UserError("the facts must be an object, keyed by rule id");
-  const cases = new Map<string, Case[]>();
-  for (const [id, list] of Object.entries(facts)) {
+  const { subjects, ...lists } = facts;
+  const read = new Map<Rule, Read>();
+  for (const [id, list] of Object.entries(lists)) {
     const rule = spec.rules.find((r) => r.id === id && !r.retired);
     if (!rule) throw new UserError(`${id} is not a rule of ${spec.id}`);
-    if (!Array.isArray(list)) throw new UserError(`${id}: expected a list of cases`);
-    cases.set(
-      rule.number,
-      list.map((v) => caseOf(v, id)),
-    );
+    read.set(rule, readCases(list, id));
   }
+  const cases = new Map([...read].map(([rule, { found }]) => [rule.number, found]));
   const report = judge({ rules, of: spec, excuses: spec.excuses, cases, verbose });
+  addSubjects(report, spec, read, subjectList(subjects), verbose);
   report.lines.unshift(`${spec.id} ${spec.version}: ${report.blocked ? "BLOCKED" : "ok"}`);
   return report;
+}
+
+/** SPD-1-37's verdict: whether each rule judged by subject accounts for every one of them. */
+function addSubjects(
+  report: Report,
+  spec: Spec,
+  read: Map<Rule, Read>,
+  subjects: string[] | undefined,
+  verbose: boolean,
+): void {
+  const each = [...read].map(([{ id }, { found, leftOut }]) => {
+    const judged = unique(found.flatMap((c) => c.subject ?? []));
+    return { where: id, facts: { subjects: subjects ?? [], judged, leftOut: unique(leftOut) } };
+  });
+  const bySubject = each.filter(({ facts }) => facts.judged.length + facts.leftOut.length > 0);
+  const rule = readSpec(SPD1_PATH).rules.find((r) => r.number === "37")!;
+  if (bySubject.length > 0) {
+    const outcomes = verdictsOf({ rules: spd1, excuses: spec.excuses }, rule, bySubject);
+    for (const outcome of outcomes) addVerdict(report, rule, outcome, verbose);
+  }
+  const others = each.filter((one) => !bySubject.includes(one)).map(({ where }) => where);
+  if (subjects !== undefined && others.length > 0)
+    report.lines.push(`  not judged by subject: ${others.join(", ")}`);
 }
 
 // ---------------------------------------------------------------- coverage

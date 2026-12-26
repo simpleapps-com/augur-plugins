@@ -1,6 +1,6 @@
 // The model of AP-1, "What an AP spec is" (specs/AP-1.md; GH109 c1, c10). R<n> is rule AP-1-<n>, over
-// the facts `scripts/specs.ts` gathers; its parameters are the keys of the rule's JSON examples. A
-// rule that only a person can check (6, 7) has no predicate. AP-1 extends SPD-1, whose rules are in
+// the facts `scripts/specs.ts` gathers; its parameters are the keys of the rule's JSON examples.
+// AP-1 extends SPD-1, whose rules are in
 // Spd1.dfy and are not repeated here. Two things are generated from this file (`pnpm run specs`):
 // the examples' lemmas, Ap1Examples.dfy, and the JavaScript the checker calls, specs/ap1.cjs.
 
@@ -37,6 +37,19 @@ module AP1 {
 
   predicate R5(recorded: string, current: string) { recorded == current }
 
+  // `said` are a page's sentences that have a key word of RFC 2119.
+  predicate R7(said: seq<string>, rules: seq<string>)
+  {
+    forall k :: 0 <= k < |said| ==> said[k] !in rules
+  }
+
+  // However much a page says, one rule copied into it is found.
+  lemma ACopiedRuleIsFound(rule: string, said: seq<string>, rules: seq<string>)
+    requires rule in said && rule in rules
+    ensures !R7(said, rules)
+  {
+  }
+
   predicate R8(cited: seq<string>, inUse: seq<string>)
   {
     forall k :: 0 <= k < |cited| ==> cited[k] in inUse
@@ -64,6 +77,15 @@ module AP1 {
     ensures !R3(["AP-1-1", "AP-1-2"], ["AP-1-1"])
   {
     assert ["AP-1-1", "AP-1-2"][1] == "AP-1-2";
+  }
+
+  lemma R7Steps()
+    ensures R7(["Every test MUST pass."], ["It MUST run."])
+    ensures !R7(["Every test MUST pass.", "It MUST run."], ["It MUST run."])
+  {
+    assert "Every test MUST pass."[0] != "It MUST run."[0];
+    assert ["Every test MUST pass.", "It MUST run."][1] == "It MUST run.";
+    assert ["It MUST run."][0] == "It MUST run.";
   }
 
   lemma R8Steps()

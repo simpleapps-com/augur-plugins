@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { UserError } from "../plugins/augur-build/skills/spec-proven-design/scripts/spec-rules.ts";
-import { type Cases, filesUnder, foldersIn, one, proseLines } from "./facts.ts";
+import { asObject, type Cases, filesUnder, foldersIn, one, proseLines, readJson } from "./facts.ts";
 import {
   frontmatterEnd,
   frontmatterFields,
@@ -125,10 +125,32 @@ function fileCases({ where, path }: Folder): Cases {
     })),
     "AP-4-11": one(at, { words: matches(text, /(\w*__\w*)/g) }),
     "AP-4-12": one(at, { blocks: sharedBlocks(text).map(({ name }) => name) }),
+    "AP-4-20": one(at, { headings: headingsOf(text) }),
     "AP-4-14": pages.map((page) => ({
       where: page.at,
       facts: { marks: sharedMarkers(page.text), blocks: sharedBlocks(page.text).length },
     })),
+  };
+}
+
+/** Whether each skill of a plugin with a connector can change live data, by the owner's list. */
+const LIVE_DATA = "specs/live-data-skills.json";
+
+/** AP-4-19: what the list says of a skill, beside the shared blocks it has. */
+function liveDataCases(root: string, plugin: Folder, skills: Folder[]): Cases {
+  if (!existsSync(join(plugin.path, ".mcp.json"))) return {};
+  const listed = asObject(readJson(join(root, LIVE_DATA)));
+  return {
+    "AP-4-19": skills.map(({ where, path, name }) => {
+      const { changes } = asObject(listed[`${plugin.name}/${name}`]);
+      return {
+        where: `${where}/SKILL.md`,
+        facts: {
+          changes: typeof changes === "string" ? changes : "unlisted",
+          blocks: sharedBlocks(readPage(join(path, "SKILL.md")).text).map((block) => block.name),
+        },
+      };
+    }),
   };
 }
 
@@ -175,8 +197,8 @@ function commandCases(plugin: Folder, file: string): Cases {
 
 // ---------------------------------------------------------------- every skill and command
 
-/** The rules with a proof: 19 to 21 are for a person. */
-const PROVED = Array.from({ length: 18 }, (_, i) => `AP-4-${i + 1}`);
+/** The rules with a proof. */
+const PROVED = Array.from({ length: 20 }, (_, i) => `AP-4-${i + 1}`);
 
 export function skillFacts(root: string): Cases {
   const folderOf = (parent: string, name: string): Folder => ({
@@ -185,14 +207,15 @@ export function skillFacts(root: string): Cases {
     name,
   });
   const plugins = foldersIn(join(root, "plugins")).map((name) => folderOf("plugins", name));
-  const skills = plugins.flatMap(({ where, path }) =>
-    foldersIn(join(path, "skills")).map((name) => folderOf(`${where}/skills`, name)),
-  );
+  const skillsOf = ({ where, path }: Folder): Folder[] =>
+    foldersIn(join(path, "skills")).map((name) => folderOf(`${where}/skills`, name));
+  const skills = plugins.flatMap(skillsOf);
   if (skills.length === 0) throw new UserError("plugins/: no skill folder");
   const cases: Cases = Object.fromEntries(PROVED.map((id) => [id, []]));
   const found = [
     ...skills.flatMap((skill) => [frontmatterCases(skill), fileCases(skill)]),
     { "AP-4-13": sharedCases(skills) },
+    ...plugins.map((plugin) => liveDataCases(root, plugin, skillsOf(plugin))),
     ...plugins.flatMap((plugin) =>
       (existsSync(join(plugin.path, "commands")) ? filesUnder(join(plugin.path, "commands")) : [])
         .filter(isMarkdown)

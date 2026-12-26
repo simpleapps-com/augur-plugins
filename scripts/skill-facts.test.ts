@@ -15,7 +15,7 @@ import { skillFacts } from "./skill-facts.ts";
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const AP4 = readSpec(join(REPO, "specs/AP-4.md"));
 const RULES = new Rules(join(REPO, "specs/ap4.cjs"));
-const MEETS_ALL = `AP-4 ${AP4.version}: ok\n  for a person to review: AP-4-19, AP-4-20, AP-4-21`;
+const MEETS_ALL = `AP-4 ${AP4.version}: ok`;
 
 /** Two skills, each with a command, reference files and the git safeguard they share. */
 const COPIED = ["wiki", "rules"];
@@ -129,13 +129,13 @@ test("the description: its length, on one line, and no angle brackets", () => {
 test("the body: lines and characters, without the frontmatter", () => {
   const body = (text: string) => (copy: Copy) => {
     const [front] = /^---\n[^]*?\n---\n/.exec(readFileSync(copy.path(SKILL), "utf8"))!;
-    const kept = "<!-- shared:help -->\n<!-- /shared:help -->\n";
+    const kept = "## Where it runs\n<!-- shared:help -->\n<!-- /shared:help -->\n";
     copy.remove("skills/wiki/references");
     copy.write(SKILL, `${front}${kept}${text}`);
     copy.replace("skills/rules/SKILL.md", /(?<=<!-- shared:help -->)[^]*?(?=<!-- \/shared)/, "\n");
   };
-  passes(body("a\n".repeat(497)));
-  fails("AP-4-7", body("a\n".repeat(498)));
+  passes(body("a\n".repeat(496)));
+  fails("AP-4-7", body("a\n".repeat(497)));
   passes(body("a".repeat(13_000)));
   fails("AP-4-7", body("a".repeat(14_000)));
 });
@@ -210,4 +210,27 @@ test("a command: its skill, its description, its hint, and handing over", () => 
 
 test("no skill folder is an error, never a pass", () => {
   assert.throws(() => skillFacts(join(tmp, "none")), /no skill folder/);
+});
+
+test("AP-4-19: beside a connector, a skill is listed, and has the block when it changes live data", () => {
+  const listed = (list: string | undefined) => (copy: Copy) => {
+    copy.write(".mcp.json", "{}");
+    if (list === undefined) return;
+    mkdirSync(join(copy.root, "specs"));
+    writeFileSync(join(copy.root, "specs/live-data-skills.json"), list);
+  };
+  const says = (wiki: string) =>
+    `{ "augur-build/wiki": { "changes": "${wiki}" }, "augur-build/rules": { "changes": "no" } }`;
+  passes(listed(says("no")));
+  fails("AP-4-19", listed(says("yes")));
+  fails("AP-4-19", listed(undefined));
+  fails("AP-4-19", listed('{ "augur-build/rules": { "changes": "no" } }'));
+  passes((copy) => {
+    listed(says("yes"))(copy);
+    copy.append(SKILL, "<!-- shared:live-data -->\nAsk.\n<!-- /shared:live-data -->");
+  });
+});
+
+test("AP-4-20: a skill has a section on where it runs", () => {
+  fails("AP-4-20", (copy) => copy.replace(SKILL, "## Where it runs", "## Surfaces"));
 });

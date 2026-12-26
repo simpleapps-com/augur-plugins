@@ -1,7 +1,7 @@
 ---
 id: AP-6
-version: 2026.12.2
-updated_at: 2026-12-25T03:50:40Z
+version: 2026.12.3
+updated_at: 2026-12-26T18:02:30Z
 status: approved
 approved_by: person
 depends_on:
@@ -13,7 +13,7 @@ The **instructions** are what Claude Code loads by itself for an agent that work
 
 They are guidance: an agent reads them and tries to follow them, and nothing enforces them ([how Claude remembers your project](https://code.claude.com/docs/en/memory.md#claude-md-vs-auto-memory)). What has to hold every time is in a spec with a check, or in a hook.
 
-The conventions come from the [`rules` skill](https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/rules/SKILL.md), for any project. This spec holds this project's instructions to them. The pages that a rule links were read on 2026-12-24.
+The conventions come from the [`rules` skill](https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/rules/SKILL.md), for any project. This spec holds this project's instructions to them. The pages that a rule links were read on 2026-12-26.
 
 A **core** is a rule's text that the `rules` skill gives to every project, between two marks, such as `<!-- core:git-safety -->`. A project adds its own lines after it.
 
@@ -185,63 +185,50 @@ Where there is an `AGENTS.md`, `CLAUDE.md` MUST import it.
 
 When each file is read: [AGENTS.md](https://code.claude.com/docs/en/memory.md#agents-md).
 
-### AP-6-10 An instruction is a must and a pointer
+### AP-6-10 An instruction is a must and a pointer (retired)
 
 An instruction SHOULD say what to do and link to the detail, not hold it.
 
-- **Applies to:** `CLAUDE.md` and every rule but the cores and `lessons`.
-- **Reason:** the explanation is on the wiki or in a skill, which load when they are needed. A rule in a spec is given by its id (AP-1-7).
-- **Review:** each new line: whether an agent needs it in every session, and could not find it in the code by itself ([keep CLAUDE.md short](https://code.claude.com/docs/en/best-practices.md#keep-claude-md-short)).
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "text": "A plugin's folder MUST meet the spec AP-3." },
-  "broken": { "text": "AP-3's rules, written out again in a rule file." }
-}
-```
-
-### AP-6-11 The instructions agree
+### AP-6-11 The instructions agree (retired)
 
 Two instructions MUST NOT contradict each other.
 
-- **Applies to:** `CLAUDE.md`, the rules and the lessons, with each other and with the specs.
-- **Reason:** where two contradict, Claude may follow either ([consistency](https://code.claude.com/docs/en/memory.md#write-effective-instructions)).
-- **Review:** each new or changed instruction, against the others.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "one": "Change a file with Edit or Write.", "other": "Never use `sed`." },
-  "broken": { "one": "`sed` may be used when it is simpler.", "other": "Never use `sed`." }
-}
-```
+### AP-6-12 The instructions hold no version and no path of one machine
 
-### AP-6-12 The instructions stay true
+The instructions MUST NOT hold a version number, or a path on one machine.
 
-The instructions MUST NOT hold what changes without them: a count, a version, recent activity, or a path on one machine.
-
-- **Applies to:** `CLAUDE.md` and the rules. The date of an owner's decision or of a lesson is a record and does not change.
+- **Applies to:** `CLAUDE.md` and the rules, outside code blocks. A version is a SemVer, and so is a CalVer in the form this repo uses, `YYYY.M.N` with no leading zeros. A path on one machine starts in a person's own folder, `/Users/` or `/home/`.
 - **Reason:** they are read as true in every session, and nothing tells an agent that a number is out of date.
-- **Review:** each number and each path.
+- **Proof:** no word is a version by [SemVer](https://semver.org/spec/v2.0.0.html), and none starts with either folder.
+- **Review:** anything else that changes without them: a count, recent activity. The date of an owner's decision or of a lesson is a record and does not change.
+- **Broken case:** `AVersionIsFound`
 
 ```json
 {
-  "good": { "text": "The version is in `plugin.json`." },
-  "broken": { "text": "The version is 2026.12.1." }
+  "good": { "words": ["2026-12-24", "plugins/repo", "2119"] },
+  "broken": { "words": ["plugins/repo", "1.4.0"] }
 }
 ```
 
-### AP-6-13 The instructions hold nothing private
+`words` are those with a digit or a slash, without the marks around them.
 
-The instructions MUST NOT hold anything private.
+### AP-6-13 The instructions hold no banned word
 
-- **Applies to:** client names, site ids, credentials, internal host names and personal details.
+The instructions MUST NOT hold a string of the banned-strings list.
+
+- **Applies to:** `CLAUDE.md` and the rules, where the machine has the list. It is each committer's own, outside the repo, and the checker says when there is none, as in CI.
 - **Reason:** this repo is public, and so is its history.
-- **Review:** each lesson. `scripts/check-banned-strings.sh` finds the listed words when a change is committed, and a word that is not on the list needs a person.
+- **Proof:** no line holds a listed string.
+- **Review:** what is private and not on the list, above all in a new lesson: client names, site ids, credentials, internal host names and personal details.
 
 ```json
 {
-  "good": { "text": "Try a change on a test site first." },
-  "broken": { "text": "Try a change on the client's site first, with its name and id." }
+  "good": { "lines": [] },
+  "broken": { "lines": [7] }
 }
 ```
 
@@ -263,50 +250,43 @@ A lesson MUST give its rule, its why and its date.
 
 The three numbers count the key words, the whys and the dates. The key words: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
-### AP-6-15 A lesson tells no story
+### AP-6-15 A lesson tells no story (retired)
 
 A lesson MUST NOT tell its incident or quote a person.
 
-- **Applies to:** every lesson. The incident goes in the commit message, in plain words.
-- **Reason:** an agent takes one example for the only case, and a chat message is not written to be published.
-- **Review:** each new lesson.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "text": "When a decision is the user's, MUST ask in plain text." },
-  "broken": { "text": "MUST ask in plain text. Last week a dialog was shown, and the user said this." }
-}
-```
-
-### AP-6-16 A mistake is fixed at its cause
+### AP-6-16 A mistake is fixed at its cause (retired)
 
 A lesson MUST NOT stand in for a fix.
 
-- **Applies to:** every mistake or correction. The fix goes where the cause is: a wiki page, a skill, a rule, a spec, a test or a check. A lesson is for a cause in the agent's own judgement, which none of those can hold.
-- **Reason:** a lesson beside a wrong page leaves the page wrong, and the next reader follows it.
-- **Review:** each new lesson: what led to the mistake, and what could have stopped it.
+Only a person can judge it, so it is now part of the Guidance below.
+
+### AP-6-17 An instruction has no soft words
+
+An instruction MUST NOT have a soft word in place of a key word of RFC 2119.
+
+- **Applies to:** `CLAUDE.md` and the rules, outside code blocks and backticks. The soft words are `prefer`, `try to`, `ideally`, `consider`, `if possible`, `as needed` and `avoid`.
+- **Reason:** soft wording leaves the agent to decide how binding an instruction is.
+- **Proof:** none of the seven is among the line's words, or its pairs of words, in small letters.
+- **Review:** an instruction with no key word and no soft word either, and that a fact is not dressed as a rule: where everything is a must, the real ones no longer stand out.
+- **Broken case:** `ASoftWordIsFound`
 
 ```json
 {
-  "good": { "cause": "A wrong deployment step on the wiki", "fix": "The step is corrected" },
-  "broken": { "cause": "A wrong deployment step on the wiki", "fix": "A lesson says to take care" }
+  "good": { "words": ["must", "verify"] },
+  "broken": { "words": ["try", "to", "verify", "try to", "to verify"] }
 }
 ```
 
-### AP-6-17 An instruction says how binding it is
+## Guidance
 
-A sentence that tells the agent what to do MUST carry a key word of RFC 2119.
+No program can decide these, so they are advice and no rules.
 
-- **Applies to:** `CLAUDE.md` and the rules, outside commands and examples. A sentence that states a fact or describes a step needs none.
-- **Reason:** soft wording, such as "prefer" or "try to", leaves the agent to decide how binding it is.
-- **Review:** each new sentence, and that a fact is not dressed as a rule: where everything is a must, the real ones no longer stand out.
-
-```json
-{
-  "good": { "text": "MUST verify with `pnpm proofs`." },
-  "broken": { "text": "Try to verify with `pnpm proofs`." }
-}
-```
+- **An instruction is a must and a pointer.** It says what to do and links to the detail, which is on the wiki or in a skill and loads when it is needed. Ask of each new line whether an agent needs it in every session, and could not find it in the code by itself ([keep CLAUDE.md short](https://code.claude.com/docs/en/best-practices.md#keep-claude-md-short)). A rule in a spec is given by its id.
+- **The instructions agree.** Where two contradict, Claude may follow either ([consistency](https://code.claude.com/docs/en/memory.md#write-effective-instructions)). Compare each new or changed one with the others, and with the specs.
+- **A lesson tells no story.** It does not tell its incident or quote a person: an agent takes one example for the only case, and a chat message is not written to be published. The incident goes in the commit message, in plain words.
+- **A mistake is fixed at its cause.** That is a wiki page, a skill, a rule, a spec, a test or a check. A lesson beside a wrong page leaves the page wrong. It is for a cause in the agent's own judgement, which none of those can hold.
 
 ## What this spec does not cover
 

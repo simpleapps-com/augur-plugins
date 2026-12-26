@@ -1,0 +1,38 @@
+{
+  "augur-api/order-entry": {
+    "changes": "no",
+    "why": "It opens a form, and only the admin's submit creates anything"
+  },
+  "augur-api/site-data": {
+    "changes": "yes",
+    "why": "A site's records"
+  },
+  "simpleapps-seo/semrush": {
+    "changes": "no",
+    "why": "Its reports only read"
+  },
+  "simpleapps-seo/seo-cleanup": {
+    "changes": "yes",
+    "why": "Basecamp todos and GitHub issues"
+  },
+  "simpleapps-seo/web-vitals": {
+    "changes": "no",
+    "why": "It only measures"
+  },
+  "simpleapps-work/basecamp": {
+    "changes": "yes",
+    "why": "Everything in Basecamp"
+  },
+  "simpleapps-work/guide": {
+    "changes": "no",
+    "why": "It only explains"
+  },
+  "simpleapps-work/project": {
+    "changes": "no",
+    "why": "It changes files on the user's own computer"
+  },
+  "simpleapps-work/wip": {
+    "changes": "yes",
+    "why": "Basecamp comments"
+  }
+}

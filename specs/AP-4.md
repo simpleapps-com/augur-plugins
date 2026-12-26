@@ -1,17 +1,17 @@
 ---
 id: AP-4
-version: 2026.12.4
-updated_at: 2026-12-25T03:50:40Z
+version: 2026.12.5
+updated_at: 2026-12-26T18:02:30Z
 status: approved
 approved_by: person
-depends_on: AP-3@2026.12.2
+depends_on: AP-3@2026.12.3
 ---
 
 # AP-4: A skill and its command
 
 A skill is one folder in a plugin's `skills/`: its `SKILL.md`, which Claude reads when a request matches the skill's description, and the files that `SKILL.md` points to. A **command** is one Markdown file in a plugin's `commands/`, which lets a user type a skill's name and see what can follow it. This spec says what both hold.
 
-The **frontmatter** is the block between two `---` lines at the top of either file, and the **body** is what follows it. A **reference file** is a Markdown file in a skill's `references` folder. A **shared block** is text that several skills hold word for word, between the marks `<!-- shared:<name> -->` and `<!-- /shared:<name> -->`. The pages that a rule links were read on 2026-12-24.
+The **frontmatter** is the block between two `---` lines at the top of either file, and the **body** is what follows it. A **reference file** is a Markdown file in a skill's `references` folder. A **shared block** is text that several skills hold word for word, between the marks `<!-- shared:<name> -->` and `<!-- /shared:<name> -->`. The pages that a rule links were read on 2026-12-26.
 
 ## Rules
 
@@ -20,7 +20,7 @@ The **frontmatter** is the block between two `---` lines at the top of either fi
 A skill's frontmatter MUST have `name` and `description`, and beyond those only `license`, `compatibility`, `metadata` or `allowed-tools`.
 
 - **Applies to:** the `SKILL.md` in every folder in a plugin's `skills/`. A folder without one, or one that does not start with `---`, has no fields.
-- **Reason:** claude.ai refuses a skill with any other field, while Claude Code takes it, so the fault would be seen only after a release.
+- **Reason:** an upload of a skill to claude.ai fails on any other field, while Claude Code takes it, so the fault would be seen only after a release. The page says it of a skill that is uploaded; that it holds for one in a plugin is our reading.
 - **Proof:** the two fields are there, and every field is one of the six.
 - **Review:** Nothing.
 - **Broken case:** `ARefusedFieldIsFound`
@@ -105,7 +105,7 @@ A skill's description MUST be 1 to 1,024 characters long.
 }
 ```
 
-The limit: [description field](https://agentskills.io/specification#description-field). How to write one: [writing effective descriptions](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices#writing-effective-descriptions).
+The limit: [description field](https://agentskills.io/specification#description-field). How to write one: [writing effective descriptions](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices#writing-effective-descriptions), and the main use first: [frontmatter reference](https://code.claude.com/docs/en/skills.md#frontmatter-reference).
 
 ### AP-4-6 A description has no angle brackets
 
@@ -169,7 +169,7 @@ Why one level: [avoid deeply nested references](https://platform.claude.com/docs
 A file that a `SKILL.md` links MUST be in the skill's folder.
 
 - **Applies to:** every Markdown link to a file. A web address, and a link to a heading in `SKILL.md` itself, are not links to a file.
-- **Reason:** Claude can't open a file that is not there, and in chat it is given the skill's own folder and no other.
+- **Reason:** Claude can't open a file that is not there, and in chat what it is given is a copy of the skill's own folder.
 - **Proof:** each path linked, without its `#` part, is the path of a file in the folder.
 - **Review:** a path that is named and not linked.
 - **Broken case:** `ABrokenLinkIsFound`
@@ -325,7 +325,7 @@ A command's `argument-hint` MUST list `help` last in its brackets.
 A command's body MUST name its own skill, no other, and pass on `$ARGUMENTS`.
 
 - **Applies to:** every command.
-- **Reason:** what a user typed reaches the skill only if the command passes it on, and steps written in two places drift apart.
+- **Reason:** the command puts what a user typed where the skill reads it, and does not leave that to what Claude Code adds by itself. Steps written in two places drift apart.
 - **Proof:** the skills the body names, written as the name in backticks before the word `skill` or loaded with `Skill("...")`, are this one only; and `$ARGUMENTS` is in the body.
 - **Review:** that the body holds no steps or safeguards of its own, and says what happens when nothing is typed after the name.
 - **Broken case:** `AnotherSkillIsFound`
@@ -341,50 +341,51 @@ A command's body MUST name its own skill, no other, and pass on `$ARGUMENTS`.
 
 ### AP-4-19 A skill asks before it changes live data
 
-A skill that can change live data MUST have Claude show the exact change and wait for a yes.
+A skill that can change live data MUST have the shared block `live-data`.
 
-- **Applies to:** every skill that writes to a site's data, a client's records or an account. A subcommand the user typed is the yes for the writes its skill lists under it, and for no others; to ask again for those is a fault. Two kinds of write always take a draft and then a yes to that draft, even when the user asked for them: one in the project tool that the team shares with its clients, and one that a skill says needs its own yes.
-- **Reason:** such a change is seen at once by the people who use the data, and some can't be undone. A second question about what the user has just asked for only slows them down. A typed command is the approval, and a post in the project tool takes two steps.
-- **Review:** every write the skill can lead to, what it shows first, and that it does not ask twice.
+- **Applies to:** every skill of a plugin that has a connector. Live data is what a connector can change: a site's data, a client's records or an account. `specs/live-data-skills.json` says of each such skill whether it can.
+- **Reason:** such a change is seen at once by the people who use the data, and some can't be undone. The block has Claude show the exact change and wait for a yes.
+- **Proof:** the list says `no` for the skill, or the block is there. A skill that is not on the list is `unlisted`, so a new one is not passed over. AP-4-13 holds the block's text to the others'.
+- **Review:** that each `no` is right, that nothing else in the skill says otherwise, and that it does not ask twice.
+- **Broken case:** `ASkillLeftOffTheListIsFound`
 
 ```json
 {
-  "good": { "note": "Show the item, the old price and the new one. Change it only after a yes." },
-  "broken": { "note": "Change the price, then report it." }
+  "good": { "changes": "yes", "blocks": ["help", "live-data"] },
+  "broken": { "changes": "yes", "blocks": ["help"] }
 }
 ```
 
 ### AP-4-20 A skill says what it does on each surface
 
-A skill that needs a shell, local files or a browser MUST say what it does where there is none.
+A skill MUST have a section `Where it runs`.
 
-- **Applies to:** every skill that needs one of them for any step.
-- **Reason:** the same skill is installed in chat, where its folder is copied into a sandbox, so a step that needs the user's own computer would fail there without a word.
-- **Review:** that the skill says it, and is of use in chat or says plainly that it is not.
+- **Applies to:** every skill.
+- **Reason:** the same skill is installed in chat, where its folder is copied into a sandbox, so a step that needs the user's own computer would fail there without a word. One name for the section lets a program see that it is there.
+- **Proof:** a `##` heading of `SKILL.md` is `Where it runs`.
+- **Review:** that the section says what the skill does where there is no shell, local file or browser, and that the skill is of use in chat or says plainly that it is not.
 
 ```json
 {
-  "good": { "note": "In chat there is no shell: draft the commit message for the user to paste." },
-  "broken": { "note": "Run git commit." }
+  "good": { "headings": ["Where it runs", "Steps"] },
+  "broken": { "headings": ["Steps", "Help"] }
 }
 ```
 
 What chat is given: [add scripts](https://claude.com/docs/skills/how-to.md#add-scripts). Commands that a skill runs as it loads do not work in chat on claude.ai ([using skill frontmatter outside Claude Code](https://code.claude.com/docs/en/skills.md#using-skill-frontmatter-outside-claude-code)).
 
-### AP-4-21 A skill's outside facts have a source
+### AP-4-21 A skill's outside facts have a source (retired)
 
 A fact in a skill that comes from outside this repo MUST link the page that states it, or say who saw or measured it.
 
-- **Applies to:** a vendor's behaviour, a limit, a standard and any advice, in every file of a skill.
-- **Reason:** a reader can check it, and a later reader can see that it changed.
-- **Review:** each such fact against its page, worded no stronger than the page.
+Only a person can judge it, so it is now part of the Guidance below.
 
-```json
-{
-  "good": { "note": "A description has at most 1,024 characters, with a link to the specification." },
-  "broken": { "note": "Short descriptions work best." }
-}
-```
+## Guidance
+
+No program can decide these, so they are advice and no rules.
+
+- **A write that is not to live data.** A subcommand the user typed is the yes for the writes its skill lists under it, and for no others; to ask again for those only slows them down. A post in the project tool that the team shares with its clients always takes a draft and then a yes.
+- **An outside fact has a source.** A vendor's behaviour, a limit, a standard or any advice links the page that states it, worded no stronger than the page, or says who saw or measured it. A reader can then check it, and a later reader can see that it changed.
 
 ## What this spec does not cover
 

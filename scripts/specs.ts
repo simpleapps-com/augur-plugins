@@ -24,6 +24,7 @@ import {
 import {
   isProved,
   readSpec,
+  type Rule,
   SPD1_PATH,
   spd1,
   type Spec,
@@ -39,10 +40,10 @@ import {
   Rules,
   UserError,
 } from "../plugins/augur-build/skills/spec-proven-design/scripts/spec-rules.ts";
-import { type Cases, filesUnder, proseLines, wikiOf } from "./facts.ts";
+import { bannedPath, type Cases, filesUnder, proseLines, wikiOf } from "./facts.ts";
 import { instructionFacts } from "./instruction-facts.ts";
 import { marketplaceFacts } from "./marketplace-facts.ts";
-import { pageFacts } from "./page-facts.ts";
+import { pageFacts, RULE_WORDS } from "./page-facts.ts";
 import { pluginFacts } from "./plugin-facts.ts";
 import { skillFacts } from "./skill-facts.ts";
 
@@ -50,7 +51,9 @@ const USAGE = `usage:
   node scripts/specs.ts check [--since <git revision>] [--verbose]
   node scripts/specs.ts generate [--check]`;
 
-const NO_WIKI = "no wiki beside this repo: its pages were not checked (AP-1-8, AP-5, AP-6)";
+const NO_WIKI = "no wiki beside this repo: its pages were not checked (AP-1-7, AP-1-8, AP-5, AP-6)";
+const NO_LIST =
+  "no list of banned strings beside this repo: nothing was checked for them (AP-5-4, AP-6-13)";
 
 /** The facts of each spec but AP-1, whose facts are the specs themselves (`ap1Cases`). */
 const GATHER: Record<string, (root: string) => Cases> = {
@@ -126,11 +129,11 @@ function generatedCases(root: string, spec: Spec): Cases[string] {
   ];
 }
 
-/** AP-1-8: the rule ids each page and script cites, beside the rules in use. */
-function citedCases(root: string, specs: Spec[]): Cases[string] {
-  const inUse = [readSpec(SPD1_PATH), ...specs]
-    .filter(inForce)
-    .flatMap((spec) => spec.rules.filter((rule) => !rule.retired).map((rule) => rule.id));
+const inUseOf = (specs: Spec[]): Rule[] =>
+  specs.filter(inForce).flatMap((spec) => spec.rules.filter((rule) => !rule.retired));
+
+/** Every page and script that can cite a rule, with its text outside code blocks. */
+function readersOf(root: string): { where: string; text: string }[] {
   const under = (folder: string, wanted: RegExp): string[] =>
     existsSync(folder)
       ? filesUnder(folder)
@@ -144,12 +147,44 @@ function citedCases(root: string, specs: Spec[]): Cases[string] {
     ...under(join(root, "specs"), /\.md$/),
     ...under(wikiOf(root), /\.md$/),
   ];
-  return files.flatMap((file) => {
+  return files.map((file) => {
     const text = textAt(file) ?? "";
-    const read = file.endsWith(".md") ? proseLines(text).join("\n") : text;
-    const cited = [...new Set(read.match(/\b(?:SPD|AP)-\d+-\d+\b/g))];
-    return cited.length > 0 ? [{ where: relative(root, file), facts: { cited, inUse } }] : [];
+    return {
+      where: relative(root, file),
+      text: file.endsWith(".md") ? proseLines(text).join("\n") : text,
+    };
   });
+}
+
+/** AP-1-8: the rule ids each page and script cites, beside the rules in use. */
+function citedCases(root: string, specs: Spec[]): Cases[string] {
+  const inUse = inUseOf([readSpec(SPD1_PATH), ...specs]).map((rule) => rule.id);
+  return readersOf(root).flatMap(({ where, text }) => {
+    // A rule's own heading cites nothing: a retired rule keeps its number there
+    const read = text.replaceAll(/^### (?:SPD|AP)-\d+-\d+ /gm, "");
+    const cited = [...new Set(read.match(/\b(?:SPD|AP)-\d+-\d+\b/g))];
+    return cited.length > 0 ? [{ where, facts: { cited, inUse } }] : [];
+  });
+}
+
+const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ").trim();
+
+/** AP-1-7: each page's sentences that have a rule word, beside the rules in use. */
+function copiedCases(root: string, specs: Spec[]): Cases[string] {
+  const rules = inUseOf(specs).map((rule) => oneLine(rule.text));
+  return readersOf(root)
+    .filter(({ where }) => !where.startsWith("specs/"))
+    .flatMap(({ where, text }) => {
+      const said = text
+        // The marks of a comment, a list, a quote or a table are no part of a sentence
+        .replaceAll(/^\s*(?:\/\/|\/?\*+|[->]|\d+\.)\s+/gm, (mark) =>
+          /[->\d]/.test(mark) ? "\n\n" : "",
+        )
+        .split(/\n\s*\n|(?<=[.!?])\s+|\|/)
+        .map(oneLine)
+        .filter((sentence) => sentence.search(RULE_WORDS) >= 0);
+      return said.length > 0 ? [{ where, facts: { said, rules } }] : [];
+    });
 }
 
 /** AP-1's facts: the AP specs themselves. `others` has the facts gathered for each other spec. */
@@ -163,6 +198,7 @@ function ap1Cases({ root, specs, spdReport }: Run, others: Map<string, Cases>): 
     "AP-1-3": [],
     "AP-1-4": [],
     "AP-1-5": specs.flatMap((spec) => generatedCases(root, spec)),
+    "AP-1-7": copiedCases(root, specs),
     "AP-1-8": citedCases(root, specs),
   };
   const given = [cases, ...others.values()].flatMap((facts) => Object.keys(facts));
@@ -217,6 +253,7 @@ function check(root: string, args: string[]): Result {
     judge(root, ap1, ap1Cases({ root, specs, spdReport: spd.output }, given), verbose),
     ...others.map(({ spec, cases }) => judge(root, spec, cases, verbose)),
     ...(existsSync(wikiOf(root)) ? [] : [{ code: 0, output: NO_WIKI }]),
+    ...(existsSync(bannedPath(root)) ? [] : [{ code: 0, output: NO_LIST }]),
   ]);
 }
 

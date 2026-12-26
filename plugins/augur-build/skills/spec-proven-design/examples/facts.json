@@ -2,15 +2,31 @@
   "CMD-1-1": [
     {
       "where": "commands/ship.md",
-      "facts": { "command": "Runs a git action.", "skill": "Ships the project's code." }
+      "facts": {
+        "command": "Runs a git action.",
+        "skill": "Ships the project's code. Use when asked to release."
+      }
     },
     {
       "where": "commands/docs.md",
-      "facts": { "command": "Answers from the docs.", "skill": "Answers from the docs." }
+      "facts": {
+        "command": "Answers from the docs. Use when asked how a thing works.",
+        "skill": "Answers from the docs. Use when asked how a thing works."
+      }
     }
   ],
   "CMD-1-2": [
     { "where": "commands/ship.md", "facts": { "hint": "[status]" } },
     { "where": "commands/docs.md", "facts": { "hint": "[find | help]" } }
+  ],
+  "CMD-1-3": [
+    {
+      "where": "skills/ship/SKILL.md",
+      "facts": { "skill": "Ships the project's code. Use when asked to release." }
+    },
+    {
+      "where": "skills/docs/SKILL.md",
+      "facts": { "skill": "Answers from the docs. Use when asked how a thing works." }
+    }
   ]
 }

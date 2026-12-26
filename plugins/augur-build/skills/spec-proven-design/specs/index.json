@@ -1,0 +1,14 @@
+{
+  "specs": [
+    {
+      "id": "SPD-1",
+      "title": "What a spec is",
+      "file": "SPD-1.md",
+      "status": "approved",
+      "version": "2026.12.5",
+      "dependsOn": [],
+      "neededBy": []
+    }
+  ],
+  "below": []
+}

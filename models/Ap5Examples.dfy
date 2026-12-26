@@ -64,6 +64,18 @@ module AP5Examples {
     ensures !M.R3(words := 1, recorded := 0)
   {}
 
+  lemma R4Good1()
+    ensures M.R4(lines := [])
+  {}
+
+  lemma R4Broken1()
+    ensures !M.R4(lines := [12])
+  {}
+
+  lemma R4Broken2()
+    ensures !M.R4(lines := [1, 2])
+  {}
+
   lemma R5Good1()
     ensures M.R5(words := 15000, budget := 20000)
   {}
@@ -166,5 +178,21 @@ module AP5Examples {
 
   lemma R9Broken4()
     ensures !M.R9(settings := ["Deployment repo-release", "Deployment repo-deploy"])
+  {}
+
+  lemma R12Good1()
+    ensures M.R12(lines := 3)
+  {}
+
+  lemma R12Good2()
+    ensures M.R12(lines := 0)
+  {}
+
+  lemma R12Broken1()
+    ensures !M.R12(lines := 4)
+  {}
+
+  lemma R12Broken2()
+    ensures !M.R12(lines := 40)
   {}
 }

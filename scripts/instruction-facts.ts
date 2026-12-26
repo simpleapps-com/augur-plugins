@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { type Cases, filesUnder, namesIn, one, wikiOf } from "./facts.ts";
+import { bannedCases, type Cases, filesUnder, namesIn, one, wikiOf } from "./facts.ts";
 import { ADDRESS, anchorsOf, type Page, pageAt, RULE_WORDS } from "./page-facts.ts";
 import { frontmatterEnd, frontmatterFields, sharedBlocks } from "./rules.ts";
 
@@ -79,6 +79,30 @@ function coreCases(root: string): Cases[string] {
     });
 }
 
+/** Each line of a page that has words of a kind, beside those words. */
+const linesWith = (
+  where: string,
+  text: string,
+  wordsOf: (line: string) => string[],
+): Cases[string] =>
+  text
+    .split("\n")
+    .map((line) => ({ where: `${where}: "${line.slice(0, 60)}"`, facts: { words: wordsOf(line) } }))
+    .filter(({ facts }) => facts.words.length > 0);
+
+/** The words with a digit or a slash, without the marks around them, or the `v` of a version. */
+const dataWords = (line: string): string[] =>
+  line
+    .split(/[\s`"'()<>[\],;:]+/)
+    .map((word) => word.replace(/^v(?=\d)|[.!?*]+$/g, ""))
+    .filter((word) => /[\d/]/.test(word));
+
+/** A line's words, and each two that stand together, in small letters. */
+function phrasesOf(line: string): string[] {
+  const words = line.toLowerCase().match(/[a-z]+/g) ?? [];
+  return [...words, ...words.slice(1).map((word, i) => `${words[i]} ${word}`)];
+}
+
 export function instructionFacts(root: string): Cases {
   const wiki = wikiOf(root);
   const hasWiki = existsSync(wiki);
@@ -136,6 +160,16 @@ export function instructionFacts(root: string): Cases {
       agents: ["AGENTS.md", ".claude/AGENTS.md"].some((file) => existsSync(join(root, file))),
       imported: main.some(({ page }) => /(?:^|\s)@\S*AGENTS\.md\b/m.test(page.said)),
     }),
+    "AP-6-12": [...main, ...rules].flatMap(({ where, page }) =>
+      linesWith(where, page.prose, dataWords),
+    ),
+    "AP-6-13": bannedCases(
+      root,
+      [...main, ...rules].map(({ where }) => ({ where, path: join(root, where) })),
+    ),
+    "AP-6-17": [...main, ...rules].flatMap(({ where, page }) =>
+      linesWith(where, page.said, phrasesOf),
+    ),
     "AP-6-14": textAt(join(root, LESSONS))
       .split("\n")
       .map((text, i) => ({ text, where: `${LESSONS}:${i + 1}` }))
