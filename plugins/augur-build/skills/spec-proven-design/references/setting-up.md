@@ -4,8 +4,8 @@
 
 ## Before the first spec
 
-1. **A prefix.** Capital letters and digits, a letter first: `ABC`. It stays with your rules for good, so the owner chooses it. SPD is this method's own.
-2. **Folders.** Any will do; `specs/` for the specs and `models/` for the Dafny files is the usual choice. Specs that depend on each other share one folder.
+1. **A prefix.** Capital letters and digits, a letter first: `ABC`. It stays with your rules for good, so the owner chooses it. SPD is this method's own. A set of specs within it adds a part, `ABC-WEB`: [many-specs.md](many-specs.md).
+2. **Folders.** Any will do; `specs/` for the specs and `models/` for the Dafny files is the usual choice. Specs can also sit beside the code they are about, each folder with its own index: a spec is found by its id anywhere in the git repo.
 3. **Node 22.18 or later**, to check. **[Dafny](https://dafny.org/latest/Installation) 4**, to generate and prove. In a language Dafny's JavaScript does not reach, call the verifier from the build.
 4. **[augur-formal](https://www.npmjs.com/package/@simpleapps-com/augur-formal)**, when a rule needs what it already proves, or for its proof gate, which pins the prover's versions and reuses results. Its setup is in the `lemma-driven-design` skill. A first spec can do without it.
 
@@ -19,7 +19,7 @@
    node $SKILL/scripts/spec-proven.ts check specs/ABC-1.md
    ```
 
-   Run `index` again after each change to a spec's title, status, version or dependencies. A `README.md` that is already there is kept: `index` says which two lines to add to it.
+   Run `index` again after each change to a spec's title, status, version or dependencies. The index is `index.json`. For YAML, add `--format yaml` the first time: later runs keep to the file that is there. A formatter may lay out the JSON again, but tell it to leave `index.yaml` alone.
 
    `not checked: SPD-1-8, SPD-1-14, SPD-1-20, SPD-1-32` is normal here. They compare the spec with an earlier copy, once there is one in git: add `--since origin/main`.
 3. Write `models/Abc1.dfy`, one predicate for each rule with a Proof line, and generate:
@@ -41,7 +41,7 @@
    { "ABC-1-1": [{ "where": "orders/17", "facts": { "cents": 0 } }] }
    ```
 
-   `where` is shown when a rule fails. An empty list says there was nothing to check; leaving the rule out reports it as not checked.
+   `where` is shown when a rule fails. A rule about several things also names the `subject`: [many-specs.md](many-specs.md#rules-judged-by-subject). An empty list says there was nothing to check; leaving the rule out reports it as not checked.
 6. Judge them:
 
    ```

@@ -24,6 +24,7 @@ include "../node_modules/@simpleapps-com/augur-formal/foundation/UtilsTextFacts.
 // standards
 include "../node_modules/@simpleapps-com/augur-formal/standards/Bcp14.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/standards/Frontmatter.dfy"
+include "../node_modules/@simpleapps-com/augur-formal/standards/SemVer.dfy"
 include "../node_modules/@simpleapps-com/augur-formal/standards/Timestamps.dfy"
 
 // utils

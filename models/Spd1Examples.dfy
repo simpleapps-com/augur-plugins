@@ -20,8 +20,20 @@ module SPD1Examples {
     ensures M.R2(id := "SPD-1", fileName := "SPD-1.md")
   { M.R2Steps(); }
 
+  lemma R2Good2()
+    ensures M.R2(id := "ABC-WEB-1", fileName := "ABC-WEB-1.md")
+  { M.R2Steps(); }
+
+  lemma R2Good3()
+    ensures M.R2(id := "ABC-WEB-UI-1", fileName := "ABC-WEB-UI-1.md")
+  { M.R2Steps(); }
+
   lemma R2Broken1()
     ensures !M.R2(id := "SPD-1", fileName := "first.md")
+  { M.R2Steps(); }
+
+  lemma R2Broken2()
+    ensures !M.R2(id := "ABC-1-2", fileName := "ABC-1-2.md")
   { M.R2Steps(); }
 
   lemma R3Good1()
@@ -313,15 +325,23 @@ module SPD1Examples {
   { M.R25Steps(); }
 
   lemma R27Good1()
-    ensures M.R27(proof := "", planned := "", review := "Read the wording.")
+    ensures M.R27(status := "approved", proof := "Every total.", planned := "")
   { M.R27Steps(); }
 
   lemma R27Good2()
-    ensures M.R27(proof := "Every total.", planned := "", review := "Nothing.")
+    ensures M.R27(status := "draft", proof := "", planned := "Every total.")
+  { M.R27Steps(); }
+
+  lemma R27Good3()
+    ensures M.R27(status := "retired", proof := "", planned := "")
   { M.R27Steps(); }
 
   lemma R27Broken1()
-    ensures !M.R27(proof := "", planned := "", review := "")
+    ensures !M.R27(status := "approved", proof := "", planned := "Every total.")
+  { M.R27Steps(); }
+
+  lemma R27Broken2()
+    ensures !M.R27(status := "draft", proof := "", planned := "")
   { M.R27Steps(); }
 
   lemma R28Good1()
@@ -339,6 +359,22 @@ module SPD1Examples {
   lemma R28Broken2()
     ensures !M.R28(proof := "", planned := "Every total.", review := "")
   { M.R28Steps(); }
+
+  lemma R29Good1()
+    ensures M.R29(cited := ["ABC-2"], dependsOn := ["ABC-2", "ABC-3"])
+  { M.R29Steps(); }
+
+  lemma R29Good2()
+    ensures M.R29(cited := [], dependsOn := [])
+  { M.R29Steps(); }
+
+  lemma R29Broken1()
+    ensures !M.R29(cited := ["ABC-2", "ABC-4"], dependsOn := ["ABC-2", "ABC-3"])
+  { M.R29Steps(); }
+
+  lemma R29Broken2()
+    ensures !M.R29(cited := ["ABC-2"], dependsOn := [])
+  { M.R29Steps(); }
 
   lemma R30Good1()
     ensures M.R30(ids := ["ABC-1", "ABC-2", "ABC-3"], dependsOn := [["ABC-2", "ABC-3"], ["ABC-3"], []])
@@ -405,15 +441,15 @@ module SPD1Examples {
   {}
 
   lemma R33Good1()
-    ensures M.R33(index := ["| ABC-1 | draft |"], current := ["| ABC-1 | draft |"])
+    ensures M.R33(index := ["ABC-1 draft"], current := ["ABC-1 draft"])
   { M.R33Steps(); }
 
   lemma R33Broken1()
-    ensures !M.R33(index := ["| ABC-1 | draft |"], current := ["| ABC-1 | approved |"])
+    ensures !M.R33(index := ["ABC-1 draft"], current := ["ABC-1 approved"])
   { M.R33Steps(); }
 
   lemma R33Broken2()
-    ensures !M.R33(index := [], current := ["| ABC-1 | draft |"])
+    ensures !M.R33(index := [], current := ["ABC-1 draft"])
   { M.R33Steps(); }
 
   lemma R34Good1()
@@ -467,4 +503,32 @@ module SPD1Examples {
   lemma R35Broken2()
     ensures !M.R35(file := "ABC-1.md", sameId := ["../drafts/ABC-1.md"])
   { M.R35Steps(); }
+
+  lemma R36Good1()
+    ensures M.R36(named := ["Orders.AHeldOrderIsNeverLate"], lemmas := ["Orders.AHeldOrderIsNeverLate", "Orders.APaidOrderShips"])
+  { M.R36Steps(); }
+
+  lemma R36Broken1()
+    ensures !M.R36(named := ["Orders.AHeldOrderIsNeverLate"], lemmas := ["Orders.APaidOrderShips"])
+  { M.R36Steps(); }
+
+  lemma R36Broken2()
+    ensures !M.R36(named := [], lemmas := ["Orders.APaidOrderShips"])
+  { M.R36Steps(); }
+
+  lemma R37Good1()
+    ensures M.R37(subjects := ["shop", "help", "lint"], judged := ["shop", "help"], leftOut := ["lint"])
+  { M.R37Steps(); }
+
+  lemma R37Broken1()
+    ensures !M.R37(subjects := ["shop", "help"], judged := ["shop"], leftOut := [])
+  { M.R37Steps(); }
+
+  lemma R37Broken2()
+    ensures !M.R37(subjects := ["shop"], judged := ["shop"], leftOut := ["shop"])
+  { M.R37Steps(); }
+
+  lemma R37Broken3()
+    ensures !M.R37(subjects := [], judged := ["shop"], leftOut := [])
+  { M.R37Steps(); }
 }

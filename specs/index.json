@@ -1,0 +1,69 @@
+{
+  "specs": [
+    {
+      "id": "AP-1",
+      "title": "What an AP spec is",
+      "file": "AP-1.md",
+      "status": "approved",
+      "version": "2026.12.5",
+      "dependsOn": [
+        "SPD-1"
+      ],
+      "neededBy": []
+    },
+    {
+      "id": "AP-2",
+      "title": "The marketplace",
+      "file": "AP-2.md",
+      "status": "approved",
+      "version": "2026.12.2",
+      "dependsOn": [],
+      "neededBy": [
+        "AP-3"
+      ]
+    },
+    {
+      "id": "AP-3",
+      "title": "A plugin",
+      "file": "AP-3.md",
+      "status": "approved",
+      "version": "2026.12.3",
+      "dependsOn": [
+        "AP-2"
+      ],
+      "neededBy": [
+        "AP-4"
+      ]
+    },
+    {
+      "id": "AP-4",
+      "title": "A skill and its command",
+      "file": "AP-4.md",
+      "status": "approved",
+      "version": "2026.12.5",
+      "dependsOn": [
+        "AP-3"
+      ],
+      "neededBy": []
+    },
+    {
+      "id": "AP-5",
+      "title": "The wiki and the README",
+      "file": "AP-5.md",
+      "status": "approved",
+      "version": "2026.12.3",
+      "dependsOn": [],
+      "neededBy": []
+    },
+    {
+      "id": "AP-6",
+      "title": "The agent's instructions",
+      "file": "AP-6.md",
+      "status": "approved",
+      "version": "2026.12.3",
+      "dependsOn": [],
+      "neededBy": []
+    }
+  ],
+  "below": []
+}

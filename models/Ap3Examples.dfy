@@ -152,6 +152,26 @@ module AP3Examples {
     ensures !M.R11(tags := ["claude-code-only"], files := [".mcp.json"])
   {}
 
+  lemma R12Good1()
+    ensures M.R12(tags := ["erp"], files := ["README.md", "hooks", "skills"])
+  { M.R12Steps(); }
+
+  lemma R12Good2()
+    ensures M.R12(tags := [], files := [".mcp.json"])
+  { M.R12Steps(); }
+
+  lemma R12Good3()
+    ensures M.R12(tags := ["claude-code-only"], files := ["hooks"])
+  { M.R12Steps(); }
+
+  lemma R12Broken1()
+    ensures !M.R12(tags := ["erp"], files := ["README.md", "hooks"])
+  { M.R12Steps(); }
+
+  lemma R12Broken2()
+    ensures !M.R12(tags := [], files := [])
+  { M.R12Steps(); }
+
   lemma R13Good1()
     ensures M.R13(fields := ["name", "version"])
   {}

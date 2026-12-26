@@ -26,6 +26,10 @@ Keywords MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119
 
 ## Steps
 
+<!-- shared:live-data -->
+**Before any change to live data** (a site's data, a client's records, an account), MUST show the exact change, with what it is made to and the values before and after, or the exact text of a post and where it goes. Then MUST wait for a clear yes to it. The request for the change is not that yes. One yes covers what was shown and nothing else: a changed draft needs a new one.
+<!-- /shared:live-data -->
+
 1. **Pick the site and the scope.** The person names the site and what to check: technical issues, lost rankings, broken internal links, missing schema, or slow pages (Core Web Vitals). Ask when either is missing.
 2. **Gather.** Say how many reports or measurements the scope will run.
    - Semrush scopes: run the reports with small row limits (`display_limit` 10 to 30) and state the units each one spent (the `semrush` skill). `site_audit` needs a Semrush project for the domain; without one, say so and offer the reports that work on any domain.

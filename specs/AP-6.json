@@ -1,19 +1,61 @@
 {
   "examples": {
-    "AP-6-1": { "good": [{ "lines": 1 }], "broken": [{ "lines": 500 }] },
+    "AP-6-1": {
+      "good": [
+        {
+          "lines": 1
+        }
+      ],
+      "broken": [
+        {
+          "lines": 500
+        }
+      ]
+    },
     "AP-6-2": {
-      "good": [{ "linked": ["_Sidebar", "Mods", "Home"] }],
-      "broken": [{ "linked": [] }, { "linked": ["_Sidebar"] }]
+      "good": [
+        {
+          "linked": ["_Sidebar", "Mods", "Home"]
+        }
+      ],
+      "broken": [
+        {
+          "linked": []
+        },
+        {
+          "linked": ["_Sidebar"]
+        }
+      ]
     },
     "AP-6-3": {
-      "good": [{ "linked": [], "there": [] }],
-      "broken": [{ "linked": ["wiki/A.md", "wiki/B.md"], "there": ["wiki/A.md"] }]
+      "good": [
+        {
+          "linked": [],
+          "there": []
+        }
+      ],
+      "broken": [
+        {
+          "linked": ["wiki/A.md", "wiki/B.md"],
+          "there": ["wiki/A.md"]
+        }
+      ]
     },
-    "AP-6-4": { "good": [], "broken": [{ "copy": "", "core": "a1" }] },
+    "AP-6-4": {
+      "good": [],
+      "broken": [
+        {
+          "copy": "",
+          "core": "a1"
+        }
+      ]
+    },
     "AP-6-5": {
       "good": [],
       "broken": [
-        { "rules": [] },
+        {
+          "rules": []
+        },
         {
           "rules": [
             "bash-simplicity",
@@ -36,34 +78,133 @@
         }
       ]
     },
-    "AP-6-6": { "good": [{ "fields": [] }], "broken": [{ "fields": ["paths", "globs"] }] },
-    "AP-6-7": {
-      "good": [{ "patterns": [] }],
-      "broken": [{ "patterns": ["**/models/**", "scripts/*.ts"] }, { "patterns": ["*"] }]
+    "AP-6-6": {
+      "good": [
+        {
+          "fields": []
+        }
+      ],
+      "broken": [
+        {
+          "fields": ["paths", "globs"]
+        }
+      ]
     },
-    "AP-6-8": { "good": [{ "words": 0 }], "broken": [{ "words": 900 }] },
+    "AP-6-7": {
+      "good": [
+        {
+          "patterns": []
+        }
+      ],
+      "broken": [
+        {
+          "patterns": ["**/models/**", "scripts/*.ts"]
+        },
+        {
+          "patterns": ["*"]
+        }
+      ]
+    },
+    "AP-6-8": {
+      "good": [
+        {
+          "words": 0
+        }
+      ],
+      "broken": [
+        {
+          "words": 900
+        }
+      ]
+    },
     "AP-6-9": {
       "good": [
-        { "agents": true, "imported": true },
-        { "agents": false, "imported": true }
+        {
+          "agents": true,
+          "imported": true
+        },
+        {
+          "agents": false,
+          "imported": true
+        }
       ],
       "broken": []
     },
-    "AP-6-14": {
-      "good": [{ "rules": 2, "whys": 1, "dates": 2 }],
+    "AP-6-12": {
+      "good": [
+        {
+          "words": []
+        }
+      ],
       "broken": [
-        { "rules": 0, "whys": 1, "dates": 1 },
-        { "rules": 1, "whys": 2, "dates": 1 },
-        { "rules": 1, "whys": 1, "dates": 0 }
+        {
+          "words": ["2026.12.1"]
+        },
+        {
+          "words": ["/Users/me/repo"]
+        },
+        {
+          "words": ["/home/me/repo"]
+        }
+      ]
+    },
+    "AP-6-13": {
+      "good": [],
+      "broken": [
+        {
+          "lines": [1, 2]
+        }
+      ]
+    },
+    "AP-6-14": {
+      "good": [
+        {
+          "rules": 2,
+          "whys": 1,
+          "dates": 2
+        }
+      ],
+      "broken": [
+        {
+          "rules": 0,
+          "whys": 1,
+          "dates": 1
+        },
+        {
+          "rules": 1,
+          "whys": 2,
+          "dates": 1
+        },
+        {
+          "rules": 1,
+          "whys": 1,
+          "dates": 0
+        }
+      ]
+    },
+    "AP-6-17": {
+      "good": [
+        {
+          "words": []
+        }
+      ],
+      "broken": [
+        {
+          "words": ["prefer"]
+        },
+        {
+          "words": ["avoid"]
+        }
       ]
     }
   },
   "bugs": {},
   "excuses": {},
   "links": {
-    "https://code.claude.com/docs/en/best-practices.md": "2026-12-24",
-    "https://code.claude.com/docs/en/memory.md": "2026-12-24",
-    "https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/rules/SKILL.md": "2026-12-24",
-    "https://www.rfc-editor.org/rfc/rfc2119": "2026-12-24"
+    "https://code.claude.com/docs/en/best-practices.md": "2026-12-26",
+    "https://code.claude.com/docs/en/memory.md": "2026-12-26",
+    "https://github.com/simpleapps-com/augur-plugins/blob/main/plugins/augur-build/skills/rules/SKILL.md": "2026-12-26",
+    "https://semver.org/spec/v2.0.0.html": "2026-12-26",
+    "https://www.rfc-editor.org/rfc/rfc2119": "2026-12-26"
   }
 }

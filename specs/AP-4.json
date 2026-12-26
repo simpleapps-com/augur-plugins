@@ -208,16 +208,45 @@
           "placeholders": ["$ARGUMENTS"]
         }
       ]
+    },
+    "AP-4-19": {
+      "good": [
+        {
+          "changes": "no",
+          "blocks": ["help"]
+        }
+      ],
+      "broken": [
+        {
+          "changes": "unlisted",
+          "blocks": ["help"]
+        },
+        {
+          "changes": "",
+          "blocks": []
+        }
+      ]
+    },
+    "AP-4-20": {
+      "good": [],
+      "broken": [
+        {
+          "headings": []
+        },
+        {
+          "headings": ["Where it Runs"]
+        }
+      ]
     }
   },
   "bugs": {},
   "excuses": {},
   "links": {
-    "https://agentskills.io/specification": "2026-12-24",
-    "https://claude.com/docs/skills/how-to.md": "2026-12-24",
-    "https://code.claude.com/docs/en/skills.md": "2026-12-24",
-    "https://platform.claude.com/docs/en/about-claude/glossary": "2026-12-24",
-    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices": "2026-12-24",
-    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview": "2026-12-24"
+    "https://agentskills.io/specification": "2026-12-26",
+    "https://claude.com/docs/skills/how-to.md": "2026-12-26",
+    "https://code.claude.com/docs/en/skills.md": "2026-12-26",
+    "https://platform.claude.com/docs/en/about-claude/glossary": "2026-12-26",
+    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices": "2026-12-26",
+    "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview": "2026-12-26"
   }
 }

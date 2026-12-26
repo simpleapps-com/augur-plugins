@@ -10,6 +10,8 @@ The wiki is the project's single source of truth for how it works: process, deci
 
 Key words MUST, SHOULD, MAY per [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
+## Where it runs
+
 The actions read and write files and run git, so they need Claude Code (or a terminal). In chat, apply [the conventions](references/conventions.md) to text the user pastes, and say that nothing was read from or written to the wiki.
 
 ## Where things are

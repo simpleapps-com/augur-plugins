@@ -1,10 +1,10 @@
 ---
 id: AP-1
-version: 2026.12.4
-updated_at: 2026-12-25T03:50:40Z
+version: 2026.12.5
+updated_at: 2026-12-26T17:55:59Z
 status: approved
 approved_by: person
-depends_on: SPD-1@2026.12.4
+depends_on: SPD-1@2026.12.5
 ---
 
 # AP-1: What an AP spec is
@@ -105,33 +105,26 @@ A file generated from an AP spec or its model MUST be the one they generate now.
 
 The examples are shortened: a real SHA-256 has 64 digits.
 
-### AP-1-6 An outside fact is linked
+### AP-1-6 An outside fact is linked (retired)
 
 A rule that rests on a fact from outside this repo MUST link the page that states it.
 
-- **Applies to:** every rule in use of an AP spec. What Claude's surfaces accept, and any vendor's limit, are facts from outside.
-- **Reason:** such a fact changes without notice, and the link is where to look again.
-- **Review:** each number, limit and claim about another product: is its page linked in the rule or its notes, and does the page say so? A fact that was only seen in use says that, with the version it was seen in.
-
-```json
-{
-  "good": { "note": "The limit is Anthropic's: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview" },
-  "broken": { "note": "The limit is Anthropic's." }
-}
-```
+Only a person can judge it, so it is now part of the Guidance below.
 
 ### AP-1-7 A rule has one home
 
-A rule of an AP spec MUST NOT be stated again on another page of this repo or its wiki.
+A rule of an AP spec MUST NOT be repeated word for word on another page of this repo or its wiki.
 
-- **Applies to:** the wiki, `.claude/rules/`, `CLAUDE.md`, the root README, and comments in scripts. A plugin's own text is not one of these: it goes to people who do not have these specs.
+- **Applies to:** the wiki, `.claude/`, the root README, and comments in scripts. A plugin's own text is not one of these: it goes to people who do not have these specs.
 - **Reason:** two copies drift apart, and nobody can say which one is the rule.
-- **Review:** a page that needs the rule names it by its id. It may explain the rule and say how to follow it.
+- **Proof:** no sentence there with a key word of RFC 2119 is, letter for letter, a rule in use.
+- **Review:** a rule said again in other words. A page that needs the rule names it by its id. It may explain the rule and say how to follow it.
+- **Broken case:** `ACopiedRuleIsFound`
 
 ```json
 {
-  "good": { "page": "Versions: AP-1-1. To raise one, add 1 to the last number." },
-  "broken": { "page": "An AP spec's version MUST be a CalVer." }
+  "good": { "said": ["Every test MUST pass."], "rules": ["It MUST run."] },
+  "broken": { "said": ["Every test MUST pass.", "It MUST run."], "rules": ["It MUST run."] }
 }
 ```
 
@@ -153,6 +146,12 @@ A rule id that a page cites MUST be the id of a rule in use.
 ```
 
 The wiki is a repo of its own. Where it is not beside this one, as in CI, the checker says that its pages were not checked.
+
+## Guidance
+
+No program can decide these, so they are advice and no rules.
+
+- **An outside fact is linked.** A rule that rests on a fact from outside this repo, such as a vendor's limit, links the page that states it, in the rule or its notes. Such a fact changes without notice, and the link is where to look again. A fact that was only seen in use says that, with the version it was seen in.
 
 ## What this spec does not cover
 

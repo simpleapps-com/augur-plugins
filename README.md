@@ -69,7 +69,7 @@ pnpm install
 
 That installs the dev tools and the git hooks (lefthook). Before every commit and push, the hooks run `scripts/check-banned-strings.sh`: it reads a list of private strings from a file kept outside the repo, and blocks the commit or push on any match, or when the list is missing. Before every push they also run `pnpm quality` (format, lint, typecheck, unused-code check, tests, `scripts/validate.ts`, and the specs), which CI runs too.
 
-The rules for the marketplace, plugins and skills are numbered [specs](specs/README.md), each proved and checked. `pnpm specs:check` names every rule that a change breaks.
+The rules for the marketplace, plugins and skills are numbered [specs](specs/index.json), each proved and checked. `pnpm specs:check` names every rule that a change breaks.
 
 ## License
 

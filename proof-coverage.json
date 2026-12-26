@@ -1,9 +1,9 @@
 {
   "scripts": {
-    "units": 35.7,
-    "lines": 36.7,
+    "units": 33.1,
+    "lines": 34.2,
     "linked": 70,
-    "specced": 2.1,
+    "specced": 2,
     "renderDecisions": 0
   },
   "plugins/simpleapps-work-pane/scripts": {

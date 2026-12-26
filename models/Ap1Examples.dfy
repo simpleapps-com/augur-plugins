@@ -76,6 +76,18 @@ module AP1Examples {
     ensures !M.R5(recorded := "sha256 9f86d081", current := "sha256 60303ae2")
   {}
 
+  lemma R7Good1()
+    ensures M.R7(said := ["Every test MUST pass."], rules := ["It MUST run."])
+  { M.R7Steps(); }
+
+  lemma R7Good2()
+    ensures M.R7(said := [], rules := ["It MUST run."])
+  { M.R7Steps(); }
+
+  lemma R7Broken1()
+    ensures !M.R7(said := ["Every test MUST pass.", "It MUST run."], rules := ["It MUST run."])
+  { M.R7Steps(); }
+
   lemma R8Good1()
     ensures M.R8(cited := ["AP-2-4"], inUse := ["AP-2-4", "AP-2-5"])
   { M.R8Steps(); }

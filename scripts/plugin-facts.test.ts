@@ -23,7 +23,7 @@ import { pluginFacts } from "./plugin-facts.ts";
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const AP3 = readSpec(join(REPO, "specs/AP-3.md"));
 const RULES = new Rules(join(REPO, "specs/ap3.cjs"));
-const MEETS_ALL = `AP-3 ${AP3.version}: ok\n  for a person to review: AP-3-12`;
+const MEETS_ALL = `AP-3 ${AP3.version}: ok`;
 
 const MANIFEST = ".claude-plugin/plugin.json";
 /** One plugin of each kind: a connector, hooks, a mod and a language server. */
@@ -282,4 +282,13 @@ test("a language server: a program, its file types, and no license key", () => {
 
 test("no plugin folder is an error, never a pass", () => {
   assert.throws(() => pluginFacts(join(tmp, "none")), /no plugin folder/);
+});
+
+test("AP-3-12: a plugin for every surface has a part that chat loads", () => {
+  // Without its connector, the copy of augur-api has nothing left for chat
+  fails("AP-3-12", (copy) => copy.remove("augur-api", ".mcp.json"));
+  passes((copy) => {
+    copy.remove("augur-api", ".mcp.json");
+    copy.write("augur-api", "skills/a/SKILL.md", "");
+  });
 });

@@ -156,6 +156,42 @@ module AP6Examples {
     ensures !M.R9(agents := true, imported := false)
   {}
 
+  lemma R12Good1()
+    ensures M.R12(words := ["2026-12-24", "plugins/repo", "2119"])
+  { M.R12Steps(); }
+
+  lemma R12Good2()
+    ensures M.R12(words := [])
+  { M.R12Steps(); }
+
+  lemma R12Broken1()
+    ensures !M.R12(words := ["plugins/repo", "1.4.0"])
+  { M.R12Steps(); }
+
+  lemma R12Broken2()
+    ensures !M.R12(words := ["2026.12.1"])
+  { M.R12Steps(); }
+
+  lemma R12Broken3()
+    ensures !M.R12(words := ["/Users/me/repo"])
+  { M.R12Steps(); }
+
+  lemma R12Broken4()
+    ensures !M.R12(words := ["/home/me/repo"])
+  { M.R12Steps(); }
+
+  lemma R13Good1()
+    ensures M.R13(lines := [])
+  {}
+
+  lemma R13Broken1()
+    ensures !M.R13(lines := [7])
+  {}
+
+  lemma R13Broken2()
+    ensures !M.R13(lines := [1, 2])
+  {}
+
   lemma R14Good1()
     ensures M.R14(rules := 1, whys := 1, dates := 1)
   {}
@@ -179,4 +215,24 @@ module AP6Examples {
   lemma R14Broken4()
     ensures !M.R14(rules := 1, whys := 1, dates := 0)
   {}
+
+  lemma R17Good1()
+    ensures M.R17(words := ["must", "verify"])
+  { M.R17Steps(); }
+
+  lemma R17Good2()
+    ensures M.R17(words := [])
+  { M.R17Steps(); }
+
+  lemma R17Broken1()
+    ensures !M.R17(words := ["try", "to", "verify", "try to", "to verify"])
+  { M.R17Steps(); }
+
+  lemma R17Broken2()
+    ensures !M.R17(words := ["prefer"])
+  { M.R17Steps(); }
+
+  lemma R17Broken3()
+    ensures !M.R17(words := ["avoid"])
+  { M.R17Steps(); }
 }

@@ -291,4 +291,40 @@ module AP4Examples {
   lemma R18Broken3()
     ensures !M.R18(command := "launcher", named := [], placeholders := ["$ARGUMENTS"])
   { M.R18Steps(); }
+
+  lemma R19Good1()
+    ensures M.R19(changes := "yes", blocks := ["help", "live-data"])
+  { M.R19Steps(); }
+
+  lemma R19Good2()
+    ensures M.R19(changes := "no", blocks := ["help"])
+  { M.R19Steps(); }
+
+  lemma R19Broken1()
+    ensures !M.R19(changes := "yes", blocks := ["help"])
+  { M.R19Steps(); }
+
+  lemma R19Broken2()
+    ensures !M.R19(changes := "unlisted", blocks := ["help"])
+  { M.R19Steps(); }
+
+  lemma R19Broken3()
+    ensures !M.R19(changes := "", blocks := [])
+  { M.R19Steps(); }
+
+  lemma R20Good1()
+    ensures M.R20(headings := ["Where it runs", "Steps"])
+  { M.R20Steps(); }
+
+  lemma R20Broken1()
+    ensures !M.R20(headings := ["Steps", "Help"])
+  { M.R20Steps(); }
+
+  lemma R20Broken2()
+    ensures !M.R20(headings := [])
+  { M.R20Steps(); }
+
+  lemma R20Broken3()
+    ensures !M.R20(headings := ["Where it Runs"])
+  { M.R20Steps(); }
 }

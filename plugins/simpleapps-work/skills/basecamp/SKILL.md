@@ -47,6 +47,10 @@ The connector missing, or failing to sign in: say so, and ask the user to reconn
 
 ## Writing
 
+<!-- shared:live-data -->
+**Before any change to live data** (a site's data, a client's records, an account), MUST show the exact change, with what it is made to and the values before and after, or the exact text of a post and where it goes. Then MUST wait for a clear yes to it. The request for the change is not that yes. One yes covers what was shown and nothing else: a changed draft needs a new one.
+<!-- /shared:live-data -->
+
 - **Comments that hand work to GitHub** (the team's practice) are read by the client and by staff, and carry only:
   1. the link, as `Tracked in GitHub: <url>`;
   2. at most one or two lines of facts, when the comment answers a direct question, each stated at the strength it was checked;

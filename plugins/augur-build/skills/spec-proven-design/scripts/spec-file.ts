@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { repoFilesNamed } from "./spec-git.ts";
 import { isRecord, Rules, UserError } from "./spec-rules.ts";
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,12 +30,16 @@ const PARTS = {
   "Applies to": "appliesTo",
   Reason: "reason",
   Proof: "proof",
+  "Proof, by lemma": "byLemma",
   "Proof, not built yet": "planned",
   Review: "review",
   "Broken case": "brokenCase",
 } as const;
 type PartName = (typeof PARTS)[keyof typeof PARTS];
 type Parts = Record<PartName, string>;
+
+/** Why a rule is excused: one text for all of it, or one for each subject excused. */
+export type Excuse = string | Record<string, string>;
 
 /** Where the system, or the spec, was found wrong, and how that was settled. */
 interface Bug {
@@ -65,7 +70,7 @@ export interface Spec {
   sections: string[];
   listed: string[];
   bugs: Bug[];
-  excuses: Record<string, string>;
+  excuses: Record<string, Excuse>;
   /** The outside pages its text links, and the day the JSON file says each page was read. */
   links: string[];
   readOn: Record<string, string>;
@@ -95,7 +100,15 @@ function newRule(id: string, heading: Data): Rule {
     text: "",
     good: [],
     broken: [],
-    parts: { appliesTo: "", reason: "", proof: "", planned: "", review: "", brokenCase: "" },
+    parts: {
+      appliesTo: "",
+      reason: "",
+      proof: "",
+      byLemma: "",
+      planned: "",
+      review: "",
+      brokenCase: "",
+    },
   };
 }
 
@@ -198,6 +211,17 @@ const textsOf = (section: Record<string, unknown>): Record<string, string> =>
     Object.entries(section).map(([key, value]) => [key, typeof value === "string" ? value : ""]),
   );
 
+/** The excuses by rule: a text, or a list of texts by subject. An empty list excuses nothing. */
+const excusesOf = (section: Record<string, unknown>): Record<string, Excuse> =>
+  Object.fromEntries(
+    Object.entries(section).map(([id, value]) => [
+      id,
+      isRecord(value) && Object.keys(value).length > 0
+        ? textsOf(value)
+        : String(textsOf({ value }).value),
+    ]),
+  );
+
 /** Reads the JSON file into the spec: more examples, its bugs, its excuses, and the pages read. */
 function readSections(spec: Spec): void {
   const file = parseJson(spec.json, `${spec.fileName}'s JSON file`, spec.problems);
@@ -215,7 +239,7 @@ function readSections(spec: Spec): void {
     spec.listed.push(...Object.keys(value));
     if (section === "examples") addExamples(spec, value);
     if (section === "bugs") addBugs(spec, value);
-    if (section === "excuses") spec.excuses = textsOf(value);
+    if (section === "excuses") spec.excuses = excusesOf(value);
   }
 }
 
@@ -305,11 +329,18 @@ export function readSpec(path: string): Spec {
   );
 }
 
-/** A spec by its id, in the folder of the spec that names it; SPD-1 is also in this skill. */
+/**
+ * A spec by its id: in the folder of the spec that names it, or else anywhere in its git repo.
+ * SPD-1 is this skill's own. A second file with the id is found by SPD-1-35.
+ */
 export function findSpec(folder: string, id: string): Spec | undefined {
   const beside = join(folder, `${id}.md`);
   if (existsSync(beside)) return readSpec(beside);
-  return id === "SPD-1" ? readSpec(SPD1_PATH) : undefined;
+  if (id === "SPD-1") return readSpec(SPD1_PATH);
+  if (!spd1.call("IsSpecId", id)) return undefined;
+  return repoFilesNamed(folder, `${id}.md`)
+    .map((file) => readSpec(join(folder, file)))
+    .find((spec) => spec.id === id);
 }
 
 /** A rule's level, as the model reads its text; "" when it has no key word. */
@@ -317,3 +348,7 @@ export const levelOf = (rule: Rule): string => String(spd1.call("LevelIn", rule.
 
 /** Whether the rule has a proof: a predicate in the model, and so an answer in the generated rules. */
 export const isProved = (rule: Rule): boolean => rule.parts.proof !== "";
+
+/** The lemmas a rule's "Proof, by lemma" line names, each as `<module>.<lemma>`. */
+export const lemmasNamed = (rule: Rule): string[] =>
+  [...rule.parts.byLemma.matchAll(/`([\w.]+\.[\w'?]+)`/g)].map((match) => String(match[1]));

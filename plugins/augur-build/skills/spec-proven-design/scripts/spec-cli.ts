@@ -17,7 +17,7 @@ export interface Result {
 
 const USAGE = `usage:
   spec-proven.ts check <spec.md>... [--since <git revision>] [--verbose]
-  spec-proven.ts index <folder> [--check]
+  spec-proven.ts index <folder> [--format json|yaml] [--check]
   spec-proven.ts generate <spec.md> --model <model.dfy> --examples <out.dfy> --js <out.cjs> [--check]
   spec-proven.ts facts <spec.md> --js <rules.cjs> --facts <facts.json> [--verbose]
   spec-proven.ts coverage <spec.md> --js <rules.cjs> --code <folder>`;
@@ -27,6 +27,7 @@ const OPTIONS = {
   code: { type: "string" },
   examples: { type: "string" },
   facts: { type: "string" },
+  format: { type: "string" },
   js: { type: "string" },
   model: { type: "string" },
   since: { type: "string" },
@@ -81,7 +82,7 @@ const COMMANDS: Record<string, Command> = {
     return written(generate(readSpec(path), model, out, values.check), values.check);
   },
   index: ([folder], values) => {
-    const { path, stale } = writeIndex(folder, values.check);
+    const { path, stale } = writeIndex(folder, values.check, values.format);
     return written(stale ? [path] : [], values.check);
   },
   facts: ([path], values) => {

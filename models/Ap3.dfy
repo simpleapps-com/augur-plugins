@@ -1,6 +1,5 @@
 // The model of AP-3, "A plugin" (specs/AP-3.md; GH109 c2). R<n> is rule AP-3-<n>, over the facts
-// `scripts/plugin-facts.ts` reads; its parameters are the keys of the rule's JSON examples. A rule
-// that only a person can check (12) has no predicate. Two things are generated from this file
+// `scripts/plugin-facts.ts` reads; its parameters are the keys of the rule's JSON examples. Two things are generated from this file
 // (`pnpm run specs`): the examples' lemmas, Ap3Examples.dfy, and the JavaScript the checker calls,
 // specs/ap3.cjs. Scans are augur-formal's.
 
@@ -86,6 +85,24 @@ module AP3 {
   predicate R11(tags: seq<string>, files: seq<string>)
   {
     Tagged(tags) ==> "skills" !in files && "commands" !in files && ".mcp.json" !in files
+  }
+
+  // The parts of a plugin that chat loads.
+  predicate R12(tags: seq<string>, files: seq<string>)
+  {
+    Tagged(tags) || "skills" in files || "commands" in files || ".mcp.json" in files
+  }
+
+  lemma APluginWithOnlyHooksIsFound(tags: seq<string>)
+    requires !Tagged(tags)
+    ensures !R12(tags, ["README.md", "hooks"])
+  {
+  }
+
+  // No plugin is held to both: tagged ones to stand alone, and the others to have a part for chat.
+  lemma TheTwoNeverConflict(tags: seq<string>, files: seq<string>)
+    ensures R11(tags, files) || R12(tags, files)
+  {
   }
 
   // ---------------------------------------------------------------- a connector
@@ -211,6 +228,17 @@ module AP3 {
     assert ["claude-code-only"][0] == "claude-code-only";
     assert "Two status lines."[0..|Only|][0] != Only[0];
     assert "Claude Code only. Two status lines."[0..|Only|] == Only;
+  }
+
+  lemma R12Steps()
+    ensures R12(["erp"], ["README.md", "hooks", "skills"]) && R12([], [".mcp.json"])
+    ensures R12(["claude-code-only"], ["hooks"])
+    ensures !R12(["erp"], ["README.md", "hooks"]) && !R12([], [])
+  {
+    assert ["README.md", "hooks", "skills"][2] == "skills" && [".mcp.json"][0] == ".mcp.json";
+    assert ["claude-code-only"][0] == "claude-code-only";
+    assert "erp"[0] != "claude-code-only"[0];
+    APluginWithOnlyHooksIsFound(["erp"]);
   }
 
   lemma R14Steps()

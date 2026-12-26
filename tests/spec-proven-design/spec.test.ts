@@ -109,8 +109,7 @@ function blocks(parts: Parts, id: string, ...args: string[]): void {
 }
 
 /** What every report without an earlier copy ends with. */
-const NO_HISTORY =
-  "  not checked: SPD-1-8, SPD-1-14, SPD-1-20, SPD-1-32\n  for a person to review: SPD-1-26, SPD-1-29";
+const NO_HISTORY = "  not checked: SPD-1-8, SPD-1-14, SPD-1-20, SPD-1-32";
 
 test("SPD-1 passes the checker made from it", () => {
   const { code, output } = check(SPD1_PATH, "--verbose");
@@ -127,7 +126,7 @@ test("the worked example's spec passes, and its lemmas can be generated", () => 
 
 test("the JavaScript gives SPD-1's examples the answers Dafny proved", () => {
   checkExamples(readSpec(SPD1_PATH), spd1);
-  assert.equal(spd1.numbers().length, 33);
+  assert.equal(spd1.numbers().length, 36);
 });
 
 test("SPD-1's committed files are current: examples, rules and the shipped model", () => {
@@ -211,9 +210,51 @@ test("specs that depend on each other in a circle block, however long the circle
   assert.doesNotMatch(check(join(dir, "ABC-1.md")).output, /SPD-1-30 /);
 });
 
+test("SPD-1-29: a spec whose rule is cited in a rule is a dependency; elsewhere it is a mention", () => {
+  const [first = ""] = RULES;
+  const cites = (from: string, to: string, front = {}): Parts => ({
+    rules: [first.replace(from, to)],
+    front,
+  });
+  blocks(cites("be positive.", "be positive, as ABC-WEB-9-4 says."), "SPD-1-29");
+  blocks(cites("every order.", "every order of ABC-9-4."), "SPD-1-29");
+  blocks(cites("the value.", "the value, by SPD-1-3."), "SPD-1-29");
+  for (const [from, to] of [
+    ["it went wrong once.", "ABC-9-4 needs it."],
+    ["every order.", "every order since 2026-12-24, by ABC-1-1."],
+  ] as const)
+    assert.equal(check(write(cites(from, to))).code, 0);
+  assert.equal(check(write(cites("every order.", "every order of ABC-9-4.", RETIRED))).code, 0);
+  const dir = folder();
+  write({ dir, front: { id: "ABC-9" }, rules: [] });
+  const named = cites("every order.", "every order of ABC-9-4.", { depends_on: "ABC-9@2026.1.1" });
+  assert.equal(check(write({ ...named, dir })).code, 0);
+});
+
 test("a mention of another spec pins nothing", () => {
   const mentions = rule("ABC-1-1", "A price MUST be positive.", {}, {}) + "\nSee ABC-9-1.\n";
   assert.equal(check(write({ rules: [mentions] })).code, 0);
+});
+
+test("SPD-1-27: a person's review is no proof, a proof to come is for a draft, and an excuse is for one rule", () => {
+  const review = SAID.replace("- **Proof:** the value.\n", "").replace("Nothing.", "the wording.");
+  const planned = SAID.replace("**Proof:**", "**Proof, not built yet:**");
+  const two = (said: string) =>
+    ["ABC-1-1", "ABC-1-2"].map((id) => rule(id, `${id} MUST be kind.`, {}, {}, said));
+  const byReview = check(write({ rules: two(review) }));
+  assert.equal(byReview.code, 1);
+  assert.equal(byReview.output.match(/blocks: SPD-1-27 .* \[ABC-1-[12]\]/g)?.length, 2);
+
+  assert.equal(check(write({ rules: two(planned) })).code, 0);
+  const approved = { status: "approved", approved_by: "person" };
+  blocks({ rules: two(planned), front: approved }, "SPD-1-27");
+  assert.equal(check(write({ rules: two(review), front: RETIRED })).code, 0);
+
+  const excuses = { "SPD-1-27": { "ABC-1-1": "The owner judges each name." } };
+  const { code, output } = check(write({ rules: two(review), json: { ...JSON_FILE, excuses } }));
+  assert.equal(code, 1);
+  assert.match(output, /excused: SPD-1-27 .* \[ABC-1-1\]/);
+  assert.match(output, /blocks: SPD-1-27 .* \[ABC-1-2\]/);
 });
 
 test("a rule with no built proof is listed, never passed, and its excuse is still shown", () => {
@@ -513,6 +554,112 @@ test("SPD-1-35: a copy of a spec elsewhere in the repo blocks, committed or not"
   assert.match(check(write()).output, /not checked: .*SPD-1-35/);
 });
 
+// ---------------------------------------------------------------- specs beside the code they are about
+
+interface Index {
+  specs: { id: string; title: string; file: string; dependsOn: string[]; neededBy: string[] }[];
+  below: { id: string; title: string; index: string }[];
+}
+const indexAt = (...path: string[]): Index =>
+  JSON.parse(readFileSync(join(...path, "index.json"), "utf8")) as Index;
+
+test("a spec is found by its id anywhere in the repo, and the index names who needs it", () => {
+  const dir = committed({ front: { version: "2026.1.7" } });
+  const site = join(dir, "sites", "web", "specs");
+  mkdirSync(site, { recursive: true });
+  const at = { dir: site, front: { id: "ABC-WEB-1", depends_on: "ABC-1@2026.1.7" } };
+  const rules = [rule("ABC-WEB-1-1", "It MUST run.", {}, {})];
+  const spec = write({ ...at, rules });
+  assert.match(check(spec).output, /blocks: SPD-1-33 /); // ABC-1's index does not name it yet
+  assert.equal(runSpec(["index", dir]).code, 0);
+  assert.deepEqual(indexAt(dir).specs[0]?.neededBy, ["ABC-WEB-1"]);
+  const { code, output } = check(spec);
+  assert.equal(code, 0, output);
+  assert.match(output, /^ABC-WEB-1\.md \(draft\): ok\n[^]*^ABC-1\.md \(draft\): ok$/m);
+
+  // An SPD spec's index says nothing of the repo it was copied to
+  const { version } = readSpec(SPD1_PATH);
+  const method = join(dir, "method");
+  mkdirSync(method);
+  write({ dir: method, front: { id: "SPD-9" }, rules: [] });
+  write({ ...at, front: { ...at.front, depends_on: `SPD-9@2026.1.1, SPD-1@${version}` }, rules });
+  assert.equal(runSpec(["index", method, "--check"]).code, 0);
+
+  const none = write({ ...at, front: { ...at.front, depends_on: "ABC-7@1, ../ABC@1" }, rules });
+  assert.match(check(none).output, /blocks: SPD-1-13 .*\n.*"not found","not found"/);
+});
+
+test("each index leads to the indexes directly under it, so every level is reached", () => {
+  const dir = committed({});
+  const add = (id: string, ...path: string[]) => {
+    const at = join(dir, ...path);
+    mkdirSync(at, { recursive: true });
+    return write({ dir: at, front: { id }, rules: [] });
+  };
+  const linked = (...path: string[]) => {
+    const { specs, below } = indexAt(dir, ...path);
+    return [...specs.map((spec) => spec.file), ...below.map((set) => set.index)];
+  };
+  const deep = add("ABC-WEB-UI-1", "a b", "ui");
+  // Nothing is between them yet, so the top lists it; until it does, the new spec blocks
+  assert.match(check(deep).output, /blocks: SPD-1-33 /);
+  assert.equal(runSpec(["index", dir]).code, 0);
+  assert.deepEqual(linked(), ["ABC-1.md", "a b/ui/index.json"]);
+  assert.equal(check(deep).code, 0);
+
+  // A level between takes it over, and a prefix that only begins the same is not under it
+  const middle = add("ABC-WEB-1", "web");
+  add("ABCD-X-1", "other");
+  assert.match(check(middle).output, /blocks: SPD-1-33 /);
+  assert.equal(runSpec(["index", dir]).code, 0);
+  assert.deepEqual(linked(), ["ABC-1.md", "web/index.json"]);
+  assert.deepEqual(linked("web"), ["ABC-WEB-1.md", "../a b/ui/index.json"]);
+  for (const spec of [deep, middle, join(dir, "ABC-1.md")]) assert.equal(check(spec).code, 0);
+  // One beside the spec above it is listed once
+  add("ABC-OPS-1", "zone");
+  add("ABC-TWO-1");
+  const below = ["zone/index.json", "web/index.json"];
+  assert.deepEqual(linked(), ["ABC-1.md", "ABC-TWO-1.md", ...below]);
+  const [ops] = indexAt(dir).below;
+  assert.deepEqual(ops, { id: "ABC-OPS-1", title: "A spec", index: "zone/index.json" });
+  // More specs in a set change nothing above; the same set in another folder has a line of its own
+  assert.equal(check(add("ABC-WEB-2", "web")).code, 0);
+  assert.match(check(add("ABC-WEB-3", "more")).output, /blocks: SPD-1-33 /);
+  assert.equal(runSpec(["index", dir]).code, 0);
+  assert.deepEqual(linked().slice(2), [...below, "more/index.json"]);
+});
+
+test("a prefix has one part or more, each with a letter first", () => {
+  for (const id of ["ABC-1", "ABC-WEB-1", "A1-B2-10", "ABC-WEB-UI-1"])
+    assert.equal(check(write({ front: { id }, rules: [] })).code, 0);
+  for (const id of ["ABC-1-2", "ABC-WEB-1-2", "ABC-2WEB-1", "ABC--1", "ABC-WEB", "ABC-web-1"])
+    blocks({ front: { id }, rules: [] }, "SPD-1-2");
+});
+
+const byLemma = (lemmas: string) =>
+  SAID.replace("**Proof:** the value.", `**Proof, by lemma:** ${lemmas} show it.`);
+
+test("SPD-1-36: a rule proved by lemma names one that is in the repo, and is never called met", () => {
+  const dir = committed({});
+  const now = (lemmas: string) =>
+    check(write({ dir, rules: [rule("ABC-1-1", "It MUST run.", {}, {}, byLemma(lemmas))] }));
+  writeFileSync(
+    join(dir, "Orders.dfy"),
+    "lemma Loose() {}\nmodule {:options} Orders.Late {\n  lemma {:induction n} Held(n: nat) {}\n" +
+      "  // lemma Gone()\n}\nmodule Other {\n  twostate lemma Paid'() {}\n}\n",
+  );
+  const held = now("`Orders.Late.Held` and `Other.Paid'`");
+  assert.equal(held.code, 0, held.output);
+  assert.match(held.output, /proved at the gate, not here: ABC-1-1$/m);
+  assert.doesNotMatch(held.output, /review: ABC-1-1/);
+  for (const lemmas of ["`Orders.Late.Gone`", "`Other.Held`", "`Held`", "they"])
+    assert.match(now(lemmas).output, /blocks: SPD-1-36 .*\n {6}ABC-1-1: \{"named"/);
+  rmSync(join(dir, "Orders.dfy"));
+  assert.match(now("`Other.Paid'`").output, /blocks: SPD-1-36 /);
+  const outside = write({ rules: [rule("ABC-1-1", "It MUST run.", {}, {}, byLemma("`A.B`"))] });
+  assert.match(check(outside).output, /not checked: .*SPD-1-36/);
+});
+
 test("--since: a new spec has no earlier copy, and a wrong revision is an error", () => {
   const dir = committed({ json: null });
   const added = write({ dir, front: { id: "ABC-3", approved_by: "tool" } });
@@ -674,6 +821,74 @@ test("facts: a real system is judged by the spec's own rules, levels and excuses
   assert.match(excused.output, /ok\n {2}excused: ABC-1-1[^]*not checked: ABC-1-2/);
 });
 
+const priced = (subject: string, cents: number) => ({ where: "price", subject, facts: { cents } });
+
+test("facts: each subject has a verdict of its own, and an excuse for one leaves the others", () => {
+  const given = {
+    subjects: ["shop", "help", "lint"],
+    "ABC-1-1": [priced("shop", 0), priced("help", 0), { subject: "lint", leftOut: "No prices." }],
+    "ABC-1-2": [],
+  };
+  const excused = (excuses: unknown, value: unknown = given) =>
+    facts(value, { json: { ...JSON_FILE, excuses } });
+  const one = excused({ "ABC-1-1": { shop: "Samples are free." } });
+  assert.equal(one.code, 1);
+  assert.match(one.output, /excused: ABC-1-1 A name \[shop\] .*\n {6}excuse: Samples are free\./);
+  assert.match(one.output, /blocks: ABC-1-1 A name \[help\] .*\n {6}price: /);
+  assert.match(one.output, /not judged by subject: ABC-1-2$/);
+  assert.equal(excused({ "ABC-1-1": { shop: "Free.", help: "Free." } }).code, 0);
+  const whole = excused(
+    { "ABC-1-1": "All of it is free." },
+    { ...given, "ABC-1-1": given["ABC-1-1"] },
+  );
+  assert.equal(whole.output.match(/excused: /g)?.length, 1);
+
+  const paid = { subjects: ["shop"], "ABC-1-1": [priced("shop", 1)] };
+  const stale = excused({ "ABC-1-1": { shop: "Free.", gone: "Free." } }, paid);
+  assert.equal(stale.code, 0);
+  assert.equal(stale.output.match(/stale excuse: ABC-1-1 A name \[(shop|gone)\]/g)?.length, 2);
+  // A blank reason, or none at all, excuses nothing
+  assert.equal(excused({ "ABC-1-1": { shop: " ", help: "Free." } }).code, 1);
+  for (const none of [{ shop: " " }, {}])
+    blocks({ json: { ...JSON_FILE, excuses: { "ABC-1-1": none } } }, "SPD-1-16");
+});
+
+test("a subject excused under a rule for a person to review is shown", () => {
+  const review = SAID.replace("- **Proof:** the value.\n", "");
+  const rules = [RULES[0]!, rule("ABC-1-2", "It MUST be kind.", {}, {}, review)];
+  const { dir, spec, args } = setup(ABC_MODEL.replace(/ {2}predicate R2.*\n/, ""), {
+    rules,
+    json: { ...JSON_FILE, excuses: { "ABC-1-2": { shop: "A brand.", help: "" } } },
+  });
+  assert.equal(withDafny(ABC_JS, () => runSpec(args)).code, 0);
+  writeFileSync(join(dir, "facts.json"), "{}");
+  const run = ["--js", join(dir, "abc1.cjs"), "--facts", join(dir, "facts.json")];
+  const { output } = runSpec(["facts", spec, ...run]);
+  assert.match(output, /excused: ABC-1-2 A name \[shop\]/);
+  assert.doesNotMatch(output, /\[help\]/);
+});
+
+test("SPD-1-37: a subject nobody gathered facts for blocks", () => {
+  const missed = { subjects: ["shop", "help"], "ABC-1-1": [priced("shop", 1)] };
+  const { code, output } = facts(missed);
+  assert.equal(code, 1);
+  assert.match(output, /blocks: SPD-1-37 .*\n {6}ABC-1-1: .*"judged":\["shop"\]/);
+  // One that is not listed, and one both judged and left out
+  assert.equal(facts({ "ABC-1-1": [priced("shop", 1)] }).code, 1);
+  const both = [priced("shop", 1), { subject: "shop", leftOut: "Not a shop." }];
+  assert.equal(facts({ subjects: ["shop"], "ABC-1-1": both }).code, 1);
+
+  const excuses = { "SPD-1-37": "The help site is not built yet." };
+  const json = { ...JSON_FILE, excuses };
+  assert.match(facts(missed, { json }).output, /ok\n[^]*excused: SPD-1-37 /);
+  assert.match(
+    facts({ ...missed, subjects: ["shop"] }, { json }).output,
+    /stale excuse: SPD-1-37 /,
+  );
+  // `check` has no facts, so it cannot say that the excuse is not needed
+  assert.match(check(write({ json })).output, /ok\n {2}not checked: .*SPD-1-37/);
+});
+
 test("facts: facts the rules cannot read are an error, never a pass", () => {
   const wrong = (value: unknown, message: RegExp): void => {
     const { code, output } = facts(value);
@@ -686,6 +901,14 @@ test("facts: facts the rules cannot read are an error, never a pass", () => {
   wrong({ "ABC-1-1": {} }, /expected a list of cases/);
   for (const value of [null, { facts: {} }, { where: "x" }])
     wrong({ "ABC-1-1": [value] }, /each case must be/);
+  for (const value of [
+    { subject: "shop" },
+    { subject: "shop", leftOut: " " },
+    { subject: " ", where: "x", facts: {} },
+    { ...priced("shop", 1), leftOut: "No prices." },
+  ])
+    wrong({ "ABC-1-1": [value] }, /each case must be/);
+  for (const subjects of ["shop", [""], [7]]) wrong({ subjects }, /subjects: expected a list/);
   wrong(one(1), /expected an object/);
   wrong(one({ cents: 1, dollars: 2 }), /has no dollars, only cents/);
   for (const cents of ["1", 1.5, undefined]) wrong(one({ cents }), /cents must be a int/);
@@ -734,7 +957,10 @@ test("coverage counts the rules code names and the files that name none", () => 
   mkdirSync(join(code, "src"));
   mkdirSync(join(code, "node_modules"));
   mkdirSync(join(code, ".git"));
-  writeFileSync(join(code, "src", "price.ts"), "// ABC-1-1: positive\n// not ABC-1-12\n");
+  writeFileSync(
+    join(code, "src", "price.ts"),
+    "// ABC-1-1: positive\n// not ABC-1-12, nor X-ABC-1-2\n",
+  );
   writeFileSync(join(code, "src", "name.ts"), "// ABC-1-21\n");
   writeFileSync(join(code, "z.ts"), "\n");
   const run = (at: string) => runSpec(["coverage", ...args.slice(0, 3), "--code", at]);
@@ -758,48 +984,111 @@ test("coverage counts the rules code names and the files that name none", () => 
 
 test("index: every spec of a folder is listed, and an index left behind blocks", () => {
   const dir = folder();
-  const readme = join(dir, "README.md");
+  const path = join(dir, "index.json");
   write({ dir, front: { id: "ABC-10" }, rules: [] });
   write({ dir, front: { id: "ABC-2", depends_on: "ABC-10@2026.1.1" }, rules: [] });
   writeFileSync(join(dir, "NOTES.md"), "Not a spec.\n");
-  const text = readFileSync(readme, "utf8");
-  assert.deepEqual(
-    text.split("\n").filter((line) => line.startsWith("| [")),
-    [
-      "| [ABC-2](ABC-2.md) | A spec | draft | 2026.1.1 | ABC-10 |  |",
-      "| [ABC-10](ABC-10.md) | A spec | draft | 2026.1.1 |  | ABC-2 |",
+  const both = { title: "A spec", status: "draft", version: "2026.1.1" };
+  const wanted = {
+    specs: [
+      { id: "ABC-2", file: "ABC-2.md", ...both, dependsOn: ["ABC-10"], neededBy: [] },
+      { id: "ABC-10", file: "ABC-10.md", ...both, dependsOn: [], neededBy: ["ABC-2"] },
     ],
-  );
+    below: [],
+  };
+  assert.deepEqual(indexAt(dir), wanted);
+
+  // A formatter may lay it out again: only what it holds counts
+  const text = readFileSync(path, "utf8");
+  writeFileSync(path, JSON.stringify(JSON.parse(text)));
   assert.deepEqual(runSpec(["index", dir]), { code: 0, output: "up to date" });
 
-  // The rest of the page is the person's
-  writeFileSync(
-    readme,
-    text.replace("# Specs", "# Ours").replace(/draft/g, "approved") + "More.\n",
-  );
-  assert.match(check(join(dir, "ABC-2.md")).output, /blocks: SPD-1-33 .*\n {6}README\.md, which/);
+  writeFileSync(path, text.replace("draft", "approved"));
+  assert.match(check(join(dir, "ABC-2.md")).output, /blocks: SPD-1-33 .*\n {6}index\.json, which/);
   const stale = runSpec(["index", dir, "--check"]);
   assert.equal(stale.code, 1);
-  assert.match(stale.output, /^out of date, generate it again: .*README\.md$/);
+  assert.match(stale.output, /^out of date, generate it again: .*index\.json$/);
   assert.equal(runSpec(["index", dir]).code, 0);
-  assert.equal(readFileSync(readme, "utf8"), text.replace("# Specs", "# Ours") + "More.\n");
+  assert.equal(readFileSync(path, "utf8"), text);
 });
 
-test("index: a page with no index is not written over, and a title keeps its table", () => {
+test("index: YAML is the project's choice, holds the same, and is kept to", () => {
+  const dir = committed({});
+  const web = join(dir, "web");
+  mkdirSync(web);
+  const spec = write({
+    dir: web,
+    front: { id: "ABC-WEB-1", depends_on: "ABC-1@2026.1.1" },
+    rules: [],
+  });
+  const says = (args: string[], message: RegExp): void => {
+    const { code, output } = runSpec(["index", ...args]);
+    assert.equal(code, 2);
+    assert.match(output, message);
+  };
+  says([dir, "--format", "yaml"], /has index\.json: remove it to use index\.yaml/);
+  says([dir, "--format", "toml"], /--format is json or yaml, not toml/);
+  for (const at of [web, dir]) rmSync(join(at, "index.json"));
+  assert.equal(runSpec(["index", web, "--format", "yaml"]).code, 0);
+  assert.equal(runSpec(["index", dir, "--format", "yaml"]).code, 0);
+  const path = join(dir, "index.yaml");
+  const text = readFileSync(path, "utf8");
+  assert.equal(
+    text,
+    `# Generated by spec-proven index; do not edit or format.
+specs:
+  - id: "ABC-1"
+    title: "A spec"
+    file: "ABC-1.md"
+    status: "draft"
+    version: "2026.1.1"
+    dependsOn: []
+    neededBy: ["ABC-WEB-1"]
+below:
+  - id: "ABC-WEB-1"
+    title: "A spec"
+    index: "web/index.yaml"
+`,
+  );
+  assert.match(readFileSync(join(web, "index.yaml"), "utf8"), /\nbelow: \[\]\n$/);
+  assert.deepEqual(runSpec(["index", dir]), { code: 0, output: "up to date" });
+  assert.equal(check(spec).code, 0);
+
+  writeFileSync(path, text.replace("draft", "approved"));
+  assert.match(check(spec).output, /blocks: SPD-1-33 .*\n {6}index\.yaml, which/);
+  assert.equal(runSpec(["index", dir]).code, 0);
+  assert.equal(readFileSync(path, "utf8"), text);
+  writeFileSync(path, "ours: true\n");
+  says([dir], /is not an index of specs/);
+  writeFileSync(join(dir, "index.json"), "{}");
+  says([dir], /has two indexes, index\.json and index\.yaml: remove one/);
+});
+
+test("index: a title is given without the spec's id, and is empty when there is none", () => {
   const dir = folder();
   const path = write({ dir });
-  writeFileSync(path, readFileSync(path, "utf8").replace("# A spec", "# ABC-1: A | B"));
-  writeFileSync(join(dir, "README.md"), "# Ours\n");
-  assert.match(check(path).output, /blocks: SPD-1-33 /);
-  const refused = runSpec(["index", dir]);
-  assert.equal(refused.code, 2);
-  const marks = /<!--.*-->/g;
-  writeFileSync(join(dir, "README.md"), refused.output.match(marks)!.join("\n"));
-  assert.equal(runSpec(["index", dir]).code, 0);
-  assert.match(readFileSync(join(dir, "README.md"), "utf8"), /\| A \\\| B \|/);
-  writeFileSync(path, readFileSync(path, "utf8").replace("# ABC-1: A | B", ""));
-  runSpec(["index", dir]);
-  assert.match(readFileSync(join(dir, "README.md"), "utf8"), /\(ABC-1\.md\) \|  \| draft/);
+  const text = readFileSync(path, "utf8");
+  for (const [heading, title] of [
+    ["# ABC-1: A | B", "A | B"],
+    ["", ""],
+  ] as const) {
+    writeFileSync(path, text.replace("# A spec", heading));
+    assert.equal(runSpec(["index", dir]).code, 0);
+    assert.equal(indexAt(dir).specs[0]?.title, title);
+  }
+});
+
+test("index: a file that is no index of specs is not written over", () => {
+  const dir = folder();
+  const spec = write({ dir });
+  for (const other of ["not JSON", "[]", '{ "specs": [] }']) {
+    writeFileSync(join(dir, "index.json"), other);
+    assert.match(check(spec).output, /blocks: SPD-1-33 /);
+    const { code, output } = runSpec(["index", dir]);
+    assert.equal(code, 2);
+    assert.match(output, /is not an index of specs/);
+    assert.equal(readFileSync(join(dir, "index.json"), "utf8"), other);
+  }
   assert.match(runSpec(["index", join(dir, "gone")]).output, /no such folder/);
 });
 

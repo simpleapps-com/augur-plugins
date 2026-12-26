@@ -8,6 +8,8 @@ import { join, posix } from "node:path";
 
 import {
   asObject,
+  bannedCases,
+  blockLengths,
   type Cases,
   filesUnder,
   foldersIn,
@@ -228,6 +230,16 @@ export function pageFacts(root: string): Cases {
         recorded: Number(recorded[where] ?? 0),
       },
     })),
+    "AP-5-4": bannedCases(
+      root,
+      wikiPages.map(({ where }) => ({ where, path: join(wiki, "..", where) })),
+    ),
+    "AP-5-12": wikiPages.flatMap(({ where }) =>
+      blockLengths(readFileSync(join(wiki, "..", where), "utf8")).map((lines, i) => ({
+        where: `${where}, code block ${i + 1}`,
+        facts: { lines },
+      })),
+    ),
     ...(hasWiki ? wholeWiki(root, wiki, wikiPages) : NO_WIKI),
   };
 }
