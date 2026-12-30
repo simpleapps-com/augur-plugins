@@ -60,6 +60,12 @@
       "source": "./plugins/augur-php-lsp",
       "category": "development",
       "tags": ["augur", "claude-code-only", "php"]
+    },
+    {
+      "name": "augur-blood-lsp",
+      "source": "./plugins/augur-blood-lsp",
+      "category": "development",
+      "tags": ["augur", "blood", "claude-code-only"]
     }
   ]
 }

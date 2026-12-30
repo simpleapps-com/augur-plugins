@@ -1,0 +1,15 @@
+{
+  "name": "augur-blood-lsp",
+  "displayName": "Augur Blood LSP",
+  "description": "Claude Code only. Blood's own language server for projects that keep their code in a repo/ folder: Blood errors after each edit, plus hover, go to definition and symbol search in .blood files.",
+  "version": "2026.12.1",
+  "author": {
+    "name": "SimpleApps",
+    "email": "info@simpleapps.com",
+    "url": "https://www.simpleapps.com"
+  },
+  "homepage": "https://www.simpleapps.com",
+  "repository": "https://github.com/simpleapps-com/augur-plugins",
+  "license": "MIT",
+  "keywords": ["blood", "lsp", "claude-code"]
+}

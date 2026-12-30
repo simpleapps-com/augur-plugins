@@ -1,0 +1,8 @@
+{
+  "blood": {
+    "command": "blood",
+    "args": ["lsp"],
+    "extensionToLanguage": { ".blood": "blood" },
+    "workspaceFolder": "${CLAUDE_PROJECT_DIR}/repo"
+  }
+}
